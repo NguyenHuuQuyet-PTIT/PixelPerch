@@ -129,6 +129,20 @@ mod tests {
     const LIGHT: Rgba = Rgba(0xF2, 0xF2, 0xF7, 0xB3);
 
     #[test]
+    fn gallery_text_keeps_contrast_on_light_and_dark_desktops() {
+        let cfg = crate::config::Config::default();
+        for key in crate::config::GALLERY {
+            let t = &cfg.themes[key];
+            for desktop in [Rgba(0, 0, 0, 255), Rgba(255, 255, 255, 255)] {
+                let bg = mix(desktop, t.tint, f32::from(t.tint.3) / 255.);
+                assert!(contrast(t.text, bg) >= 7.0, "{key} text");
+                assert!(contrast(t.subtext, bg) >= 4.5, "{key} secondary text");
+                assert!(contrast(t.accent, bg) >= 3.0, "{key} controls");
+            }
+        }
+    }
+
+    #[test]
     fn a_colour_that_already_reads_is_left_alone() {
         assert_eq!(readable_on(Rgba(0x4C, 0xC2, 0xFF, 0xFF), DARK), Rgba(0x4C, 0xC2, 0xFF, 0xFF));
     }

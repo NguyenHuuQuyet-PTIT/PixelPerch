@@ -342,9 +342,53 @@ fn wallpaper_theme() -> Theme {
     FROM_WALLPAPER.lock().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_default()
 }
 
-/// In the order Settings shows them.
-fn builtin_themes() -> [(&'static str, Theme); 11] {
+/// Stable identifiers keep existing preferences and user overrides intact.
+pub const GALLERY: [&str; 24] = [
+    "mist",
+    "mint",
+    "sakura",
+    "honey",
+    "lilac",
+    "aurora",
+    "nebula",
+    "abyss",
+    "ember",
+    "berry",
+    "lagoon",
+    "matcha",
+    "apricot",
+    "pearl",
+    "blush",
+    "cosmos",
+    "jade",
+    "espresso",
+    "midnight",
+    "plum",
+    "paper",
+    "carbon",
+    "linen",
+    "neon",
+];
+
+fn builtin_themes() -> [(&'static str, Theme); 11 + GALLERY.len()] {
+    let palette = |tint: u32, text: u32, subtext: u32, accent: u32| {
+        let rgb = |value: u32, a| Rgba((value >> 16) as u8, (value >> 8) as u8, value as u8, a);
+        Theme {
+            backdrop: Backdrop::Glass,
+            tint: rgb(tint, 0xED),
+            text: rgb(text, 255),
+            subtext: rgb(subtext, 255),
+            accent: accent::readable_on(rgb(accent, 255), rgb(tint, 255)),
+            chosen: false,
+        }
+    };
     let solid = |tint| Theme { backdrop: Backdrop::Solid, tint, ..Theme::default() };
+    let contrast = |tint, text, subtext, accent| {
+        let mut t = palette(tint, text, subtext, accent);
+        t.backdrop = Backdrop::Solid;
+        t.tint.3 = 255;
+        t
+    };
     let glass = |(r, g, b), accent| Theme { tint: Rgba(r, g, b, 0xB8), accent, ..Theme::default() };
     [
         (WALLPAPER_THEME, wallpaper_theme()),
@@ -369,6 +413,30 @@ fn builtin_themes() -> [(&'static str, Theme); 11] {
         ("sunset", glass((0x35, 0x18, 0x14), Rgba(0xFF, 0xA5, 0x6E, 0xFF))),
         ("rose", glass((0x34, 0x13, 0x28), Rgba(0xFF, 0x98, 0xC8, 0xFF))),
         ("violet", glass((0x22, 0x18, 0x3A), Rgba(0xBE, 0xA6, 0xFF, 0xFF))),
+        (GALLERY[0], palette(0xEFF6FF, 0x192D50, 0x465B78, 0x3465DB)), // Mist
+        (GALLERY[1], palette(0xE1FAF0, 0x103C36, 0x36685A, 0x08785E)), // Mint
+        (GALLERY[2], palette(0xFFEDF3, 0x4A2436, 0x7F4964, 0xBC306A)), // Sakura
+        (GALLERY[3], palette(0xFFF5D8, 0x3D2B13, 0x795935, 0xA35B08)), // Honey
+        (GALLERY[4], palette(0xF1EBFF, 0x31244D, 0x654F82, 0x7751D4)), // Lilac
+        (GALLERY[5], palette(0x092D36, 0xE2FFF9, 0xACF0DE, 0x51F5CF)), // Aurora
+        (GALLERY[6], palette(0x291941, 0xF9EFFF, 0xDCC6FA, 0xED94FF)), // Nebula
+        (GALLERY[7], palette(0x0A1A33, 0xEDF5FF, 0xACC8EA, 0x76AEFF)), // Deep sea
+        (GALLERY[8], palette(0x371C20, 0xFFF2EE, 0xF1C6BA, 0xFF8D67)), // Ember
+        (GALLERY[9], palette(0x3C1030, 0xFFF2FB, 0xEDC0DC, 0xFF77AD)), // Berry
+        (GALLERY[10], palette(0xDEF8FF, 0x103849, 0x385E72, 0x006E9E)), // Lagoon
+        (GALLERY[11], palette(0xEDF7DD, 0x233E24, 0x4C653D, 0x507711)), // Matcha
+        (GALLERY[12], palette(0xFFEEDE, 0x4A2A23, 0x7C4F3A, 0xBA491C)), // Apricot
+        (GALLERY[13], palette(0xFFFDFA, 0x2B2937, 0x605C6E, 0x56627B)), // Pearl
+        (GALLERY[14], palette(0xFFEBEB, 0x4B2029, 0x80505A, 0xC23746)), // Blush
+        (GALLERY[15], palette(0x191D40, 0xF4F3FF, 0xC8CFFC, 0x9AA6FF)), // Cosmos
+        (GALLERY[16], palette(0x112C27, 0xE2FFF4, 0xB3DBC6, 0xA1ED89)), // Jade
+        (GALLERY[17], palette(0x312622, 0xFFF3E6, 0xE3C8B4, 0xF0C083)), // Espresso
+        (GALLERY[18], palette(0x11141E, 0xEEF3FF, 0xBAC6D8, 0x88E7FF)), // Midnight
+        (GALLERY[19], palette(0x32183E, 0xFFF2FF, 0xD6BADF, 0xE4B0FF)), // Plum
+        (GALLERY[20], contrast(0xFFFFFF, 0x101820, 0x374B60, 0x0944BE)), // Paper
+        (GALLERY[21], contrast(0x08090E, 0xFFFFFF, 0xD9E6EB, 0xF5DA60)), // Carbon
+        (GALLERY[22], contrast(0xFFFAF1, 0x351B22, 0x603540, 0x971A36)), // Linen
+        (GALLERY[23], contrast(0x140D23, 0xFCF7FF, 0xE9D7FF, 0x6EFF83)), // Neon
     ]
 }
 
@@ -417,11 +485,30 @@ pub struct MusicCfg {
     pub clock: bool,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum QuotaAppearance {
+    #[default]
+    Light,
+    Auto,
+    Dark,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum QuotaLayout {
+    #[default]
+    Rings,
+    Bars,
+}
+
 /// The AI tab (#27): which of the well-known assistants it shows, and the
 /// user's own, apps on this PC or websites.
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct AiCfg {
+    pub quota_appearance: QuotaAppearance,
+    pub quota_layout: QuotaLayout,
     /// Built-in assistants left out, by their id (`crate::ai::Link::id`).
     pub hidden: Vec<String>,
     /// Display order of tiles, by key (`Link::id` or `app:<target>`).
@@ -1076,9 +1163,12 @@ impl Config {
 
     /// Every theme's name: the built-in ones, then the user's own.
     pub fn theme_names(&self) -> Vec<&str> {
-        let built_in = builtin_themes().map(|(n, _)| n);
-        let own = self.themes.keys().map(String::as_str).filter(|n| !built_in.contains(n));
-        built_in.into_iter().chain(own).collect()
+        // Gallery layout and pointer moves only need stable names. Resolve the
+        // live wallpaper and custom palettes from the current config instead.
+        static NAMES: std::sync::LazyLock<[&str; 11 + GALLERY.len()]> =
+            std::sync::LazyLock::new(|| builtin_themes().map(|(n, _)| n));
+        let own = self.themes.keys().map(String::as_str).filter(|n| !NAMES.contains(n));
+        NAMES.iter().copied().chain(own).collect()
     }
 
     /// Adds the tabs that are newer than the user's list of them.
@@ -1441,6 +1531,19 @@ speed = \"quick\"
         let c = parse("[themes.black]\nbackdrop=\"solid\"\ntint=\"#101010\"").unwrap();
         assert_eq!(c.themes["black"].tint, Rgba(0x10, 0x10, 0x10, 0xFF));
         assert!(c.themes.contains_key("glass"));
+    }
+
+    #[test]
+    fn the_gallery_preserves_custom_themes_and_quota_appearance_round_trips() {
+        let c = parse("theme = \"mint\"\n[ai]\nquota_appearance = \"auto\"\nquota_layout = \"bars\"\n[themes.mint]\ntint = \"#123456\"").unwrap();
+        assert_eq!(c.active_theme().tint, Rgba(0x12, 0x34, 0x56, 255));
+        assert_eq!((c.ai.quota_appearance, c.ai.quota_layout), (QuotaAppearance::Auto, QuotaLayout::Bars));
+        assert_eq!(c.themes.len(), 35);
+        assert_eq!(Config::default().ai.quota_appearance, QuotaAppearance::Light);
+        let mut names = c.theme_names();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), c.themes.len());
     }
 
     #[test]

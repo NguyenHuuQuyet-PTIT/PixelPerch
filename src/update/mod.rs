@@ -20,7 +20,7 @@ use crate::store::STORE;
 use crate::window::tray::TrayCommand;
 use offer::{Found, Offer};
 
-pub const PAGE: &str = "https://github.com/Rover1218/PixelPerch";
+pub const PAGE: &str = "https://github.com/NguyenHuuQuyet-PTIT/PixelPerch";
 /// The videos about PixelPerch.
 pub const CHANNEL: &str = "https://www.youtube.com/@Rover_Op";
 /// Where people talk about it and help each other. The invite never expires.
@@ -31,7 +31,7 @@ pub const SPONSOR: &str = "https://github.com/sponsors/Rover1218";
 /// updates without GitHub.
 const FEED: &str = match option_env!("PIXELPERCH_FEED") {
     Some(f) => f,
-    None => "https://github.com/Rover1218/PixelPerch/releases/latest/download/",
+    None => "https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/",
 };
 /// Each kind of PC fetches its own; x64's names are the ones there always were.
 const SETUP: &str = if cfg!(target_arch = "aarch64") { "PixelPerch-Setup-arm64.exe" } else { "PixelPerch-Setup.exe" };

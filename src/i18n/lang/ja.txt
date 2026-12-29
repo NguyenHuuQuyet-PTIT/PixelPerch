@@ -863,3 +863,45 @@ Send from browser	ブラウザーから送信
 Reset	リセット
 Checking…	確認中…
 Install CLI	CLI をインストール
+Overview	一覧
+Pin	ピン留め
+Updated {}	{} 更新
+Exit PixelPerch, then open PixelPerch AI from Start.	PixelPerch を終了し、スタートから PixelPerch AI を開いてください。
+Another copy of PixelPerch handles notifications.	別の PixelPerch が通知を処理しています。
+Mist	朝霧
+Mint	ミント
+Sakura	桜
+Honey	蜂蜜
+Lilac	ライラック
+Aurora	オーロラ
+Nebula	星雲
+Deep sea	深海
+Ember	残り火
+Berry	ベリー
+Lagoon	ラグーン
+Matcha	抹茶
+Apricot	あんず
+Pearl	真珠
+Blush	薄紅
+Cosmos	宇宙
+Jade	翡翠
+Espresso	エスプレッソ
+Midnight	真夜中
+Plum	プラム
+Paper	紙
+Carbon	炭
+Linen	リネン
+Neon	ネオン
+Dark	ダーク
+Colours of the quota panel	利用枠パネルの色
+Quota layout	利用枠の表示
+Rings	リング
+Bars	バー
+Import usage	読み込む
+Imported	読込済み
+Read app	アプリから
+Check remaining quota	残りの利用枠を確認
+Use reading	適用
+No clear percentage	割合を読み取れません
+Open Usage in the app or paste its limits.	アプリの使用状況を開くか、利用上限を貼り付けてください。
+Extension	拡張機能

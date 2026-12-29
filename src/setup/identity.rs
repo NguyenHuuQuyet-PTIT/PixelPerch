@@ -175,16 +175,19 @@ fn as_admin(arg: &str) -> Outcome {
     }
 }
 
-fn registered() -> Vec<Package> {
-    let all = PackageManager::new().and_then(|m| m.FindPackagesByUserSecurityIdNamePublisher(&HSTRING::new(), &NAME.into(), &PUBLISHER.into()));
-    all.map(|v| v.into_iter().collect()).unwrap_or_default()
+fn registered() -> Result<Vec<Package>> {
+    let all = PackageManager::new()?.FindPackagesByUserSecurityIdNamePublisher(&HSTRING::new(), &NAME.into(), &PUBLISHER.into())?;
+    Ok(all.into_iter().collect())
+}
+
+fn belongs_to(p: &Package, dir: &Path) -> bool {
+    p.EffectiveExternalPath().is_ok_and(|a| same_folder(&a.to_string_lossy(), &dir.to_string_lossy()))
 }
 
 /// This package, for the exe in `dir`.
 fn is_current(p: &Package, dir: &Path) -> bool {
     let version = p.Id().and_then(|i| i.Version()).map(|v| (v.Major, v.Minor, v.Build, v.Revision));
-    let at = p.EffectiveExternalPath().map(|s| s.to_string_lossy());
-    version.is_ok_and(|v| v == VERSION) && at.is_ok_and(|a| same_folder(&a, &dir.to_string_lossy()))
+    version.is_ok_and(|v| v == VERSION) && belongs_to(p, dir)
 }
 
 fn same_folder(a: &str, b: &str) -> bool {
@@ -192,8 +195,8 @@ fn same_folder(a: &str, b: &str) -> bool {
     plain(a) == plain(b)
 }
 
-fn add(dir: &Path) -> Result<()> {
-    for p in registered() {
+fn add(dir: &Path, existing: Vec<Package>) -> Result<()> {
+    for p in existing {
         PackageManager::new()?.RemovePackageAsync(&p.Id()?.FullName()?)?.join()?;
     }
     let (file, held) = super::install::stage_temp("PixelPerch.msix", ours().package).map_err(|e| Error::new(HRESULT(-1), e.to_string()))?;
@@ -214,7 +217,7 @@ fn add(dir: &Path) -> Result<()> {
 /// Gives the exe in `dir` its identity; it counts from its next start on.
 /// `ask`: an administrator may be asked for.
 pub fn register(dir: &Path, ask: bool) -> Outcome {
-    if crate::store::STORE || registered().iter().any(|p| is_current(p, dir)) {
+    if crate::store::STORE || registered().is_ok_and(|all| all.iter().any(|p| is_current(p, dir))) {
         return Outcome::Done;
     }
     give(dir, ask)
@@ -236,6 +239,13 @@ pub fn set_up(exe: &Path) -> Outcome {
 }
 
 fn give(dir: &Path, ask: bool) -> Outcome {
+    // There is only one sparse package per account. Replacing another copy's
+    // registration would also terminate every process using that identity.
+    let existing = match registered() {
+        Ok(packages) if packages.iter().all(|p| belongs_to(p, dir)) => packages,
+        Ok(_) => return Outcome::Failed(crate::i18n::tr("Another copy of PixelPerch handles notifications.").into()),
+        Err(e) => return Outcome::Failed(e.to_string()),
+    };
     if !trusted() {
         match ask.then(|| as_admin(super::TRUST)) {
             Some(Outcome::Done) => {}
@@ -243,7 +253,7 @@ fn give(dir: &Path, ask: bool) -> Outcome {
             None => return Outcome::Declined,
         }
     }
-    match add(dir) {
+    match add(dir, existing) {
         Ok(()) => Outcome::Done,
         Err(e) => {
             log::debug(&format!("identity: {e}"));
@@ -254,21 +264,20 @@ fn give(dir: &Path, ask: bool) -> Outcome {
 
 /// After an update: the package as the new version has it, if there is one.
 pub fn refresh(dir: &Path) {
-    if !registered().is_empty() {
+    if registered().is_ok_and(|all| all.iter().any(|p| belongs_to(p, dir))) {
         register(dir, false);
     }
 }
 
-/// Takes it all back. The certificate stays if the administrator says No.
-pub fn unregister() {
-    for p in registered() {
+/// Remove only this location's identity. The machine certificate may be
+/// shared with other editions and other Windows accounts.
+pub fn unregister(dir: &Path) {
+    let Ok(all) = registered() else { return };
+    for p in all.into_iter().filter(|p| belongs_to(p, dir)) {
         let gone = p.Id().and_then(|i| i.FullName()).and_then(|n| PackageManager::new()?.RemovePackageAsync(&n)?.join());
         if let Err(e) = gone {
             log::debug(&format!("identity: {e}"));
         }
-    }
-    if trusted() {
-        as_admin(super::UNTRUST);
     }
 }
 

@@ -35,6 +35,7 @@ Always
 Always show clock in fullscreen
 Animation speed
 Anime
+Another copy of PixelPerch handles notifications.
 App
 Appearance
 Apps
@@ -43,23 +44,28 @@ Apps not kept
 Apps on each screen
 Apps show up here once they play something.
 Apps, Windows settings and your files, by name
+Apricot
 Area
 Assistants
+Aurora
 Auto
 Auto-hide
 Automatic
 Back
 Background
 Backup
+Bars
 Battery on the dock
 Battery opens
 Behaviour
+Berry
 Black
 Bluetooth
 Bluetooth and devices
 Bluetooth devices
 Bluetooth devices disconnecting
 Bluetooth is off
+Blush
 Bottom
 Brightness
 Brightness can't be changed on this screen
@@ -72,11 +78,13 @@ Camera
 Can't be read
 Cancel
 Caps Lock
+Carbon
 Cast
 Centred
 Change
 Changing…
 Check for updates
+Check remaining quota
 Checking the link…
 Checking…
 Choose files
@@ -114,6 +122,7 @@ Cloudy
 Color filters
 Colors
 Colours of the island
+Colours of the quota panel
 Compact status icons
 Connect
 Connect Claude Code
@@ -129,6 +138,7 @@ Copy text, links, pictures or files and they show up here
 Copy the ICS link, then press Paste link.
 Copy the link, then press Paste link.
 Copy “Secret address in iCal format”, then press Paste link.
+Cosmos
 Couldn't be opened
 Couldn't keep a copy of your own wallpaper, so nothing was changed
 Couldn't save the picture
@@ -141,12 +151,14 @@ Ctrl+Space
 Cut
 DISK
 Daily
+Dark
 Data & about
 Data folder
 Data usage
 Date and time
 Date on the island's clock
 Day and month
+Deep sea
 Default apps
 Delete it?
 Delete settings and history too
@@ -168,6 +180,7 @@ Drop files here
 Drop pictures, videos or documents here
 Duplicate
 Dynamic Island and dock
+Ember
 Empty Recycle Bin
 Empty pill
 End
@@ -175,11 +188,14 @@ End task
 Energy saver
 Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes
 Environment variables
+Espresso
 Events from the calendars you use
 Every screen
 Everything that changed in each version
+Exit PixelPerch, then open PixelPerch AI from Start.
 Export
 Extend
+Extension
 Fetched from LRCLIB using only the song title and artist
 File shelf
 Files
@@ -235,6 +251,7 @@ Hide in fullscreen
 Hide the dock
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.
 Hold it down and drag
+Honey
 Hover
 How fast the dock moves
 How large the app icons are
@@ -250,6 +267,8 @@ Icons by the clock
 Icons grow under the pointer
 Icons on a side dock
 Images
+Import usage
+Imported
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes
 In {} days
 Install
@@ -276,6 +295,7 @@ Its icon and percentage
 Its level; a click opens the volume, the wheel over it turns it
 Its settings and history are gone too.
 Its settings are kept for the next time.
+Jade
 Keep closed-island lyrics visible instead of shrinking to a thin line
 Keep on the shelf
 Keep password copies
@@ -286,6 +306,7 @@ Keep what you copy
 Keeps the clock pill visible even when a fullscreen app is open
 Kept in the Tools tab
 Keyboard language
+Lagoon
 Language
 Language and region
 Last: {}
@@ -298,7 +319,9 @@ LibreOffice isn't there any more
 LibreOffice took too long
 Light
 Light under the pointer
+Lilac
 Line on Show desktop
+Linen
 Links
 Live captions
 Loading controls…
@@ -319,6 +342,7 @@ Magnifier
 Main screen
 Make it…
 Make them… (one PDF for all)
+Matcha
 Maximised and snapped windows stop below it
 Measuring…
 Memory
@@ -329,8 +353,11 @@ Microphone mute
 Microphone on the dock
 Microsoft account
 Middle-click closes an app
+Midnight
 Minimal
+Mint
 Mirror Windows notifications in the island
+Mist
 Mobile hotspot
 Mobile hotspot isn't available on this connection
 Mono
@@ -356,8 +383,10 @@ NPU
 Narrator
 Nature
 Nearby sharing
+Nebula
 Needs Office or LibreOffice (free)
 Needs a password: opening Windows' Wi-Fi list
+Neon
 Network and internet
 Network connections
 Network on the dock
@@ -376,6 +405,7 @@ No Wi-Fi adapter
 No app has an icon there now.
 No app is playing sound
 No app matches
+No clear percentage
 No data
 No lyrics for this track
 No matches
@@ -446,6 +476,7 @@ Open Google Calendar's settings with the button below.
 Open Outlook's shared calendar settings with the button below.
 Open PixelPerch when you sign in
 Open Todoist's integration settings with the button below.
+Open Usage in the app or paste its limits.
 Open after hovering
 Open config file
 Open corners
@@ -464,17 +495,21 @@ Or copy a website's link or a program's path, then press Paste link.
 Other screen
 Out of date
 Over maximised windows
+Overview
 PC screen only
 Paired
+Paper
 Partly cloudy
 Paste
 Paste link
 Paste on click
 Pause notch
 Paused
+Pearl
 Permission wasn't given
 Photos
 Pick an area or a window, from any app
+Pin
 Pin lyrics
 Pin lyrics over maximised windows
 Pin to Start
@@ -496,6 +531,7 @@ PixelPerch's own has your pins, all apps, your account and power
 PixelPerch's own keeps its history apart from the island's
 Player doesn't report progress
 Player to follow
+Plum
 Point at the closed island, or click it
 Pop up when Windows' banners are off
 Popup time
@@ -515,8 +551,10 @@ Quick Controls
 Quick settings
 Quick settings button
 Quit
+Quota layout
 RAM
 Rain
+Read app
 Ready to paste; each one is saved in your Screenshots folder too
 Recent
 Recently added
@@ -537,8 +575,10 @@ Restore
 Restore and restart
 Right
 Right-click an app to pin it here
+Rings
 Rose
 Run as administrator
+Sakura
 Same as Windows
 Same as before
 Saved as {}
@@ -729,9 +769,11 @@ Up to 8 calendars can be followed.
 Update
 Update ready
 Updated
+Updated {}
 Updates
 Updates come from the Microsoft Store
 Use PixelPerch's taskbar
+Use reading
 VPN
 Version {}
 View account

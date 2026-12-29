@@ -303,6 +303,7 @@ impl Panel for AiPanel {
     }
 
     fn on_open(&mut self, ctx: &mut Ctx) {
+        self.quota.configure(&ctx.cfg.ai);
         self.quota.open(ctx.tx);
         self.tiles = tiles(&ctx.cfg.ai);
         self.drag = None;
@@ -328,6 +329,10 @@ impl Panel for AiPanel {
 
     fn holds_open(&self) -> bool {
         self.drag.as_ref().is_some_and(|drag| drag.active)
+    }
+
+    fn resume_on_hover(&self) -> bool {
+        self.quota.is_visible()
     }
 
     fn on_press(&mut self, x: f32, y: f32, _ctx: &mut Ctx) -> bool {
@@ -463,7 +468,11 @@ impl Panel for AiPanel {
             self.cancel_drag();
             self.reset_motion();
             self.area = None;
-            self.quota.choose(*choice, ctx.tx);
+            if *choice == super::quota::Choice::Paste {
+                self.quota.paste(ctx.hwnd);
+            } else {
+                self.quota.choose(*choice, ctx.tx);
+            }
             return true;
         }
         if let Action::Ai(index) = action {
@@ -474,6 +483,10 @@ impl Panel for AiPanel {
 
     fn on_event(&mut self, event: &AppEvent, ctx: &mut Ctx) -> bool {
         match event {
+            AppEvent::ConfigChanged => {
+                self.quota.configure(&ctx.cfg.ai);
+                self.quota.is_visible()
+            }
             AppEvent::AiQuota(report) => self.quota.receive(report),
             AppEvent::AiQuotaTick(id) => self.quota.wake(*id, ctx.tx),
             _ => false,
@@ -486,6 +499,13 @@ mod tests {
     use super::*;
 
     const AREA: RectF = RectF { x: 0.0, y: 0.0, w: 528.0, h: 202.0 };
+
+    #[test]
+    fn the_launcher_does_not_take_over_the_next_hover() {
+        let panel = AiPanel::default();
+        assert!(!panel.holds_open());
+        assert!(!panel.resume_on_hover());
+    }
 
     #[test]
     fn every_assistant_has_a_tile_of_its_own_with_room_for_its_name() {

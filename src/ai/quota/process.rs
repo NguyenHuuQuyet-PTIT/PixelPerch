@@ -13,14 +13,18 @@ const MAX_BYTES: u64 = 1_048_576;
 const NO_WINDOW: u32 = 0x08000000;
 
 pub(super) fn run(exe: &Path, args: &[&str], input: &[u8]) -> Result<String, Failure> {
-    request(exe, args, input, None)
+    request(exe, args, input, None, 20)
+}
+
+pub(super) fn app_helper(exe: &Path, args: &[&str]) -> Result<String, Failure> {
+    request(exe, args, &[], None, 5)
 }
 
 pub(super) fn run_until(exe: &Path, args: &[&str], input: &[u8], finished: fn(&str) -> bool) -> Result<String, Failure> {
-    request(exe, args, input, Some(finished))
+    request(exe, args, input, Some(finished), 20)
 }
 
-fn request(exe: &Path, args: &[&str], input: &[u8], finished: Option<fn(&str) -> bool>) -> Result<String, Failure> {
+fn request(exe: &Path, args: &[&str], input: &[u8], finished: Option<fn(&str) -> bool>, timeout: u64) -> Result<String, Failure> {
     // Keep the CLI away from any project-level config in the launch folder.
     let home = std::env::var_os("USERPROFILE").ok_or(Failure::Unavailable)?;
     let mut child = Command::new(exe)
@@ -63,7 +67,7 @@ fn request(exe: &Path, args: &[&str], input: &[u8], finished: Option<fn(&str) ->
         })();
         let _ = send.send(answer);
     });
-    let reply = receive.recv_timeout(Duration::from_secs(20)).map_err(|_| Failure::Timeout);
+    let reply = receive.recv_timeout(Duration::from_secs(timeout)).map_err(|_| Failure::Timeout);
     // A server can outlive its response. Give it a short grace period to
     // exit on EOF, then always reap the exact child we launched.
     let mut success = false;

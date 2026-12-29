@@ -34,7 +34,7 @@ use crate::settings::window::{aurora, glass, raise};
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
 use crate::winver;
 
-const CLASS: PCWSTR = w!("PixelPerchSetup");
+const CLASS: PCWSTR = w!("PixelPerchAISetup");
 const W: f32 = 520.0;
 const H: f32 = 372.0;
 const PAD: f32 = 28.0;
@@ -53,7 +53,7 @@ fn faint(a: u8) -> Rgba {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Page {
-    Install { dir: PathBuf, notifications: bool },
+    Install { dir: PathBuf, notifications: bool, startup: bool },
     Remove { dir: PathBuf, data: bool },
     /// What is being done.
     Busy(&'static str),
@@ -72,7 +72,7 @@ impl Page {
         if build < winver::OLDEST {
             return Page::Trouble(tr("PixelPerch needs Windows 11, or Windows 10 version 2004 or later.").into());
         }
-        Page::Install { dir: install::default_dir(), notifications: true }
+        Page::Install { dir: install::default_dir(), notifications: true, startup: !install::upstream_installed() }
     }
 
     pub fn remove(dir: PathBuf) -> Page {
@@ -90,16 +90,26 @@ impl Page {
     }
 }
 
-fn installed_page(done: std::result::Result<Option<Outcome>, String>) -> Page {
-    let how = tr("Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.");
+fn installed_page(done: std::result::Result<install::Installed, String>, startup: bool) -> Page {
+    let installed = match done {
+        Ok(it) => it,
+        Err(e) => return Page::Trouble(e),
+    };
+    let how = if !installed.started {
+        tr("Exit PixelPerch, then open PixelPerch AI from Start.")
+    } else if startup {
+        tr("Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.")
+    } else {
+        tr("Point at the closed island, or click it")
+    };
     let later = |why: &str| format!("{how}\n\n{}", trf("Notifications aren't set up: {}. You can do it later in the Notifications tab.", &[&why]));
-    let running = || tr("PixelPerch is running").to_string();
-    match done {
-        Ok(None | Some(Outcome::Done)) => Page::Done(running(), how.into()),
-        Ok(Some(Outcome::Declined)) => Page::Done(running(), later(tr("permission wasn't given"))),
-        Ok(Some(Outcome::Failed(e))) => Page::Done(running(), later(e.trim().trim_end_matches('.'))),
-        Err(e) => Page::Trouble(e),
-    }
+    let title = if installed.started { tr("PixelPerch is running") } else { install::NAME };
+    let text = match installed.notifications {
+        None | Some(Outcome::Done) => how.into(),
+        Some(Outcome::Declined) => later(tr("permission wasn't given")),
+        Some(Outcome::Failed(e)) => later(e.trim().trim_end_matches('.')),
+    };
+    Page::Done(title.into(), text)
 }
 
 fn removed_page(done: std::result::Result<(), String>, data: bool) -> Page {
@@ -134,7 +144,7 @@ struct Win {
 pub fn show(page: Page) -> std::result::Result<(), String> {
     run(page).map_err(|e| {
         let text = HSTRING::from(format!("{}\n{}", tr("The window couldn't be opened."), e.message()));
-        unsafe { MessageBoxW(None, &text, w!("PixelPerch"), MB_OK | MB_ICONERROR) };
+        unsafe { MessageBoxW(None, &text, w!("PixelPerch AI"), MB_OK | MB_ICONERROR) };
         e.to_string()
     })
 }
@@ -168,7 +178,8 @@ fn create(page: Page) -> Result<HWND> {
             ..Default::default()
         };
         RegisterClassExW(&wc);
-        let title = HSTRING::from(if matches!(page, Page::Remove { .. }) { tr("Remove PixelPerch") } else { tr("PixelPerch Setup") });
+        let title = if matches!(page, Page::Remove { .. }) { tr("Remove PixelPerch") } else { tr("PixelPerch Setup") };
+        let title = HSTRING::from(title.replace("PixelPerch", install::NAME));
         let hwnd = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP, CLASS, &title, STYLE, CW_USEDEFAULT, CW_USEDEFAULT, W as i32, H as i32, None, None, Some(instance.into()), None)?;
         let dpi = GetDpiForWindow(hwnd);
         centre(hwnd, dpi);
@@ -329,9 +340,9 @@ impl Win {
     /// The main button.
     fn go(&mut self) {
         match self.page.clone() {
-            Page::Install { dir, notifications } => {
+            Page::Install { dir, notifications, startup } => {
                 let busy = if notifications { tr("Installing. Windows asks for your permission for notifications…") } else { tr("Installing…") };
-                self.work(busy, move || installed_page(install::install(&dir, notifications)));
+                self.work(busy, move || installed_page(install::install(&dir, notifications), startup));
             }
             Page::Remove { dir, data } => self.work(tr("Removing. Windows may ask for your permission…"), move || removed_page(install::uninstall(&dir, data), data)),
             Page::Busy(_) => {}
@@ -400,14 +411,18 @@ fn draw(p: &mut Painter, page: &Page, hits: &mut Vec<(RectF, Hit)>) {
     draw_head(p);
     let body = RectF { x: PAD, y: 100.0, w: W - 2.0 * PAD, h: H - 100.0 - 76.0 };
     match page {
-        Page::Install { dir, notifications } => {
+        Page::Install { dir, notifications, startup } => {
             draw_folder(p, RectF { h: 64.0, ..body }, &dir.to_string_lossy(), hits);
             let r = RectF { y: body.y + 72.0, h: 64.0, ..body };
             draw_switch(p, r, tr("Notifications in the island"), tr("Windows asks for your permission once"), *notifications, hits);
-            note(p, tr("It starts with Windows, for this account only."));
+            if *startup {
+                note(p, tr("It starts with Windows, for this account only."));
+            } else {
+                note(p, &format!("{} → {}", tr("Settings"), tr("Start with Windows")));
+            }
         }
         Page::Remove { dir, data } => {
-            draw_text(p, body, tr("Remove PixelPerch from this PC?"), &trf("It is in {}", &[&dir.display()]));
+            draw_text(p, body, &tr("Remove PixelPerch from this PC?").replace("PixelPerch", install::NAME), &trf("It is in {}", &[&dir.display()]));
             let r = RectF { y: body.y + 84.0, h: 64.0, ..body };
             draw_switch(p, r, tr("Delete settings and history too"), tr("Clipboard history, screenshots and wallpapers"), *data, hits);
         }
@@ -433,7 +448,7 @@ fn draw_head(p: &mut Painter) {
     p.round_rect(RectF { x: PAD, y: 38.0, w: 46.0, h: 18.0 }, 9.0, Rgba(0, 0, 0, 0xFF));
     p.circle(PAD + 37.0, 47.0, 3.4, accent);
     let title = TextStyle { size: 22.0, weight: 700, color: WHITE, ..TextStyle::default() };
-    p.text("PixelPerch", RectF { x: PAD + 60.0, y: 26.0, w: 240.0, h: 30.0 }, &title);
+    p.text(install::NAME, RectF { x: PAD + 60.0, y: 26.0, w: 240.0, h: 30.0 }, &title);
     let sub = TextStyle { size: 12.0, color: faint(0x96), ..TextStyle::default() };
     p.text(&trf("Version {}", &[&env!("CARGO_PKG_VERSION")]), RectF { x: PAD + 60.0, y: 55.0, w: 240.0, h: 18.0 }, &sub);
 }
@@ -498,17 +513,21 @@ mod tests {
     /// Run with NP_SHOTS set to look at them.
     #[test]
     fn each_page_offers_what_can_be_done() {
-        let dir = PathBuf::from(r"C:\Users\You\AppData\Local\Programs\PixelPerch");
-        assert_eq!(hits("setup-install", &Page::Install { dir: dir.clone(), notifications: true }), [Hit::Folder, Hit::Switch, Hit::Main]);
+        let dir = PathBuf::from(r"C:\Users\You\AppData\Local\Programs\PixelPerch AI");
+        assert_eq!(hits("setup-install", &Page::Install { dir: dir.clone(), notifications: true, startup: false }), [Hit::Folder, Hit::Switch, Hit::Main]);
         assert_eq!(hits("setup-remove", &Page::remove(dir)), [Hit::Switch, Hit::Main]);
         assert_eq!(hits("setup-busy", &Page::Busy("Installing…")), []);
-        assert_eq!(hits("setup-done", &installed_page(Ok(Some(Outcome::Declined)))), [Hit::Main]);
+        let installed = install::Installed { started: true, notifications: Some(Outcome::Declined) };
+        assert_eq!(hits("setup-done", &installed_page(Ok(installed), true)), [Hit::Main]);
     }
 
     #[test]
     fn the_app_runs_even_without_notifications() {
-        assert!(matches!(installed_page(Ok(Some(Outcome::Failed("no".into())))), Page::Done(_, t) if t.contains("no. You can do it later")));
-        assert!(matches!(installed_page(Err("full".into())), Page::Trouble(t) if t == "full"));
+        let installed = install::Installed { started: true, notifications: Some(Outcome::Failed("no".into())) };
+        assert!(matches!(installed_page(Ok(installed), false), Page::Done(_, t) if t.contains("no. You can do it later")));
+        assert!(matches!(installed_page(Err("full".into()), true), Page::Trouble(t) if t == "full"));
+        let waiting = install::Installed { started: false, notifications: None };
+        assert!(matches!(installed_page(Ok(waiting), false), Page::Done(_, t) if t == tr("Exit PixelPerch, then open PixelPerch AI from Start.")));
     }
 
     #[test]

@@ -125,6 +125,7 @@ enum Hit {
     Slider(usize, RectF),
     Panel(&'static str, bool),
     Theme(String),
+    ThemeGroup(ThemeGroup),
     Unmute(String),
     /// Keep the clipboard copies of this app again.
     Unskip(String),
@@ -183,6 +184,7 @@ struct Win {
 /// What the window shows, and everything needed to draw it.
 struct View {
     pages: Vec<Page>,
+    theme_group: ThemeGroup,
     page: usize,
     cfg: Config,
     scroll: f32,
@@ -433,7 +435,7 @@ impl Win {
             content,
             surface,
             text: TextCache::default(),
-            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() },
+            view: View { pages: pages(), theme_group: ThemeGroup::All, page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() },
             hits: Vec::new(),
             finger: None,
             tracking: false,
@@ -719,6 +721,10 @@ impl Win {
                 self.write_all("", &[("panels", &toml_array(&list)), ("panels_version", &config::PANELS_VERSION.to_string())]);
             }
             Hit::Theme(name) => self.write("", "theme", &toml_string(&name)),
+            Hit::ThemeGroup(group) => {
+                self.view.theme_group = group;
+                self.view.scroll = 0.0;
+            }
             Hit::Language(code) => self.write("general", "language", &toml_string(code)),
             Hit::Unmute(app) => {
                 let list: Vec<String> = self.view.cfg.notifications.muted_apps.iter().filter(|a| **a != app).cloned().collect();
@@ -967,6 +973,7 @@ impl View {
     fn row_height(&self, r: &Row) -> f32 {
         match r.control {
             Control::TrayIcons => tray::height(&self.tray, self.content_w()),
+            Control::Themes => theme_height(self.content_w(), self.gallery().len()),
             _ => row_height(r, self.content_w(), &self.cfg),
         }
     }
@@ -1041,25 +1048,59 @@ impl View {
 
     /// The island as it will look: closed and open, in the current theme.
     fn draw_preview(&self, p: &mut Painter, r: RectF) {
-        widgets::card(p, r);
-        let theme = self.cfg.active_theme();
+        let grid = RectF { y: r.y + PREVIEW_H + CARD_GAP, ..r };
+        let hovered = self.gallery().into_iter().enumerate()
+            .find(|(i, _)| self.ptr.look(swatch(grid, *i)) != Look::Idle);
+        let name = hovered.map(|(_, key)| key).unwrap_or(&self.cfg.theme);
+        let t = self.cfg.themes.get(name).unwrap_or_else(|| self.cfg.active_theme());
         let isl = &self.cfg.island;
-        let fill = Rgba(theme.tint.0, theme.tint.1, theme.tint.2, theme.tint.3.max(0xC0));
-        let cw = isl.collapsed_w.min(r.w / 2.0 - 40.0);
-        let closed = RectF { x: r.x + r.w * 0.25 - cw / 2.0, y: r.y + r.h / 2.0 - isl.collapsed_h / 2.0, w: cw, h: isl.collapsed_h };
-        p.round_rect(closed, isl.radius_collapsed.min(closed.h / 2.0), fill);
-        p.circle(closed.x + closed.w - 18.0, closed.y + closed.h / 2.0, 3.5, theme.accent);
-        let k = (r.h - 24.0) / isl.expanded_h;
-        let open = RectF { w: isl.expanded_w * k, h: isl.expanded_h * k, x: r.x + r.w * 0.72 - isl.expanded_w * k / 2.0, y: r.y + 12.0 };
-        p.round_rect(open, isl.radius_expanded * k, fill);
-        let st = TextStyle { size: 11.0, align: Align::Center, ..TextStyle::default() };
-        p.text(&format!("{} · {} · {}", tr("Music"), tr("Tasks"), tr("Clipboard")), RectF { y: open.y + 8.0, h: 16.0, ..open }, &TextStyle { color: theme.text, ..st });
-        p.progress(RectF { x: open.x + 16.0, y: open.y + open.h - 22.0, w: open.w - 32.0, h: 4.0 }, 0.4, theme.accent);
+        widgets::card(p, r);
+        p.round_rect(r, R_CARD, translucent(t.accent, 22));
+        p.sheen(r, R_CARD, t.accent, 49);
+
+        let cw = isl.collapsed_w.min(r.w * 0.44 - 20.0);
+        let ch = isl.collapsed_h.min(r.h - 46.0);
+        let cx = r.x + r.w * 0.243;
+        let cy = r.y + r.h * 0.41;
+        let closed = RectF { x: cx - cw / 2.0, y: cy - ch / 2.0, w: cw, h: ch };
+        let k = ((r.h - 24.0) / isl.expanded_h).min((r.w * 0.49 - 16.0) / isl.expanded_w);
+        let open = RectF {
+            w: isl.expanded_w * k, h: isl.expanded_h * k,
+            x: r.x + r.w * 0.735 - isl.expanded_w * k / 2.0, y: r.y + (r.h - isl.expanded_h * k) / 2.0,
+        };
+        for (item, radius) in [(closed, isl.radius_collapsed.min(ch / 2.0)), (open, isl.radius_expanded * k)] {
+            p.round_rect(RectF { y: item.y + 3.0, ..item }, radius, Rgba(12, 19, 44, 21));
+            p.round_rect(item, radius, translucent(t.tint, t.tint.3.max(0xDA)));
+            p.round_rect_stroke(item, radius, 1.0, translucent(t.text, 21));
+        }
+        wave(p, cx - 16.0, cy, 1.0, t.accent);
+        if cw > 105.0 {
+            p.circle(closed.x + closed.w - 17.0, cy, 3.2, t.accent);
+            p.icon('\u{E8D6}', RectF { x: closed.x + 10.0, w: 16.0, ..closed }, 12.0, t.text);
+        }
+        let st = TextStyle { size: 12.5, weight: 600, align: Align::Center, color: ink(), ..TextStyle::default() };
+        p.text(&theme_name(name), RectF { x: cx - r.w * 0.22, y: closed.y + ch + 7.0, w: r.w * 0.44, h: 20.0 }, &st);
+        if open.h > 49.0 {
+            p.text(&format!("{}   ·   {}   ·   {}", tr("Music"), tr("AI"), tr("Clipboard")),
+                RectF { y: open.y + 5.0, h: 17.0, ..open }, &TextStyle { color: t.subtext, size: 10.5, weight: 500, ..st });
+        }
+        if open.h > 66.0 {
+            for (i, glyph) in ['\u{E892}', '\u{E768}', '\u{E893}'].into_iter().enumerate() {
+                let x = open.x + open.w / 2.0 + (i as f32 - 1.0) * 33.0;
+                let y = open.y + open.h / 2.0;
+                if i == 1 { p.circle(x, y, 13.0, translucent(t.accent, 48)); }
+                p.icon(glyph, RectF { x: x - 10.0, y: y - 10.0, w: 20.0, h: 20.0 }, 12.0, t.accent);
+            }
+        }
+        let bar = RectF { x: open.x + 16.0, y: open.y + open.h - 16.0, w: open.w - 32.0, h: 3.5 };
+        p.round_rect(bar, 2.0, translucent(t.text, 38));
+        p.round_rect(RectF { w: bar.w * 0.56, ..bar }, 2.0, t.accent);
     }
 
     /// How wide a row's control is, so its words stop short of it.
     fn control_w(&self, p: &Painter, row: &Row) -> f32 {
         match &row.control {
+            Control::Themes => widgets::segments_width(p, &gallery_filters()),
             Control::Toggle { .. } | Control::Panel(_) => {
                 let st = TextStyle { size: 14.0, ..TextStyle::default() };
                 let words = p.text_width(tr("On"), &st).max(p.text_width(tr("Off"), &st)).ceil();
@@ -1177,30 +1218,55 @@ impl View {
         hits.push((hit, Hit::Slider(i, track)));
     }
 
+    fn gallery(&self) -> Vec<&str> {
+        let names = self.cfg.theme_names();
+        config::GALLERY.into_iter()
+            .chain(names.into_iter().filter(|key| !config::GALLERY.contains(key)))
+            .filter(|key| self.cfg.themes.get(*key).is_some_and(|t| match self.theme_group {
+                ThemeGroup::All => true,
+                ThemeGroup::Light => is_light_theme(t),
+                ThemeGroup::Dark => !is_light_theme(t),
+            }))
+            .collect()
+    }
+
     fn draw_themes(&self, p: &mut Painter, r: RectF, hits: &mut Vec<(RectF, Hit)>) {
-        let in_row = themes_in_row(r.w);
-        for (i, name) in self.cfg.theme_names().into_iter().enumerate() {
-            let Some(t) = self.cfg.themes.get(name) else { continue };
-            let x = r.x + INSET + (i % in_row) as f32 * (SWATCH_W + SWATCH_GAP);
-            let card = RectF { x, y: r.y + 60.0 + (i / in_row) as f32 * SWATCH_STEP, w: SWATCH_W, h: 62.0 };
-            let look = self.ptr.look(card);
-            let ring = RectF { x: card.x - 3.5, y: card.y - 3.5, w: card.w + 7.0, h: card.h + 7.0 };
-            if *name == self.cfg.theme {
-                p.round_rect_stroke(ring, R_CARD + 2.0, 2.0, p.theme.accent);
-            } else if look != Look::Idle {
-                p.round_rect_stroke(ring, R_CARD + 2.0, 1.5, lit(0x40, look));
+        let filters = [ThemeGroup::All, ThemeGroup::Light, ThemeGroup::Dark];
+        let labels = gallery_filters();
+        let x = r.x + r.w - INSET - widgets::segments_width(p, &labels);
+        let selected = filters.iter().position(|g| *g == self.theme_group);
+        let buttons = widgets::segments(p, &self.ptr, x, r.y + 29.0, &labels, selected);
+        hits.extend(buttons.into_iter().zip(filters).map(|(b, g)| (b, Hit::ThemeGroup(g))));
+        for (i, name) in self.gallery().into_iter().enumerate() {
+            let t = &self.cfg.themes[name];
+            let card = swatch(r, i);
+            if card.y + card.h < TOP || card.y > self.size.1 {
+                continue;
             }
-            // On a light window a see-through card would show grey.
-            let fill = Rgba(t.tint.0, t.tint.1, t.tint.2, if widgets::is_light() { 0xFF } else { t.tint.3.max(0xD0) });
-            p.round_rect(card, R_CARD - 1.0, fill);
-            p.sheen(card, R_CARD - 1.0, WHITE, 0x14);
-            p.round_rect_stroke(card, R_CARD - 1.0, 1.0, faint(0x18));
-            p.round_rect(RectF { x: card.x + 14.0, y: card.y + 14.0, w: 44.0, h: 10.0 }, 5.0, Rgba(t.text.0, t.text.1, t.text.2, 0xE0));
-            p.circle(card.x + card.w - 18.0, card.y + 19.0, 5.0, t.accent);
+            let look = self.ptr.look(card);
+            let on = name == self.cfg.theme;
+            if on || look != Look::Idle {
+                let c = if on { p.theme.accent } else { lit(0x50, look) };
+                p.round_rect_stroke(card.inset(-3.0), 12.0, if on { 2.0 } else { 1.5 }, c);
+            }
+            let (x, y) = (card.x + 11.0, card.y + 17.0);
+            p.round_rect(card, 9.0, translucent(t.tint, 255));
+            p.sheen(card, 9.0, t.accent, if look == Look::Idle { 31 } else { 53 });
+            p.round_rect_stroke(card, 9.0, 1.0, translucent(t.text, 23));
+            p.round_rect(RectF { x, y: y - 6.5, w: 47.0, h: 13.0 }, 6.5, translucent(t.text, 26));
+            p.circle(x + 7.0, y, 2.7, t.accent);
+            wave(p, x + 22.0, y, 0.53, t.text);
+            if on {
+                p.circle(card.x + card.w - 17.0, y, 8.0, t.accent);
+                p.icon('\u{E73E}', RectF { x: card.x + card.w - 25.0, y: y - 8.0, w: 16.0, h: 16.0 },
+                    9.0, if is_light_theme(t) { WHITE } else { translucent(t.tint, 255) });
+            } else {
+                p.circle(card.x + card.w - 16.0, y, 4.6, t.accent);
+            }
             let st = TextStyle { size: 12.0, weight: 600, color: t.text, ..TextStyle::default() };
-            p.text(&theme_name(name), RectF { x: card.x + 14.0, y: card.y + 34.0, w: card.w - 20.0, h: 18.0 }, &st);
+            p.text(&theme_name(name), RectF { x, y: card.y + 31.0, w: card.w - 17.0, h: 21.0 }, &st);
             if look == Look::Pressed {
-                p.round_rect(card, R_CARD - 1.0, Rgba(0, 0, 0, 0x30));
+                p.round_rect(card, 9.0, translucent(t.text, 29));
             }
             hits.push((card, Hit::Theme(name.to_string())));
         }
@@ -1334,9 +1400,40 @@ const SLIDER_W: f32 = 220.0;
 const VALUE_W: f32 = 80.0;
 
 /// Theme cards.
-const SWATCH_W: f32 = 104.0;
-const SWATCH_GAP: f32 = 14.0;
-const SWATCH_STEP: f32 = 76.0;
+const SWATCH_W: f32 = 102.0;
+const SWATCH_GAP: f32 = 12.0;
+const SWATCH_STEP: f32 = 72.0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum ThemeGroup { All, Light, Dark }
+
+fn gallery_filters() -> [&'static str; 3] {
+    [tr("All"), tr("Light"), tr("Dark")]
+}
+
+fn theme_height(w: f32, count: usize) -> f32 {
+    66.0 + count.div_ceil(themes_in_row(w)) as f32 * SWATCH_STEP
+}
+
+fn swatch(r: RectF, i: usize) -> RectF {
+    let cols = themes_in_row(r.w);
+    let step = (r.w - 2.0 * INSET + SWATCH_GAP) / cols as f32;
+    RectF {
+        x: r.x + INSET + (i % cols) as f32 * step,
+        y: r.y + 60.0 + (i / cols) as f32 * SWATCH_STEP,
+        w: step - SWATCH_GAP, h: SWATCH_STEP - SWATCH_GAP,
+    }
+}
+
+fn translucent(c: Rgba, alpha: u8) -> Rgba { Rgba(c.0, c.1, c.2, alpha) }
+
+fn wave(p: &mut Painter, x: f32, y: f32, scale: f32, c: Rgba) {
+    for (i, h) in [6.0, 11.0, 17.0, 8.0, 13.0, 9.0, 5.0].into_iter().enumerate() {
+        let x = x + i as f32 * 5.0 * scale;
+        let h = h * scale;
+        p.round_rect(RectF { x, y: y - h / 2.0, w: 2.8 * scale, h }, 1.4 * scale, c);
+    }
+}
 
 /// Language chips: from the row's top to the first, their least width and
 /// their height, and the step from one line of them to the next.
@@ -1362,7 +1459,7 @@ fn themes_in_row(w: f32) -> usize {
 
 fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
     match r.control {
-        Control::Themes => 66.0 + cfg.themes.len().div_ceil(themes_in_row(w)) as f32 * SWATCH_STEP,
+        Control::Themes => theme_height(w, cfg.themes.len()),
         Control::AiAssistants => apps::assistants_height(cfg, w),
         Control::AiAdd => apps::add_height(cfg, w),
         Control::Player => apps::player_height(cfg, w),
@@ -1517,6 +1614,30 @@ fn theme_name(name: &str) -> String {
         "sunset" => k!("Sunset"),
         "rose" => k!("Rose"),
         "violet" => k!("Violet"),
+        "mist" => k!("Mist"),
+        "mint" => k!("Mint"),
+        "sakura" => k!("Sakura"),
+        "honey" => k!("Honey"),
+        "lilac" => k!("Lilac"),
+        "aurora" => k!("Aurora"),
+        "nebula" => k!("Nebula"),
+        "abyss" => k!("Deep sea"),
+        "ember" => k!("Ember"),
+        "berry" => k!("Berry"),
+        "lagoon" => k!("Lagoon"),
+        "matcha" => k!("Matcha"),
+        "apricot" => k!("Apricot"),
+        "pearl" => k!("Pearl"),
+        "blush" => k!("Blush"),
+        "cosmos" => k!("Cosmos"),
+        "jade" => k!("Jade"),
+        "espresso" => k!("Espresso"),
+        "midnight" => k!("Midnight"),
+        "plum" => k!("Plum"),
+        "paper" => k!("Paper"),
+        "carbon" => k!("Carbon"),
+        "linen" => k!("Linen"),
+        "neon" => k!("Neon"),
         _ => return capitalise(name),
     };
     tr(builtin).to_string()
@@ -1577,7 +1698,7 @@ mod tests {
     fn view(title: &str, ptr: Pointer) -> View {
         let pages = pages();
         let page = pages.iter().position(|p| p.title == title).expect("page");
-        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() };
+        let mut v = View { pages, theme_group: ThemeGroup::All, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() };
         v.clamp_scroll();
         v
     }
@@ -1586,6 +1707,46 @@ mod tests {
         let mut hits = Vec::new();
         crate::ui::painter::shot::take(name, W as u32, H as u32, |p| v.draw(p, true, &mut hits));
         hits
+    }
+
+    #[test]
+    fn gallery_filters_use_the_effective_palette_and_keep_custom_themes() {
+        let mut v = view("Appearance", Pointer::default());
+        v.cfg.themes.insert("Blue".into(), v.cfg.themes["mist"].clone());
+        assert_eq!(v.gallery().len(), 36);
+        v.theme_group = ThemeGroup::Light;
+        assert!(v.gallery().contains(&"Blue"));
+        let n = v.gallery().len();
+        v.theme_group = ThemeGroup::Dark;
+        assert_eq!(n + v.gallery().len(), 36);
+        for width in [MIN_W, START_W, 1450.0] {
+            v.size.0 = width;
+            let r = RectF { x: 0.0, y: 0.0, w: v.content_w(), h: theme_height(v.content_w(), v.gallery().len()) };
+            for i in 0..v.gallery().len() {
+                let c = swatch(r, i);
+                assert!(c.x >= INSET && c.x + c.w <= r.w - INSET + 0.01 && c.y + c.h < r.h);
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "picture"]
+    fn picture_ai_themes() {
+        let lang = crate::i18n::current();
+        crate::i18n::apply("vi");
+        let mut v = view("Appearance", Pointer::default());
+        v.size.1 = 964.0;
+        for (key, name) in [("mist", "themes"), ("aurora", "themes-dark")] {
+            v.cfg.theme = key.into();
+            let active = v.cfg.active_theme();
+            widgets::set_light(is_light_theme(active));
+            let t = Theme { text: ink(), subtext: faint(0x9E), accent: widgets::window_accent(active.accent), ..Theme::default() };
+            crate::ui::painter::shot::take(name, W as u32, v.size.1 as u32, |p| {
+                p.with_theme(&t, |p| v.draw(p, true, &mut Vec::new()))
+            });
+        }
+        widgets::set_light(false);
+        crate::i18n::set(lang);
     }
 
     #[test]
@@ -1655,7 +1816,12 @@ mod tests {
         for (r, h) in &hits {
             assert!(r.x >= 0.0 && r.x + r.w <= W, "{h:?} at {r:?}");
         }
-        assert!(v.notes_h.get() > H, "the newest notes are longer than the window: {}", v.notes_h.get());
+        // A short release can fit on one page. Also open the longest entry
+        // so the scroll and clamp assertions always exercise a real overflow.
+        assert!(v.notes_h.get() > 0.0);
+        v.notes = v.releases.iter().enumerate().max_by_key(|(_, release)| release.blocks.len()).map(|(i, _)| i);
+        drawn("settings-whats-new-long", &v);
+        assert!(v.notes_h.get() > H, "expected scrollable release notes: {}", v.notes_h.get());
         // Scrolled to the end, and no further.
         v.scroll = 1.0e6;
         v.clamp_scroll();

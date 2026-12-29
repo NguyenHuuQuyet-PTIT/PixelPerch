@@ -2,6 +2,42 @@
 
 What changed in each version of PixelPerch, newest first: the notes of each release on GitHub. The app shows them in Settings, Data & about, What's new.
 
+# 1.5.0 (2026-12-29)
+
+**PixelPerch AI 1.5.0** có 35 chủ đề, hai kiểu xem hạn mức và khả năng mở lại đúng chỗ vừa xem khi rê chuột về Dynamic Island. Bản fork dựa trên PixelPerch 1.4.2 của [Rover1218](https://github.com/Rover1218/PixelPerch).
+
+## Which file do I need?
+
+| Máy Windows | Bản cài đặt | Bản chạy trực tiếp |
+|---|---|---|
+| Intel hoặc AMD x64 | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/download/v1.5.0/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/download/v1.5.0/PixelPerch-portable-x64.zip) |
+| ARM64, gồm Snapdragon | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/download/v1.5.0/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/download/v1.5.0/PixelPerch-portable-arm64.zip) |
+
+- Windows 10 phiên bản 2004 trở lên hoặc Windows 11. Nếu dùng bản ZIP, giải nén toàn bộ vào thư mục mới rồi chạy `pixelperch.exe`.
+- Thoát bản gốc trước khi mở PixelPerch AI. Trình cài tạo thư mục và lối tắt riêng. Hai bản dùng chung cơ chế nhận thông báo của Windows. Nếu bản gốc đang giữ quyền này, bản AI sẽ giữ nguyên đăng ký của bản gốc.
+- Các tệp `update.json` và `update-arm64.json` dành cho trình cập nhật. Bản fork dùng khóa ký cập nhật riêng. Các tệp EXE chưa được ký Authenticode.
+
+![Bảng hạn mức với dữ liệu minh họa](https://raw.githubusercontent.com/NguyenHuuQuyet-PTIT/PixelPerch/v1.5.0/docs/pictures/ai-quota.png)
+
+## Hạn mức AI
+
+- Mở **AI → Hạn mức AI** để xem phần trăm còn lại, kỳ 5 giờ hoặc 7 ngày và thời gian đặt lại khi có dữ liệu. Ghim một kỳ trực tiếp trên thẻ hoặc trong màn chi tiết.
+- Rê chuột ra để thu gọn. Rê lại để tiếp tục ở đúng dịch vụ, nguồn và kỳ đang xem. Nút **← Tổng quan** đưa bạn về danh sách. Mục **Trợ lý** vẫn mở và sắp xếp các AI như trước.
+- Năm thẻ gồm GPT · Codex, Claude, Antigravity, Gemini Apps và Grok. Mỗi thẻ giữ riêng hai nguồn Ứng dụng và Web. Hạn mức Gemini Apps được tách riêng với nhóm Gemini trong Antigravity. Grok hiện tổng hạn mức tuần.
+- Codex và Antigravity dùng công cụ đã đăng nhập. Claude đọc số liệu cục bộ nếu có. Với Gemini, Grok hoặc khi thiếu kết nối, mở bảng hạn mức rồi chọn **Đọc app** nếu Windows nhận diện được bảng, hoặc **Dán** nội dung đã sao chép. Kiểm tra số trước khi xác nhận.
+- Ở Web, bạn có thể dán trực tiếp hoặc dùng tiện ích Chrome, Edge và Brave. Bấm gửi khi cần số mới. **Làm mới** trong Web chỉ đọc lại dữ liệu đã gửi trên máy.
+
+## Giao diện
+
+- Vào **Cài đặt → Giao diện** để xem trước 24 chủ đề mới và 11 chủ đề cũ, lọc màu sáng hoặc tối. Bản cài mới bắt đầu với Sương mai.
+- Chọn màu riêng cho hạn mức hoặc để **Tự động** theo chủ đề. Chọn **Vòng tròn** hay **Thanh ngang** ngay bên dưới.
+
+![Kiểu thanh ngang với dữ liệu minh họa](https://raw.githubusercontent.com/NguyenHuuQuyet-PTIT/PixelPerch/v1.5.0/docs/pictures/ai-quota-bars.png)
+
+[Xem bộ chủ đề](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/blob/v1.5.0/docs/pictures/ai-themes.png) · [Hướng dẫn kết nối](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/blob/v1.5.0/docs/AI-QUOTA.vi.md)
+
+Đã thử trực tiếp Codex và Antigravity trên Windows x64. Claude, Gemini, Grok và các trang Web được kiểm thử bằng dữ liệu mẫu. Nếu ứng dụng không cung cấp phần trăm có nhãn rõ hoặc thay đổi bố cục, PixelPerch có thể chưa đọc được số. ARM64 đã được kiểm tra tệp build, chưa chạy trên thiết bị thật.
+
 # 1.4.2 (2026-12-28)
 
 **PixelPerch now has its own Start, Search and Alt+Tab.** All three are off at first: switch on what you like, and Windows' own come back with the same switch.

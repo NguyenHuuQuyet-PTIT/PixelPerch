@@ -15,12 +15,13 @@ fn file(p: Provider, web: bool) -> PathBuf {
     config::data_dir().join(format!("quota-{}-{source}.json", p.name().to_ascii_lowercase()))
 }
 
-fn valid(provider: Provider, limits: &[Limit]) -> bool {
+pub(super) fn valid(provider: Provider, limits: &[Limit]) -> bool {
     (1..=16).contains(&limits.len())
         && limits.iter().enumerate().all(|(i, v)| {
             let label = v.label.as_str();
             (0.0..=100.0).contains(&v.left)
                 && matches!(v.minutes, 300 | 10080)
+                && (provider != Provider::Grok || v.minutes == 10080)
                 && v.reset.is_none_or(|r| (1..=253_402_300_799).contains(&r))
                 && (label.is_empty()
                     || (provider == Provider::Antigravity
@@ -66,8 +67,35 @@ fn read_message(mut input: impl Read) -> Option<Message> {
     valid(m.provider, &m.limits).then_some(m)
 }
 
+pub(super) fn save_web(provider: Provider, s: &Snapshot) -> bool {
+    valid(provider, &s.limits) && s.at.abs_diff(super::now()) <= 60 && kept::save(&file(provider, true), s).is_ok()
+}
+
+/// An optional alternative to registering a native host. The popup copies
+/// only the typed reading and its time. Do not re-date or relabel that data.
+pub(super) fn copied(provider: Provider, text: &str, at: i64) -> Option<Snapshot> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct ClipboardReading {
+        provider: Provider,
+        at: i64,
+        limits: Vec<Limit>,
+    }
+    if text.len() > MAX_WEB {
+        return None;
+    }
+    let m: ClipboardReading = serde_json::from_str(text.trim().strip_prefix("PixelPerch/Web/1 ")?).ok()?;
+    if provider != m.provider || m.at > at + 5 || m.at.abs_diff(at) > 60 || !valid(provider, &m.limits) {
+        return None;
+    }
+    Some(Snapshot {
+        at: m.at,
+        limits: m.limits,
+    })
+}
+
 fn browser(input: impl Read, mut output: impl Write) -> std::io::Result<()> {
-    let ok = read_message(input).is_some_and(|msg| kept::save(&file(msg.provider, true), &Snapshot::new(msg.limits)).is_ok());
+    let ok = read_message(input).is_some_and(|msg| save_web(msg.provider, &Snapshot::new(msg.limits)));
     let response = serde_json::to_vec(&serde_json::json!({ "ok": ok }))?;
     output.write_all(&(response.len() as u32).to_le_bytes())?;
     output.write_all(&response)?;
@@ -119,6 +147,14 @@ fn extension_origin(arg: &str) -> bool {
 
 pub fn handle(args: &[String]) -> bool {
     let Some(arg) = args.get(1) else { return false };
+    if arg == super::app_view::ARG {
+        if let [_, _, name] = args
+            && let Some(report) = super::app_view::handle(name)
+        {
+            let _ = serde_json::to_writer(std::io::stdout().lock(), &report);
+        }
+        return true;
+    }
     if arg == "--claude-quota" {
         if let Some(report) = claude(std::io::stdin().lock()) {
             let _ = kept::save(&file(Provider::Claude, false), &report);
@@ -153,9 +189,7 @@ mod tests {
     fn browser_protocol_checks_origin_length_source_and_duplicate_windows() {
         assert!(extension_origin("chrome-extension://abcdefghijklmnopabcdefghijklmnop/"));
         assert!(!extension_origin("chrome-extension://abc/"));
-        assert!(!extension_origin(
-            "chrome-extension://abcdefghijklmnopabcdefghijklmnop/anything"
-        ));
+        assert!(!extension_origin("chrome-extension://abcdefghijklmnopabcdefghijklmnop/anything"));
         let msg = r#"{"provider":"antigravity","limits":[{"label":"Gemini","minutes":10080,"left":0}]}"#;
         assert_eq!(read_message(&frame(msg)[..]).unwrap().limits[0].left, 0.0);
         assert!(read_message(&frame(msg)[..10]).is_none());
@@ -170,6 +204,32 @@ mod tests {
         ] {
             assert!(read_message(&frame(&bad)[..]).is_none());
         }
+    }
+
+    #[test]
+    fn copied_web_limits_expire_and_cannot_change_accounts_or_services() {
+        let body = r#"PixelPerch/Web/1 {"provider":"grok","at":200,"limits":[{"minutes":10080,"left":94.5}]}"#;
+        assert_eq!(copied(Provider::Grok, body, 201).unwrap().at, 200);
+        assert!(copied(Provider::Gemini, body, 201).is_none());
+        assert!(copied(Provider::Grok, body, 261).is_none());
+        assert!(copied(Provider::Grok, body, 100).is_none());
+        assert!(copied(Provider::Grok, &body.replace("94.5", "101"), 201).is_none());
+        assert!(copied(Provider::Grok, &body.replace("200", r#"200,"account":"unexpected""#), 201).is_none());
+    }
+
+    #[test]
+    fn grok_accepts_the_weekly_total_only() {
+        let msg = r#"{"provider":"grok","limits":[{"minutes":10080,"left":94.5}]}"#;
+        assert_eq!(read_message(&frame(msg)[..]).unwrap().provider, Provider::Grok);
+        assert!(read_message(&frame(&msg.replace("10080", "300"))[..]).is_none());
+        assert!(read_message(&frame(&msg.replace(r#""left":94.5"#, r#""left":94.5,"label":"Chat""#))[..]).is_none());
+    }
+
+    #[test]
+    fn accepts_only_unlabelled_gemini_app_windows() {
+        let msg = r#"{"provider":"gemini","limits":[{"minutes":300,"left":22},{"minutes":10080,"left":90}]}"#;
+        assert_eq!(read_message(&frame(msg)[..]).unwrap().provider, Provider::Gemini);
+        assert!(read_message(&frame(&msg.replace(r#""left":22"#, r#""left":22,"label":"Gemini""#))[..]).is_none());
     }
 
     #[test]

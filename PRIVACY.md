@@ -11,17 +11,28 @@ Claude Code integration receives status line JSON and keeps only quota fields.
 The connection script backs up existing Claude settings in the same directory.
 These backups may contain sensitive information.
 
-The optional browser extension reads a visible usage panel on click. After you
-review it, it sends only the provider, quota periods, fixed model group names,
-percentages and available reset times to the local app. The latest Web and
+**Read app** starts a short-lived Windows UI Automation helper only on click.
+It checks visible windows of the selected desktop app for a named usage
+panel and reads static labels there. It rejects ambiguous panels, forms and
+documents. It does not take screenshots. **Paste** reads clipboard text on
+click. Both actions show a preview for you to confirm. The quota feature
+retains only validated readings. Manual App readings stay in memory until
+removed or the app exits. They expire after 15 minutes or at reset.
+
+The optional browser extension reads a visible ChatGPT / Codex, Claude,
+Antigravity, Gemini Apps or Grok usage panel on click. After review, **Send**
+passes only the provider, quota periods, fixed model group names, percentages
+and available reset times to the local app. **Copy** places those fields and
+the reading time on the system clipboard. This may also enter clipboard
+history or sync through Windows. The latest confirmed Web and
 Claude Code reports include a receive time and stay in ordinary JSON files
-beside the portable executable under `data/quota-*.json` until replaced or
+beside the executable under `data/quota-*.json` until replaced or
 deleted. Web refresh and Web pins read these files locally. The extension does
 not request cookies, browser history, credentials or background site access.
 See the [connection and removal guide](docs/AI-QUOTA.vi.md).
 
-Last changed: 28 December 2026. This is for PixelPerch from the Microsoft Store
-and from GitHub.
+The following upstream privacy information also applies to the shared features.
+The fork checks its own GitHub release feed when updates are enabled.
 
 **In short:** PixelPerch has no account, no advertising and no tracking. Its
 maker, Rover1218, receives nothing about you. What the app keeps stays on your

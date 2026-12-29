@@ -863,3 +863,45 @@ Send from browser	Enviar pelo navegador
 Reset	Redefinição
 Checking…	Verificando…
 Install CLI	Instalar CLI
+Overview	Visão geral
+Pin	Fixar
+Updated {}	Atualizado {}
+Exit PixelPerch, then open PixelPerch AI from Start.	Feche o PixelPerch e abra o PixelPerch AI pelo menu Iniciar.
+Another copy of PixelPerch handles notifications.	Outra cópia do PixelPerch gerencia as notificações.
+Mist	Névoa
+Mint	Menta
+Sakura	Cerejeira
+Honey	Mel
+Lilac	Lilás
+Aurora	Aurora
+Nebula	Nebulosa
+Deep sea	Mar profundo
+Ember	Brasa
+Berry	Framboesa
+Lagoon	Lagoa
+Matcha	Matcha
+Apricot	Damasco
+Pearl	Pérola
+Blush	Rubor
+Cosmos	Cosmos
+Jade	Jade
+Espresso	Expresso
+Midnight	Meia-noite
+Plum	Ameixa
+Paper	Papel
+Carbon	Carvão
+Linen	Linho
+Neon	Neon
+Dark	Escuro
+Colours of the quota panel	Cores do painel de cotas
+Quota layout	Exibição das cotas
+Rings	Anéis
+Bars	Barras
+Import usage	Importar uso
+Imported	Importado
+Read app	Ler app
+Check remaining quota	Confira a cota restante
+Use reading	Usar dados
+No clear percentage	Percentual indefinido
+Open Usage in the app or paste its limits.	Abra Uso no app ou cole os limites.
+Extension	Extensão

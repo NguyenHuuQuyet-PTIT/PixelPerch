@@ -75,18 +75,9 @@ try {
         # The portable copy (#31): the app in a folder of its own. Its settings
         # stay in a data folder beside it, and updates replace it where it is.
         $zip = Join-Path $dist "PixelPerch-portable-$($kind.Name).zip"
-        $box = Join-Path $dist 'portable'
-        Remove-Item -Recurse -Force $box -ErrorAction SilentlyContinue
-        New-Item -ItemType Directory -Force "$box\PixelPerch" | Out-Null
-        # Named as the app, not as a setup (see src\setup\identity.rs): else
-        # Windows never gives it notifications (#253).
-        $latin = [Text.Encoding]::GetEncoding(28591)
-        $program = $latin.GetString([IO.File]::ReadAllBytes((Join-Path $root $kind.Exe)))
-        $asSetup = 'packageName="PixelPerch.SetupApp"'
-        if ([regex]::Matches($program, [regex]::Escape($asSetup)).Count -ne 1) { throw 'The program names its package more or less than once' }
-        [IO.File]::WriteAllBytes("$box\PixelPerch\pixelperch.exe", $latin.GetBytes($program.Replace($asSetup, 'packageName="PixelPerch.Personal"')))
-        Compress-Archive -Path "$box\PixelPerch" -DestinationPath $zip -Force
-        Remove-Item -Recurse -Force $box
+        # Use the same companion files and manifest transformation as local builds.
+        python scripts\package-ai.py --arch $kind.Name --exe $setup | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "Could not create $zip" }
         $setup, $zip, $offer
     }
     Write-Host "Ready: $($files -join ', ')"
@@ -100,5 +91,5 @@ try {
     # All files at once: "latest" must never have one without the others.
     $text = Join-Path $dist 'notes.md'
     [IO.File]::WriteAllText($text, $(if ($Notes) { $Notes } else { "PixelPerch $Version" }))
-    Step 'Release' { & $Gh release create "v$Version" @files --title "PixelPerch $Version" --notes-file $text --latest }
+    Step 'Release' { & $Gh release create "v$Version" @files --repo NguyenHuuQuyet-PTIT/PixelPerch --title "PixelPerch AI $Version" --notes-file $text --latest }
 } finally { Pop-Location }

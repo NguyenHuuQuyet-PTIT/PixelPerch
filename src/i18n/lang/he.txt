@@ -864,3 +864,45 @@ Send from browser	שליחה מהדפדפן
 Reset	איפוס
 Checking…	בבדיקה…
 Install CLI	התקנת CLI
+Overview	סקירה
+Pin	נעיצה
+Updated {}	עודכן ב־{}
+Exit PixelPerch, then open PixelPerch AI from Start.	יש לסגור את PixelPerch ולפתוח את PixelPerch AI מתפריט התחל.
+Another copy of PixelPerch handles notifications.	עותק אחר של PixelPerch מטפל בהתראות.
+Mist	ערפל
+Mint	מנטה
+Sakura	סאקורה
+Honey	דבש
+Lilac	לילך
+Aurora	זוהר הקוטב
+Nebula	ערפילית
+Deep sea	מעמקים
+Ember	גחלת
+Berry	פטל
+Lagoon	לגונה
+Matcha	מאצ׳ה
+Apricot	משמש
+Pearl	פנינה
+Blush	סומק
+Cosmos	יקום
+Jade	ירקן
+Espresso	אספרסו
+Midnight	חצות
+Plum	שזיף
+Paper	נייר
+Carbon	פחם
+Linen	פשתן
+Neon	ניאון
+Dark	כהה
+Colours of the quota panel	צבעי לוח המכסה
+Quota layout	תצוגת מכסה
+Rings	טבעות
+Bars	פסים
+Import usage	ייבוא שימוש
+Imported	יובא
+Read app	קריאה מהיישום
+Check remaining quota	בדיקת המכסה שנותרה
+Use reading	אישור
+No clear percentage	אין אחוז ברור
+Open Usage in the app or paste its limits.	יש לפתוח את השימוש ביישום או להדביק את המגבלות.
+Extension	הרחבה

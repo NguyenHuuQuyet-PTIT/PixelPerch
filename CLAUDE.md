@@ -9,6 +9,16 @@ Direct2D dashboard, and the validated stdin handlers dispatched before the
 single-instance check. `extensions/ai-quota` is an optional MV3 extension.
 Keep App and Web data separate. Refresh only on demand or for an active pin.
 The portable fork uses the distinct Windows Run value `PixelPerch AI`.
+The installer uses the same name for its folder, shortcut and uninstall entry.
+Installing unpacks the connector files without registering them. The updater
+uses the fork's own feed and public key. Both architectures use Python 3 for
+the portable archive. Keep the private signing key outside the repository.
+Gemini Apps has its own limits, independent of Antigravity. Grok uses its
+weekly plan total only. Read app and Paste are explicit actions, with a
+separate preview. Keep those actions out of the refresh and pin workers.
+Appearance includes a theme gallery, quota colour and layout controls. A quota
+panel opts into resuming after hover collapse, including when a notification
+temporarily takes precedence. Selecting another tab overrides that return.
 Run `python scripts/package-ai.py` after a native x64 release build.
 See [the Vietnamese guide](docs/AI-QUOTA.vi.md) for setup and removal.
 

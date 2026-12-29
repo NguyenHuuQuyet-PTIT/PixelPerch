@@ -863,3 +863,45 @@ Send from browser	Gửi từ trình duyệt
 Reset	Đặt lại
 Checking…	Đang kiểm tra…
 Install CLI	Cài CLI
+Overview	Tổng quan
+Pin	Ghim
+Updated {}	Cập nhật {}
+Exit PixelPerch, then open PixelPerch AI from Start.	Thoát PixelPerch rồi mở PixelPerch AI từ menu Start.
+Another copy of PixelPerch handles notifications.	Một bản PixelPerch khác đang xử lý thông báo.
+Mist	Sương mai
+Mint	Bạc hà
+Sakura	Hoa đào
+Honey	Mật ong
+Lilac	Tử đinh hương
+Aurora	Cực quang
+Nebula	Tinh vân
+Deep sea	Biển sâu
+Ember	Than hồng
+Berry	Mâm xôi
+Lagoon	Đầm xanh
+Matcha	Matcha
+Apricot	Mơ chín
+Pearl	Ngọc trai
+Blush	Hồng phấn
+Cosmos	Ngân hà
+Jade	Ngọc bích
+Espresso	Cà phê
+Midnight	Nửa đêm
+Plum	Mận tím
+Paper	Giấy trắng
+Carbon	Than đen
+Linen	Vải lanh
+Neon	Neon
+Dark	Tối
+Colours of the quota panel	Màu của bảng hạn mức
+Quota layout	Kiểu hiển thị hạn mức
+Rings	Vòng tròn
+Bars	Thanh ngang
+Import usage	Nhập số liệu
+Imported	Đã nhập
+Read app	Đọc app
+Check remaining quota	Kiểm tra hạn mức còn lại
+Use reading	Dùng số này
+No clear percentage	Chưa đọc được phần trăm
+Open Usage in the app or paste its limits.	Mở trang hạn mức trong app hoặc dán phần hạn mức đã sao chép.
+Extension	Tiện ích

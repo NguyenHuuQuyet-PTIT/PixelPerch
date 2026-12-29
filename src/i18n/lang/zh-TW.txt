@@ -863,3 +863,45 @@ Send from browser	從瀏覽器傳送
 Reset	重設
 Checking…	檢查中…
 Install CLI	安裝 CLI
+Overview	總覽
+Pin	釘選
+Updated {}	更新於 {}
+Exit PixelPerch, then open PixelPerch AI from Start.	請結束 PixelPerch，然後從開始功能表開啟 PixelPerch AI。
+Another copy of PixelPerch handles notifications.	另一個 PixelPerch 副本正在處理通知。
+Mist	晨霧
+Mint	薄荷
+Sakura	櫻花
+Honey	蜂蜜
+Lilac	丁香
+Aurora	極光
+Nebula	星雲
+Deep sea	深海
+Ember	餘燼
+Berry	覆盆子
+Lagoon	潟湖
+Matcha	抹茶
+Apricot	杏桃
+Pearl	珍珠
+Blush	粉黛
+Cosmos	宇宙
+Jade	翡翠
+Espresso	濃縮咖啡
+Midnight	午夜
+Plum	梅紫
+Paper	白紙
+Carbon	炭黑
+Linen	亞麻
+Neon	霓虹
+Dark	深色
+Colours of the quota panel	額度面板配色
+Quota layout	額度配置
+Rings	圓環
+Bars	長條
+Import usage	匯入用量
+Imported	已匯入
+Read app	讀取應用程式
+Check remaining quota	確認剩餘額度
+Use reading	使用此資料
+No clear percentage	無法確認百分比
+Open Usage in the app or paste its limits.	開啟應用程式的用量頁面，或貼上額度。
+Extension	擴充功能

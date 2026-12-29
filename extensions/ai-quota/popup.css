@@ -1,22 +1,27 @@
-/* A small review of one provider, shown only while the popup is open. */
-:root { color-scheme: dark; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
-body { margin: 0; padding: 17px; width: 326px; color: #f8f6ff; background: #211732; }
+/* The review stays local until the user explicitly sends this reading. */
+:root { color-scheme: light; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+body { margin: 0; padding: 18px; width: 324px; color: #172744; background: linear-gradient(155deg, #e8f0ff, #f6f9ff 52%, #edf8f7); }
 header, .label { display: flex; align-items: center; gap: 9px; }
-h1 { margin: 0; font-size: 18px; }
-header { border-bottom: 1px solid #564665; padding-bottom: 12px; }
-#source { margin-left: auto; color: #e1c4ff; font-weight: 600; }
+h1 { margin: 0; font-size: 17px; font-weight: 650; }
+header svg { color: #4865e0; }
+#source { margin-left: auto; color: #3356af; padding: 4px 9px; border-radius: 20px; background: #fff; font-size: 12px; font-weight: 650; }
+#source:empty { display: none; }
 ul { list-style: none; margin: 0; padding: 0; }
-li { margin-top: 13px; font-variant-numeric: tabular-nums; }
-.label { justify-content: space-between; font-weight: 600; }
-b { font-size: 16px; color: var(--fill); }
-progress { width: 100%; display: block; height: 6px; margin: 5px 0; appearance: none; }
-progress::-webkit-progress-bar { border-radius: 6px; background: #4e405e; }
+li { margin-top: 12px; background: #fff; border-radius: 15px; padding: 12px 14px; font-variant-numeric: tabular-nums; box-shadow: 0 2px 6px #2535760b; }
+.label { justify-content: space-between; font-size: 13px; font-weight: 600; }
+b { font-size: 15px; color: var(--fill); flex-shrink: 0; }
+progress { width: 100%; display: block; height: 6px; margin: 8px 0 3px; appearance: none; }
+progress::-webkit-progress-bar { border-radius: 6px; background: #e7edf7; }
 progress::-webkit-progress-value { border-radius: 6px; background: var(--fill); }
-small, p { color: #d7cde3; font-size: 13px; }
+small, p { color: #475b7c; font-size: 13px; }
+small { display: block; margin-top: 8px; }
 p { margin: 14px 0 0; }
-button, a { text-decoration: none; border: 0; border-radius: 10px; font: 600 14px "Segoe UI", system-ui, sans-serif; cursor: pointer; }
-a { display: block; margin-top: 8px; background: #362847; color: #eddbff; padding: 10px 12px; }
-button { width: 100%; margin-top: 14px; background: #dfc2ff; color: #251537; padding: 12px; }
-button:hover, a:hover { filter: brightness(1.12); }
+button, a { text-decoration: none; border: 0; border-radius: 12px; font: 600 14px "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+a { display: block; margin-top: 8px; background: #fff; color: #294eac; padding: 10px 12px; }
+a::after { content: "↗"; float: right; }
+.actions { display: flex; gap: 8px; }
+button { flex: 1; margin-top: 14px; background: #3156c9; color: #fff; padding: 12px; }
+#copy { flex: 0 0 auto; background: #dfe9ff; color: #21419c; padding-inline: 18px; }
+button:hover, a:hover { filter: brightness(0.95); }
 button:disabled { opacity: .65; cursor: wait; }
-:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+:focus-visible { outline: 2px solid #3356af; outline-offset: 2px; }

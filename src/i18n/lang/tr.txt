@@ -863,3 +863,45 @@ Send from browser	Tarayıcıdan gönder
 Reset	Yenileme
 Checking…	Kontrol ediliyor…
 Install CLI	CLI yükle
+Overview	Genel bakış
+Pin	Sabitle
+Updated {}	Güncellendi {}
+Exit PixelPerch, then open PixelPerch AI from Start.	PixelPerch'ten çıkıp Başlat menüsünden PixelPerch AI'ı açın.
+Another copy of PixelPerch handles notifications.	Bildirimleri başka bir PixelPerch kopyası yönetiyor.
+Mist	Sis
+Mint	Nane
+Sakura	Sakura
+Honey	Bal
+Lilac	Leylak
+Aurora	Kutup ışığı
+Nebula	Bulutsu
+Deep sea	Derin deniz
+Ember	Köz
+Berry	Ahududu
+Lagoon	Lagün
+Matcha	Matcha
+Apricot	Kayısı
+Pearl	İnci
+Blush	Allık
+Cosmos	Kozmos
+Jade	Yeşim
+Espresso	Espresso
+Midnight	Gece yarısı
+Plum	Erik
+Paper	Kâğıt
+Carbon	Karbon
+Linen	Keten
+Neon	Neon
+Dark	Koyu
+Colours of the quota panel	Kota paneli renkleri
+Quota layout	Kota görünümü
+Rings	Halkalar
+Bars	Çubuklar
+Import usage	İçe aktar
+Imported	Aktarıldı
+Read app	Uygulamayı oku
+Check remaining quota	Kalan kotayı kontrol et
+Use reading	Kullan
+No clear percentage	Yüzde belirsiz
+Open Usage in the app or paste its limits.	Uygulamada Kullanım bölümünü açın veya sınırları yapıştırın.
+Extension	Uzantı

@@ -863,3 +863,45 @@ Send from browser	Отправить из браузера
 Reset	Сброс
 Checking…	Проверка…
 Install CLI	Установить CLI
+Overview	Обзор
+Pin	Закрепить
+Updated {}	Обновлено {}
+Exit PixelPerch, then open PixelPerch AI from Start.	Закройте PixelPerch и откройте PixelPerch AI через меню «Пуск».
+Another copy of PixelPerch handles notifications.	Другая копия PixelPerch обрабатывает уведомления.
+Mist	Туман
+Mint	Мята
+Sakura	Сакура
+Honey	Мёд
+Lilac	Сирень
+Aurora	Сияние
+Nebula	Туманность
+Deep sea	Глубина
+Ember	Угли
+Berry	Малина
+Lagoon	Лагуна
+Matcha	Матча
+Apricot	Абрикос
+Pearl	Жемчуг
+Blush	Румянец
+Cosmos	Космос
+Jade	Нефрит
+Espresso	Эспрессо
+Midnight	Полночь
+Plum	Слива
+Paper	Бумага
+Carbon	Уголь
+Linen	Лён
+Neon	Неон
+Dark	Тёмная
+Colours of the quota panel	Цвета панели лимитов
+Quota layout	Вид лимитов
+Rings	Кольца
+Bars	Полосы
+Import usage	Импорт
+Imported	Импортировано
+Read app	Считать
+Check remaining quota	Проверьте остаток лимита
+Use reading	Применить
+No clear percentage	Неясный процент
+Open Usage in the app or paste its limits.	Откройте раздел использования в приложении или вставьте лимиты.
+Extension	Расширение

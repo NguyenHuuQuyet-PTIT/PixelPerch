@@ -189,6 +189,20 @@ fn old_glyph(glyph: char) -> char {
 }
 
 impl Painter<'_> {
+    /// Draw a portion of a panel with its own palette. Keep the same Direct2D
+    /// target, text cache, pointer highlights, mirroring and animation opacity.
+    pub fn with_theme<T>(&mut self, theme: &Theme, f: impl FnOnce(&mut Painter) -> T) -> T {
+        let mut child = Painter {
+            ctx: self.ctx.clone(), theme, dwrite: self.dwrite, cache: self.cache,
+            brush: self.brush.clone(), shapes: self.shapes.take(), mirror: self.mirror,
+            cursor: self.cursor, shows: self.shows,
+        };
+        let result = f(&mut child);
+        self.shapes = child.shapes;
+        self.cursor = child.cursor;
+        result
+    }
+
     /// From here on, mirrors what is drawn within `width` DIPs, left for right.
     pub fn mirror(&mut self, width: f32) {
         self.flip(width);
@@ -798,19 +812,30 @@ pub mod shot {
 
     /// One of several of the same tab, for scripts/film.py.
     pub fn tab_as(name: &str, id: PanelId, f: impl FnOnce(&mut Painter, RectF, &mut Vec<HitRegion>)) {
+        tab_themed(name, id, None, f);
+    }
+
+    pub fn tab_themed(name: &str, id: PanelId, theme: Option<&Theme>, f: impl FnOnce(&mut Painter, RectF, &mut Vec<HitRegion>)) {
         let order = crate::panels::panel_order(&crate::config::Config::default().panels);
         let island = crate::config::IslandCfg::default();
         let shoulders = 2.0 * crate::layout::shoulder_dip(&island, crate::layout::SizeClass::Expanded);
         let w = std::env::var("NP_WIDTH").ok().and_then(|w| w.parse().ok()).unwrap_or(island.expanded_w) - shoulders;
         clear(name, w as u32, 260, |p| {
-            let mut hits = Vec::new();
             let full = RectF { x: 0.0, y: 0.0, w, h: 260.0 };
-            let area = crate::ui::tabs::draw_tabs(p, full, &order, id, &mut hits);
-            // In the island this one is the compositor's.
-            let open = order.iter().position(|&o| o == id).unwrap_or(0);
-            let ink = p.theme.text;
-            p.round_rect(crate::ui::tabs::tab_dot_rect(full, order.len(), open, None), 1.0, ink);
-            f(p, area, &mut hits);
+            let draw = |p: &mut Painter| {
+                let mut hits = Vec::new();
+                let area = crate::ui::tabs::draw_tabs(p, full, &order, id, &mut hits);
+                let open = order.iter().position(|&o| o == id).unwrap_or(0);
+                let ink = p.theme.text;
+                p.round_rect(crate::ui::tabs::tab_dot_rect(full, order.len(), open, None), 1.0, ink);
+                f(p, area, &mut hits);
+            };
+            if let Some(t) = theme {
+                p.round_rect(full, island.radius_expanded, Rgba(t.tint.0, t.tint.1, t.tint.2, 255));
+                p.with_theme(t, draw);
+            } else {
+                draw(p);
+            }
         });
     }
 

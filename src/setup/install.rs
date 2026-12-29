@@ -9,10 +9,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, WAIT_OBJECT_0, WPARAM};
+use windows::Win32::Foundation::{CloseHandle, ERROR_TIMEOUT, HWND, LPARAM, WAIT_OBJECT_0, WPARAM};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree, IPersistFile};
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_DWORD, REG_SZ, RRF_RT_REG_SZ, RegDeleteTreeW, RegGetValueW, RegSetKeyValueW};
-use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, TerminateProcess, WaitForSingleObject};
+use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
 use windows::Win32::UI::Shell::{FOLDERID_LocalAppData, FOLDERID_Programs, IShellLinkW, IsUserAnAdmin, KF_FLAG_DEFAULT, SHGetKnownFolderPath, ShellLink};
 use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, GetWindowThreadProcessId, PostMessageW};
 use windows::core::{GUID, HSTRING, Interface, PCWSTR, w};
@@ -26,9 +26,10 @@ pub const EXE: &str = "pixelperch.exe";
 const NEW: &str = "pixelperch.new";
 /// What an update took the place of.
 const OLD: &str = "pixelperch.old";
-const NAME: &str = "PixelPerch";
+pub const NAME: &str = "PixelPerch AI";
 /// How Windows' list of apps knows it.
-const APPS_KEY: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\PixelPerch");
+const APPS_KEY: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\PixelPerch AI");
+const UPSTREAM_KEY: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\PixelPerch");
 /// The app has this long to end by itself.
 const ENDING: Duration = Duration::from_secs(10);
 
@@ -42,49 +43,77 @@ pub fn known(folder: &GUID) -> Option<PathBuf> {
 }
 
 /// Where it was installed before.
-fn installed() -> Option<PathBuf> {
+fn location(key: PCWSTR) -> Option<PathBuf> {
     let mut buf = [0u16; 1024];
     let mut len = size_of_val(&buf) as u32;
-    let r = unsafe { RegGetValueW(HKEY_CURRENT_USER, APPS_KEY, w!("InstallLocation"), RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr().cast()), Some(&mut len)) };
+    let r = unsafe { RegGetValueW(HKEY_CURRENT_USER, key, w!("InstallLocation"), RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr().cast()), Some(&mut len)) };
     let n = buf.iter().position(|c| *c == 0)?;
     (r.is_ok() && n > 0).then(|| PathBuf::from(String::from_utf16_lossy(&buf[..n])))
 }
 
+fn installed() -> Option<PathBuf> {
+    location(APPS_KEY).filter(|d| d.is_absolute())
+}
+
+pub(super) fn upstream_installed() -> bool {
+    location(UPSTREAM_KEY).is_some()
+        || known(&FOLDERID_LocalAppData).is_some_and(|d| d.join(r"Programs\PixelPerch").join(EXE).is_file())
+}
+
 pub fn default_dir() -> PathBuf {
-    let usual = || known(&FOLDERID_LocalAppData).unwrap_or_else(|| PathBuf::from(r"C:\")).join(r"Programs\PixelPerch");
-    installed().filter(|d| d.is_absolute()).unwrap_or_else(usual)
+    installed().unwrap_or_else(|| known(&FOLDERID_LocalAppData).unwrap_or_else(|| PathBuf::from(r"C:\")).join("Programs").join(NAME))
 }
 
 /// A folder of its own in the one picked.
 pub fn folder_in(picked: &Path) -> PathBuf {
-    let own = picked.file_name().is_some_and(|n| n.eq_ignore_ascii_case(NAME)) || picked.join(EXE).is_file();
+    let own = picked.file_name().is_some_and(|n| n.eq_ignore_ascii_case(NAME)) || is_ai_copy(picked);
     if own { picked.into() } else { picked.join(NAME) }
 }
 
-/// Ends the running app, wherever it was started from.
-fn quit_running() -> Result<(), String> {
-    let Ok(app) = (unsafe { FindWindowW(CLASS_NAME, None) }) else { return Ok(()) };
-    end(app).map_err(|e| trf("PixelPerch is still running and couldn't be closed: {}", &[&e]))
+/// Both editions have the same filename. This mode is present in every quota
+/// build including the first portable release. It identifies which edition
+/// occupies a folder, independently of update signature checks.
+fn is_ai_copy(dir: &Path) -> bool {
+    const MODE: &[u8] = b"--claude-quota";
+    let mut bytes = Vec::new();
+    let Ok(file) = File::open(dir.join(EXE)) else { return false };
+    file.take(16 * 1024 * 1024).read_to_end(&mut bytes).is_ok() && bytes.windows(MODE.len()).any(|w| w == MODE)
 }
 
-fn end(app: HWND) -> windows::core::Result<()> {
+fn same_path(a: &Path, b: &Path) -> bool {
+    matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
+}
+
+/// The overlay class and mutex are shared. Only close the exact running
+/// copy that is about to be updated or removed. A different copy stays open.
+fn quit_running(dir: &Path) -> Result<bool, String> {
+    let Ok(app) = (unsafe { FindWindowW(CLASS_NAME, None) }) else { return Ok(true) };
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(app, Some(&mut pid)) };
+    let matches = crate::taskmgr::sys::exe_path(pid).is_some_and(|p| same_path(Path::new(&p), &dir.join(EXE)));
+    if !matches || !is_ai_copy(dir) {
+        return Ok(false);
+    }
+    end(app, pid).map_err(|e| trf("PixelPerch is still running and couldn't be closed: {}", &[&e]))?;
+    Ok(true)
+}
+
+fn end(app: HWND, pid: u32) -> windows::core::Result<()> {
     unsafe {
-        let mut pid = 0;
-        GetWindowThreadProcessId(app, Some(&mut pid));
-        let process = match OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_TERMINATE, false, pid) {
+        let process = match OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
             Ok(p) => p,
             // It has ended meanwhile.
             Err(_) if FindWindowW(CLASS_NAME, None).is_err() => return Ok(()),
             Err(e) => return Err(e),
         };
-        let _ = PostMessageW(Some(app), WM_APP_QUIT, WPARAM(0), LPARAM(0));
-        let mut done = Ok(());
-        if WaitForSingleObject(process, ENDING.as_millis() as u32) != WAIT_OBJECT_0 {
-            done = TerminateProcess(process, 1);
-            WaitForSingleObject(process, 2000);
+        let mut owner = 0;
+        GetWindowThreadProcessId(app, Some(&mut owner));
+        if owner == pid {
+            let _ = PostMessageW(Some(app), WM_APP_QUIT, WPARAM(0), LPARAM(0));
         }
+        let done = WaitForSingleObject(process, ENDING.as_millis() as u32);
         let _ = CloseHandle(process);
-        done
+        if done == WAIT_OBJECT_0 { Ok(()) } else { Err(ERROR_TIMEOUT.to_hresult().into()) }
     }
 }
 
@@ -168,18 +197,117 @@ pub fn become_app(exe: &Path) -> Result<bool, String> {
     Ok(true)
 }
 
-pub fn install(dir: &Path, notifications: bool) -> Result<Option<Outcome>, String> {
+/// An uninstall can leave the fork's data for a later reinstall.
+const RETAINED: &str = ".pixelperch-ai";
+
+fn can_install(dir: &Path) -> bool {
+    if !matches!(std::fs::symlink_metadata(dir.join(EXE)), Err(e) if e.kind() == io::ErrorKind::NotFound) {
+        return is_ai_copy(dir);
+    }
+    let data = dir.join("data");
+    !data.exists() || data.join(RETAINED).is_file()
+}
+
+/// A fresh installation should not compete with a previous copy at sign-in.
+/// Never rewrite config.toml when repairing or upgrading.
+fn initial_config(dir: &Path, startup: bool) -> io::Result<()> {
+    let data = dir.join("data");
+    std::fs::create_dir_all(&data)?;
+    let file = OpenOptions::new().create_new(true).write(true).open(data.join("config.toml"));
+    match file {
+        Ok(mut f) => writeln!(f, "theme = \"mist\"\n\n[general]\nlanguage = \"vi\"\nupdates = true\nstart_with_windows = {startup}"),
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
+pub struct Installed {
+    pub started: bool,
+    pub notifications: Option<Outcome>,
+}
+
+// Setup and portable users get the same optional connectors. Installing only
+// unpacks them. Browser registration and Claude configuration are opt-in.
+macro_rules! companions {
+    ($($file:literal),* $(,)?) => {
+        const COMPANIONS: &[(&str, &[u8])] = &[$(($file, include_bytes!(concat!("../../", $file)))),*];
+    };
+}
+
+companions!(
+    "scripts/connect-quota.ps1", "scripts/connect-claude.ps1",
+    "extensions/ai-quota/manifest.json", "extensions/ai-quota/README.md",
+    "extensions/ai-quota/read.mjs", "extensions/ai-quota/popup.mjs",
+    "extensions/ai-quota/popup.html", "extensions/ai-quota/popup.css",
+    "docs/AI-QUOTA.vi.md", "docs/pictures/ai-quota.png",
+    "docs/pictures/ai-quota-details.png", "docs/pictures/ai-quota-web.png",
+    "docs/pictures/ai-quota-bars.png", "docs/pictures/ai-quota-night.png",
+    "docs/pictures/ai-themes.png",
+    "LICENSE", "res/brands/LICENSE.txt", "PRIVACY.md",
+);
+
+fn unpack_companions(dir: &Path, upgrade: bool) -> io::Result<()> {
+    let base = dir.canonicalize()?;
+    for &(file, bytes) in COMPANIONS {
+        let path = dir.join(file);
+        let folder = path.parent().unwrap();
+        std::fs::create_dir_all(folder)?;
+        if !folder.canonicalize()?.starts_with(&base) {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        if !upgrade && path.exists() {
+            continue;
+        }
+        // Never follow links when writing a replacement.
+        let tmp = path.with_extension(format!("{}.new", std::process::id()));
+        let mut out = OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+        let result = out.write_all(bytes);
+        drop(out);
+        if let Err(e) = result.and_then(|_| std::fs::rename(&tmp, &path)) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e);
+        }
+    }
+    Ok(())
+}
+
+fn remove_companions(dir: &Path) {
+    let Ok(base) = dir.canonicalize() else { return };
+    for &(name, bytes) in COMPANIONS {
+        let path = dir.join(name);
+        if path.canonicalize().is_ok_and(|p| p.starts_with(&base))
+            && path.metadata().is_ok_and(|m| m.len() == bytes.len() as u64)
+            && std::fs::read(&path).is_ok_and(|file| file == bytes)
+        {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+    for folder in ["extensions/ai-quota", "extensions", "scripts", "docs/pictures", "docs", "res/brands", "res"] {
+        let path = dir.join(folder);
+        if path.canonicalize().is_ok_and(|p| p.starts_with(&base)) {
+            let _ = std::fs::remove_dir(path);
+        }
+    }
+}
+
+pub fn install(dir: &Path, notifications: bool) -> Result<Installed, String> {
+    if !can_install(dir) {
+        return Err(trf("It couldn't be put in that folder: {}", &[&dir.display()]));
+    }
     let program = this_as(true)?;
     let unfit = |e: io::Error| trf("It couldn't be put in that folder: {}", &[&e]);
+    let upgrade = is_ai_copy(dir);
     stage(&program, dir).map_err(unfit)?;
-    quit_running()?;
+    let launch = quit_running(dir)?;
     if let Err(e) = swap(dir) {
         // The one that was closed goes on.
-        if let Some(d) = installed().filter(|d| d.join(EXE).is_file()) {
-            let _ = start(&d);
+        if launch && is_ai_copy(dir) {
+            let _ = start(dir);
         }
         return Err(unfit(e));
     }
+    initial_config(dir, launch && !upstream_installed()).map_err(unfit)?;
+    unpack_companions(dir, upgrade).map_err(unfit)?;
     if let Err(e) = list(dir, program.len()) {
         log::debug(&format!("setup: not in the list of apps: {e}"));
     }
@@ -187,20 +315,24 @@ pub fn install(dir: &Path, notifications: bool) -> Result<Option<Outcome>, Strin
         log::debug(&format!("setup: no shortcut: {e}"));
     }
     let known = notifications.then(|| identity::register(dir, true));
-    start(dir)?;
-    Ok(known)
+    if launch {
+        start(dir)?;
+    }
+    Ok(Installed { started: launch, notifications: known })
 }
 
 /// Takes the place of the app in `dir` and starts it. If that can't be done,
 /// the old one starts again.
 pub fn update(dir: &Path) -> Result<(), String> {
-    if !dir.join(EXE).is_file() {
+    if !is_ai_copy(dir) {
         return Err(tr("there is no app to update").into());
     }
+    let mut launch = true;
     let done = this_as(true).and_then(|program| {
         stage(&program, dir).map_err(|e| e.to_string())?;
-        quit_running()?;
+        launch = quit_running(dir)?;
         swap(dir).map_err(|e| e.to_string())?;
+        unpack_companions(dir, true).map_err(|e| e.to_string())?;
         // Copies that were only unpacked aren't in Windows' list.
         if installed().is_some_and(|d| d == dir) {
             let _ = list(dir, program.len()).inspect_err(|e| log::debug(&format!("setup: {e}")));
@@ -208,7 +340,9 @@ pub fn update(dir: &Path) -> Result<(), String> {
         identity::refresh(dir);
         Ok(())
     });
-    start(dir)?;
+    if launch {
+        start(dir)?;
+    }
     done
 }
 
@@ -250,7 +384,7 @@ fn list(dir: &Path, size: usize) -> windows::core::Result<()> {
 }
 
 fn shortcut_file() -> Option<PathBuf> {
-    known(&FOLDERID_Programs).map(|d| d.join("PixelPerch.lnk"))
+    known(&FOLDERID_Programs).map(|d| d.join(format!("{NAME}.lnk")))
 }
 
 /// In the Start menu. The app has no window to show, so it opens Settings.
@@ -271,12 +405,12 @@ fn shortcut(dir: &Path) -> windows::core::Result<()> {
 pub fn leave_and_uninstall() -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let dir = exe.parent().ok_or("no folder")?;
-    let (copy, _held) = stage_temp("PixelPerch-Uninstall.exe", &this_as(false)?).map_err(|e| e.to_string())?;
+    let (copy, _held) = stage_temp("PixelPerch-AI-Uninstall.exe", &this_as(false)?).map_err(|e| e.to_string())?;
     start_setup(&copy, super::UNINSTALL_FROM, dir)
 }
 
 /// What staged folders are called, so a later start can clear them away.
-pub const STAGED: &str = "PixelPerch-stage-";
+pub const STAGED: &str = "PixelPerch-AI-stage-";
 /// Lets other programs read a held file, and no more.
 const SHARE_READ: u32 = 0x1;
 
@@ -318,16 +452,18 @@ pub fn start_setup(exe: &Path, what: &str, dir: &Path) -> Result<(), String> {
 
 /// Takes everything back; settings and history only if `data`.
 pub fn uninstall(dir: &Path, data: bool) -> Result<(), String> {
-    if !dir.join(EXE).is_file() {
+    if !is_ai_copy(dir) || !installed().is_some_and(|d| same_path(&d, dir)) {
         return Err(tr("PixelPerch isn't in that folder any more").into());
     }
-    quit_running()?;
+    let launch = quit_running(dir)?;
     // All or nothing: its watchdog, or a scanner, can still hold it.
     if let Err(e) = patiently(|| free(&dir.join(EXE))) {
-        let _ = start(dir);
+        if launch {
+            let _ = start(dir);
+        }
         return Err(trf("PixelPerch is still in use: {}", &[&e]));
     }
-    identity::unregister();
+    identity::unregister(dir);
     if let Err(e) = crate::autostart::remove() {
         log::debug(&format!("setup: {e}"));
     }
@@ -347,12 +483,17 @@ fn free(exe: &Path) -> io::Result<()> {
 /// Only what is ours; the folder too, if nothing else is in it.
 fn remove_files(dir: &Path, data: bool) -> io::Result<()> {
     patiently(|| std::fs::remove_file(dir.join(EXE)))?;
+    remove_companions(dir);
     for left in [OLD, NEW] {
         let _ = std::fs::remove_file(dir.join(left));
     }
     let kept = dir.join("data");
-    if data && kept.is_dir() {
-        patiently(|| std::fs::remove_dir_all(&kept))?;
+    if kept.is_dir() {
+        if data {
+            patiently(|| std::fs::remove_dir_all(&kept))?;
+        } else {
+            let _ = OpenOptions::new().create_new(true).write(true).open(kept.join(RETAINED));
+        }
     }
     let _ = std::fs::remove_dir(dir);
     Ok(())
@@ -396,13 +537,67 @@ mod tests {
     }
 
     #[test]
+    fn setup_provides_connectors_without_configuring_them_or_removing_unrelated_files() {
+        let d = folder("connectors");
+        let manifest = d.join("extensions/ai-quota/manifest.json");
+        std::fs::write(d.join("LICENSE"), b"unrelated").unwrap();
+        unpack_companions(&d, false).unwrap();
+        assert_eq!(std::fs::read(d.join("LICENSE")).unwrap(), b"unrelated");
+        assert!(!d.join("data").exists() && !d.join("com.pixelperch.quota.json").exists());
+        assert!(manifest.is_file());
+        std::fs::write(&manifest, b"prior build").unwrap();
+        unpack_companions(&d, true).unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&std::fs::read(&manifest).unwrap()).unwrap();
+        assert_eq!(json["manifest_version"], 3);
+        std::fs::write(d.join("scripts/custom.ps1"), b"user file").unwrap();
+        remove_companions(&d);
+        assert!(!manifest.exists() && d.join("scripts/custom.ps1").exists());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
     fn it_gets_a_folder_of_its_own() {
-        assert_eq!(folder_in(Path::new(r"D:\Apps")), Path::new(r"D:\Apps\PixelPerch"));
-        assert_eq!(folder_in(Path::new(r"D:\")), Path::new(r"D:\PixelPerch"));
-        assert_eq!(folder_in(Path::new(r"D:\Apps\pixelperch")), Path::new(r"D:\Apps\pixelperch"));
+        assert_eq!(folder_in(Path::new(r"D:\Apps")), Path::new(r"D:\Apps\PixelPerch AI"));
+        assert_eq!(folder_in(Path::new(r"D:\")), Path::new(r"D:\PixelPerch AI"));
+        assert_eq!(folder_in(Path::new(r"D:\Apps\pixelperch ai")), Path::new(r"D:\Apps\pixelperch ai"));
         let d = folder("own");
-        std::fs::write(d.join(EXE), "x").unwrap();
+        std::fs::write(d.join(EXE), "original").unwrap();
+        assert_eq!(folder_in(&d), d.join(NAME));
+        std::fs::write(d.join(EXE), "fork --claude-quota").unwrap();
         assert_eq!(folder_in(&d), d);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn another_editions_program_and_data_are_never_install_update_or_remove_targets() {
+        let d = folder("isolation");
+        assert!(can_install(&d));
+        let data = d.join("data");
+        std::fs::create_dir(&data).unwrap();
+        std::fs::write(data.join("config.toml"), "original settings").unwrap();
+        assert!(!can_install(&d));
+        std::fs::write(d.join(EXE), "original").unwrap();
+        assert!(install(&d, false).is_err());
+        assert!(update(&d).is_err());
+        assert!(uninstall(&d, true).is_err());
+        assert_eq!(std::fs::read(d.join(EXE)).unwrap(), b"original");
+        assert_eq!(std::fs::read(data.join("config.toml")).unwrap(), b"original settings");
+        assert!(!d.join(NEW).exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn an_existing_edition_keeps_startup_and_reinstall_keeps_the_users_preferences() {
+        let d = folder("defaults");
+        initial_config(&d, false).unwrap();
+        let path = d.join(r"data\config.toml");
+        let config = crate::config::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(config.general.language, "vi");
+        assert_eq!(config.theme, "mist");
+        assert!(!config.general.start_with_windows && config.general.updates);
+        std::fs::write(&path, "custom settings").unwrap();
+        initial_config(&d, true).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"custom settings");
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -473,6 +668,7 @@ mod tests {
         let d = folder("remove");
         fill(&d);
         remove_files(&d, false).unwrap();
+        assert!(can_install(&d));
         assert!(d.join("data").join("a").exists() && !d.join(EXE).exists());
         fill(&d);
         std::fs::write(d.join("mine.txt"), "x").unwrap();

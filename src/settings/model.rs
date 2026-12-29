@@ -255,11 +255,25 @@ pub fn pages() -> Vec<Page> {
             colour: Rgba(0xC9, 0x4F, 0xE0, 0xFF),
             rows: vec![
                 row(k!("Theme"), k!("Colours of the island"), Control::Themes),
+                row(k!("AI quota"), k!("Colours of the quota panel"), Control::Choice {
+                    table: "ai", key: "quota_appearance",
+                    options: &[("light", k!("Light")), ("auto", k!("Auto")), ("dark", k!("Dark"))],
+                    get: |c| match c.ai.quota_appearance {
+                        crate::config::QuotaAppearance::Light => "light",
+                        crate::config::QuotaAppearance::Auto => "auto",
+                        crate::config::QuotaAppearance::Dark => "dark",
+                    },
+                }),
+                row(k!("Quota layout"), "", Control::Choice {
+                    table: "ai", key: "quota_layout",
+                    options: &[("rings", k!("Rings")), ("bars", k!("Bars"))],
+                    get: |c| if c.ai.quota_layout == crate::config::QuotaLayout::Rings { "rings" } else { "bars" },
+                }),
                 row(
                     k!("Windows accent colour"),
                     k!("Themes without an accent of their own use it, and follow when it changes"),
                     toggle("general", "windows_accent", |c| c.general.windows_accent),
-                ),
+                ).apart(),
                 row(
                     k!("Opacity"),
                     k!("Lower shows more of what is behind the island and the dock"),
@@ -830,8 +844,8 @@ mod tests {
     #[test]
     fn rows_are_grouped_into_cards() {
         assert_eq!(cards_of("General"), [0..3, 3..4, 4..10, 10..14, 14..15]);
-        // The theme cards stand alone; sizes and corners each have their own card.
-        assert_eq!(cards_of("Appearance"), [0..1, 1..5, 5..10, 10..13]);
+        // Separate the gallery, quota controls, island colour, sizes and corners.
+        assert_eq!(cards_of("Appearance"), [0..1, 1..3, 3..7, 7..12, 12..15]);
         let behaviour = cards_of("Behaviour");
         assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..5));
         assert_eq!(cards_of("Data & about"), [0..1, 1..2, 2..3]);

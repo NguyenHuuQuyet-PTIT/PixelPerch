@@ -270,6 +270,8 @@ pub struct App {
     daily_from: Option<crate::wallpaper::sources::Section>,
     /// The calendar was opened for want of music, not picked.
     stood_in: bool,
+    /// A notification can borrow the island without losing an open view.
+    after_notice: Option<PanelId>,
     tray: Tray,
     taskbar_created: u32,
     /// Single-instance mutex; released early on Restart.
@@ -574,12 +576,14 @@ fn make_panel(id: PanelId, tx: &EventSender) -> Box<dyn Panel> {
     }
 }
 
-/// The tab the island opens on: a notification's own while one shows.
-fn tab_on_open(popup: Option<&PopupKind>, ids: &[PanelId], active: usize) -> usize {
-    match popup {
+/// Which tab to show now, and which one to return to after a notification.
+/// Keep a tab ID across the interruption since the order may change.
+fn tab_on_open(popup: Option<&PopupKind>, ids: &[PanelId], active: usize, resume: bool) -> (usize, Option<PanelId>) {
+    let shown = match popup {
         Some(PopupKind::Notification { .. }) => ids.iter().position(|i| *i == PanelId::Notifications).unwrap_or(active),
         _ => active,
-    }
+    };
+    (shown, (resume && shown != active).then(|| ids[active]))
 }
 
 /// Whether `popup` may show: a notification not while Windows wants quiet.
@@ -747,6 +751,7 @@ impl App {
             shot_whole: false,
             daily_from: None,
             stood_in: false,
+            after_notice: None,
             tray,
             taskbar_created,
             mutex,
@@ -1623,10 +1628,15 @@ impl App {
     }
 
     fn open_from_closed(&mut self) {
-        self.pick_first_tab();
+        let resume = self.panels[self.active].resume_on_hover();
+        if resume {
+            self.stood_in = false;
+        } else {
+            self.pick_first_tab();
+        }
         let ids: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
         let active = self.active;
-        self.active = tab_on_open(self.current_popup(Self::now_ms()), &ids, active);
+        (self.active, self.after_notice) = tab_on_open(self.current_popup(Self::now_ms()), &ids, active, resume);
         self.expand();
     }
 
@@ -1674,6 +1684,13 @@ impl App {
         }
         self.fade_out_content();
         self.with_active(|p, ctx| p.on_close(ctx));
+        // Keep the existing panel and its navigation. Its workers only start
+        // again when the pointer comes back and expand() calls on_open.
+        if let Some(id) = self.after_notice.take()
+            && let Some(i) = self.panels.iter().position(|p| p.id() == id && p.resume_on_hover())
+        {
+            self.active = i;
+        }
         if let Err(e) = self.place(self.rest_size(), true) {
             log::debug(&format!("collapse failed: {e}"));
         }
@@ -1742,6 +1759,8 @@ impl App {
     fn select_tab(&mut self, id: PanelId) {
         self.stood_in = false;
         let Some(idx) = self.panels.iter().position(|p| p.id() == id) else { return };
+        // Even selecting the already visible Notifications tab is deliberate.
+        self.after_notice = None;
         if idx == self.active {
             return;
         }
@@ -3700,10 +3719,21 @@ mod tests {
     #[test]
     fn a_notification_showing_opens_the_island_on_its_tab() {
         let ids = [PanelId::Music, PanelId::Notifications];
-        assert_eq!(tab_on_open(Some(&notice("a.b")), &ids, 0), 1);
-        assert_eq!(tab_on_open(Some(&PopupKind::Error("x".into())), &ids, 0), 0, "other popups keep the tab");
-        assert_eq!(tab_on_open(None, &ids, 0), 0);
-        assert_eq!(tab_on_open(Some(&notice("a.b")), &[PanelId::Music], 0), 0, "no tab to show it in");
+        assert_eq!(tab_on_open(Some(&notice("a.b")), &ids, 0, false), (1, None));
+        assert_eq!(tab_on_open(Some(&PopupKind::Error("x".into())), &ids, 0, false), (0, None), "other popups keep the tab");
+        assert_eq!(tab_on_open(None, &ids, 0, false), (0, None));
+        assert_eq!(tab_on_open(Some(&notice("a.b")), &[PanelId::Music], 0, false), (0, None), "no tab to show it in");
+    }
+
+    #[test]
+    fn hovering_back_keeps_quota_even_after_a_notification_takes_its_turn() {
+        let ids = [PanelId::Calendar, PanelId::Ai, PanelId::Notifications];
+        assert_eq!(tab_on_open(None, &ids, 1, true), (1, None));
+        let notification = notice("a.b");
+        assert_eq!(tab_on_open(Some(&notification), &ids, 1, true), (2, Some(PanelId::Ai)));
+        assert_eq!(tab_on_open(Some(&notification), &ids[..2], 1, true), (1, None));
+        assert_eq!(tab_on_open(Some(&notification), &ids, 1, false), (2, None), "the AI launcher keeps its usual behaviour");
+        assert_eq!(tab_on_open(None, &ids, 0, false), (0, None), "an explicit tab choice wins");
     }
 
     #[test]

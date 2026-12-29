@@ -1,11 +1,13 @@
 //! Independent, on-demand sources. Never add together two views of a plan.
 
 mod antigravity;
+mod app_view;
 pub mod bridge;
 mod codex;
 mod desktop;
 mod panel;
 mod process;
+mod usage_text;
 
 use crate::events::{AppEvent, EventSender};
 pub use panel::{Choice, Dashboard};
@@ -19,9 +21,17 @@ pub enum Provider {
     Codex,
     Claude,
     Antigravity,
+    Gemini,
+    Grok,
 }
 
-const PROVIDERS: [Provider; 3] = [Provider::Codex, Provider::Claude, Provider::Antigravity];
+const PROVIDERS: [Provider; 5] = [
+    Provider::Codex,
+    Provider::Claude,
+    Provider::Antigravity,
+    Provider::Gemini,
+    Provider::Grok,
+];
 
 impl Provider {
     fn name(self) -> &'static str {
@@ -29,14 +39,22 @@ impl Provider {
             Self::Codex => "Codex",
             Self::Claude => "Claude",
             Self::Antigravity => "Antigravity",
+            Self::Gemini => "Gemini",
+            Self::Grok => "Grok",
         }
+    }
+
+    fn title(self) -> &'static str {
+        if self == Self::Codex { "GPT · Codex" } else { self.name() }
     }
 
     fn url(self) -> &'static str {
         match self {
-            Self::Codex => "https://chatgpt.com/codex/settings/usage",
+            Self::Codex => "https://chatgpt.com/settings/usage",
             Self::Claude => "https://claude.ai/settings/usage",
             Self::Antigravity => "https://antigravity.google.com/",
+            Self::Gemini => "https://gemini.google.com/usage",
+            Self::Grok => "https://grok.com/?_s=usage",
         }
     }
 }
@@ -106,15 +124,43 @@ fn now() -> i64 {
 }
 
 fn refresh(tx: &EventSender, web: bool, generation: u64, only: Option<Provider>) {
-    for provider in PROVIDERS.into_iter().filter(|&p| only.is_none_or(|one| p == one)) {
+    let ids = PROVIDERS.into_iter().filter(move |&p| only.is_none_or(|one| p == one));
+    if web {
+        // These are tiny local snapshots. A single worker handles all five.
+        let tx = tx.clone();
+        crate::net::spawn("quota-web", move || {
+            for provider in ids {
+                let result = bridge::load(provider, true);
+                tx.send(AppEvent::AiQuota(Report {
+                    provider,
+                    web,
+                    generation,
+                    result,
+                }));
+            }
+        });
+        return;
+    }
+    for provider in ids {
+        // Gemini and Grok require a user action. Refresh never starts UI
+        // Automation, polls the clipboard, or re-dates an existing import.
+        let read: fn() -> Result<Snapshot, Failure> = match provider {
+            Provider::Codex => || codex::read().map(Snapshot::new),
+            Provider::Claude => claude,
+            Provider::Antigravity => || antigravity::read().map(Snapshot::new),
+            Provider::Gemini | Provider::Grok => {
+                tx.send(AppEvent::AiQuota(Report {
+                    provider,
+                    web,
+                    generation,
+                    result: Err(Failure::Missing),
+                }));
+                continue;
+            }
+        };
         let tx = tx.clone();
         crate::net::spawn("ai-quota", move || {
-            let result = match provider {
-                Provider::Codex if !web => codex::read().map(Snapshot::new),
-                Provider::Claude if !web => claude(),
-                Provider::Antigravity if !web => antigravity::read().map(Snapshot::new),
-                _ => bridge::load(provider, web),
-            };
+            let result = read();
             tx.send(AppEvent::AiQuota(Report {
                 provider,
                 web,

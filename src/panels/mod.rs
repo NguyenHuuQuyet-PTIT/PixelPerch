@@ -207,6 +207,10 @@ pub trait Panel {
     fn holds_open(&self) -> bool {
         false
     }
+    /// Keep the view for the next hover, even if a notification gets a turn.
+    fn resume_on_hover(&self) -> bool {
+        false
+    }
     /// The wheel scrolls smoothly here (a list or strip with a pixel offset
     /// that `on_wheel` may be given in small steps). Such a panel also
     /// reports its extent while drawing (`ui::scroll::report`) and takes

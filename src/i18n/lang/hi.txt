@@ -863,3 +863,45 @@ Send from browser	ब्राउज़र से भेजें
 Reset	रीसेट
 Checking…	जाँच जारी है…
 Install CLI	CLI इंस्टॉल करें
+Overview	अवलोकन
+Pin	पिन करें
+Updated {}	अपडेट {}
+Exit PixelPerch, then open PixelPerch AI from Start.	PixelPerch बंद करें और स्टार्ट से PixelPerch AI खोलें।
+Another copy of PixelPerch handles notifications.	PixelPerch की दूसरी प्रति सूचनाएँ संभाल रही है।
+Mist	धुंध
+Mint	पुदीना
+Sakura	सकुरा
+Honey	शहद
+Lilac	बकाइन
+Aurora	ध्रुवीय ज्योति
+Nebula	नीहारिका
+Deep sea	गहरा सागर
+Ember	अंगारा
+Berry	बेरी
+Lagoon	झील
+Matcha	माचा
+Apricot	खुबानी
+Pearl	मोती
+Blush	गुलाबी
+Cosmos	ब्रह्मांड
+Jade	जेड
+Espresso	एस्प्रेसो
+Midnight	आधी रात
+Plum	आलूबुखारा
+Paper	कागज़
+Carbon	कोयला
+Linen	लिनन
+Neon	नीऑन
+Dark	गहरा
+Colours of the quota panel	कोटा पैनल के रंग
+Quota layout	कोटा का दृश्य
+Rings	छल्ले
+Bars	पट्टियाँ
+Import usage	उपयोग लाएँ
+Imported	आयातित
+Read app	ऐप पढ़ें
+Check remaining quota	बचा हुआ कोटा जाँचें
+Use reading	इसे चुनें
+No clear percentage	प्रतिशत स्पष्ट नहीं
+Open Usage in the app or paste its limits.	ऐप में उपयोग खोलें या सीमाएँ पेस्ट करें।
+Extension	एक्सटेंशन

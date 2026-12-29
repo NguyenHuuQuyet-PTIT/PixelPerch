@@ -1,13 +1,53 @@
-## PixelPerch AI quota for Windows
+# PixelPerch AI for Windows
 
-Open **AI → AI quota** to see remaining limits for Codex, Claude and
-Antigravity. Switch between App and Web, compare time windows and pin one
-limit on the collapsed island. The Assistants view keeps the original launcher.
-The Web source uses an optional browser extension and a click to send a reading.
+[**Download for Intel or AMD x64**](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) · [**Windows ARM64**](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) · [**All releases**](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases)
+
+Prefer a portable copy? Download the [x64 ZIP](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) or [ARM64 ZIP](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip).
+
+Open **AI → AI quota** for ChatGPT / Codex, Claude, Antigravity, Gemini Apps
+and Grok. Hover away and return to resume the same detail view. Pin a limit
+to the collapsed island. Choose **← Overview** to see all five providers,
+or **Assistants** to use the original launcher.
+
+Signed-in Codex and Antigravity tools can supply live readings. Claude can
+use a local usage record or the optional Claude Code connector. For Gemini
+Apps and Grok, open the usage pane, then use **Read app** if Windows exposes
+it, or **Paste** the visible limits. Web readings come from a pasted usage
+panel or the included browser extension. Review the numbers before sending.
+App and Web are separate views and can refer to different accounts.
 
 **[Hướng dẫn tiếng Việt](docs/AI-QUOTA.vi.md)** · [Browser extension](extensions/ai-quota/README.md) · [Privacy](PRIVACY.md)
 
 ![Quota dashboard with illustrative readings](docs/pictures/ai-quota.png)
+
+<details>
+<summary>35 themes and two quota layouts</summary>
+
+Choose **Settings → Appearance** to preview 24 new themes and the 11 classic
+themes. Filter by light or dark, pick a separate quota palette, and switch
+between rings and bars. New installations start with Mist.
+
+![Bar layout with sample data](docs/pictures/ai-quota-bars.png)
+![Automatic palette with the Aurora theme](docs/pictures/ai-quota-night.png)
+![The full theme gallery](docs/pictures/ai-themes.png)
+
+</details>
+
+<details>
+<summary>Pinning and Web sources</summary>
+
+![Pinning an individual window, sample data](docs/pictures/ai-quota-details.png)
+![Web view with all five providers, sample data](docs/pictures/ai-quota-web.png)
+
+</details>
+
+This fork has its own Windows setup folder, Start shortcut and signed update
+feed. Exit the upstream app before opening this copy. Only one instance runs
+at a time. The fork leaves an existing notification registration in place,
+which can prevent Windows notifications from reaching this copy.
+The installers are not Authenticode signed.
+
+## Build from source
 
 Build on Windows x64 with Rust MSVC, the Windows SDK and Python 3.
 
@@ -16,12 +56,14 @@ cargo build --release --locked
 python scripts/package-ai.py
 ```
 
-Extract `dist/PixelPerch-AI-Windows-x64.zip` to its own writable folder.
+Extract `dist/PixelPerch-portable-x64.zip` to its own writable folder.
 Exit any running copy first. The portable configuration uses Vietnamese
 and leaves updates and startup at sign-in disabled. The upstream downloads
 and Store links in the original README below do not include this feature.
 
 ---
+
+## Original PixelPerch project by Rover1218
 
 <div align="center">
 
