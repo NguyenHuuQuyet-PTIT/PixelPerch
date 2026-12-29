@@ -1,5 +1,17 @@
 # PixelPerch: notes for coding agents and contributors
 
+## AI quota fork
+
+This fork implements a separate quota view inside the existing AI tab. The
+upstream scope notes below describe the original project. The default view
+is still the launcher. See `src/ai/quota` for bounded provider reads, the
+Direct2D dashboard, and the validated stdin handlers dispatched before the
+single-instance check. `extensions/ai-quota` is an optional MV3 extension.
+Keep App and Web data separate. Refresh only on demand or for an active pin.
+The portable fork uses the distinct Windows Run value `PixelPerch AI`.
+Run `python scripts/package-ai.py` after a native x64 release build.
+See [the Vietnamese guide](docs/AI-QUOTA.vi.md) for setup and removal.
+
 A Dynamic-Island-style notch, a taskbar replacement ("the dock"), and since
 1.4.2 a Start, a Search and an Alt+Tab of its own, for Windows 11, and since 1.4.0 for Windows 10 (version 2004 on) and ARM64. One Rust
 program of about 3 MB, no framework, no web view. The

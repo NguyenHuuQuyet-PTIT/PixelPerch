@@ -846,3 +846,21 @@ Pin lyrics over maximised windows	הצמדת מילות השיר מעל חלונ
 Keep closed-island lyrics visible instead of shrinking to a thin line	כשהאי סגור, הוא ממשיך להציג את מילות השיר במקום להצטמצם לקו דק
 Stay visible on notifications	השאר גלוי בעת התראות
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	כאשר הסתרה אוטומטית פעילה: משאיר את הסרגל גלוי כל עוד לאפליקציה יש התראה שלא נקראה או שהיא מהבהבת
+AI quota	מכסת AI
+Web	דפדפן
+5 h	5 שעות
+7 d	7 ימים
+Remaining	נותר
+Refresh	רענון
+Open usage	הצגת השימוש
+No data	אין נתונים
+Sign in	כניסה
+Unavailable	לא זמין
+Timed out	תם הזמן
+Not supported	לא נתמך
+Out of date	לא עדכני
+Connect Claude Code	חיבור ל־Claude Code
+Send from browser	שליחה מהדפדפן
+Reset	איפוס
+Checking…	בבדיקה…
+Install CLI	התקנת CLI

@@ -80,6 +80,9 @@ pub fn ui_thread() -> Result<DispatcherQueueController> {
 fn run() -> Result<()> {
     // `pixelperch.exe --settings` opens the Settings window.
     let args: Vec<String> = std::env::args().collect();
+    if ai::quota::bridge::handle(&args) {
+        return Ok(());
+    }
     // `pixelperch.exe --watchdog <pid>` restores Windows' taskbar if that
     // process dies while it is hidden. Not a second instance of the app.
     if let Some(pid) = taskbar::watchdog::watchdog_pid(&args) {

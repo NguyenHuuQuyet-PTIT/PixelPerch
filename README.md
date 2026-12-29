@@ -1,3 +1,28 @@
+## PixelPerch AI quota for Windows
+
+Open **AI → AI quota** to see remaining limits for Codex, Claude and
+Antigravity. Switch between App and Web, compare time windows and pin one
+limit on the collapsed island. The Assistants view keeps the original launcher.
+The Web source uses an optional browser extension and a click to send a reading.
+
+**[Hướng dẫn tiếng Việt](docs/AI-QUOTA.vi.md)** · [Browser extension](extensions/ai-quota/README.md) · [Privacy](PRIVACY.md)
+
+![Quota dashboard with illustrative readings](docs/pictures/ai-quota.png)
+
+Build on Windows x64 with Rust MSVC, the Windows SDK and Python 3.
+
+```powershell
+cargo build --release --locked
+python scripts/package-ai.py
+```
+
+Extract `dist/PixelPerch-AI-Windows-x64.zip` to its own writable folder.
+Exit any running copy first. The portable configuration uses Vietnamese
+and leaves updates and startup at sign-in disabled. The upstream downloads
+and Store links in the original README below do not include this feature.
+
+---
+
 <div align="center">
 
 <img src="package/content/Assets/logo.png" width="88" alt="PixelPerch's logo">

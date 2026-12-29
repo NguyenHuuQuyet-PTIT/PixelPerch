@@ -845,3 +845,21 @@ Pin lyrics over maximised windows	Épingler les paroles au-dessus des fenêtres 
 Keep closed-island lyrics visible instead of shrinking to a thin line	L’îlot fermé continue d’afficher les paroles au lieu de se réduire à une ligne fine
 Stay visible on notifications	Rester visible lors des notifications
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	Avec le masquage automatique activé : garde le dock visible tant qu'une application a une notification non lue ou clignote
+AI quota	Quota IA
+Web	Web
+5 h	5 h
+7 d	7 j
+Remaining	Restant
+Refresh	Actualiser
+Open usage	Voir la consommation
+No data	Aucune donnée
+Sign in	Se connecter
+Unavailable	Indisponible
+Timed out	Délai dépassé
+Not supported	Non pris en charge
+Out of date	Obsolète
+Connect Claude Code	Connecter Claude Code
+Send from browser	Envoyer depuis le navigateur
+Reset	Réinitialisation
+Checking…	Vérification…
+Install CLI	Installer la CLI

@@ -99,6 +99,7 @@ struct Drag {
 }
 
 pub struct AiPanel {
+    quota: super::quota::Dashboard,
     brands: Brands,
     tiles: Vec<Tile>,
     area: Option<RectF>,
@@ -112,6 +113,7 @@ pub struct AiPanel {
 impl Default for AiPanel {
     fn default() -> Self {
         Self {
+            quota: super::quota::Dashboard::default(),
             brands: Brands::default(),
             tiles: tiles(&Default::default()),
             area: None,
@@ -278,8 +280,9 @@ impl AiPanel {
             p.round_rect(rect, radius, Rgba(theme.text.0, theme.text.1, theme.text.2, TILE_ALPHA));
         }
 
-        let logo_size = LOGO + 2.0 * lift;
-        let y = rect.y + (rect.h - logo_size - SPACE - LABEL_H) / 2.0;
+        let space = ((rect.h - LOGO - LABEL_H) * 0.45).clamp(2.0, SPACE);
+        let logo_size = (rect.h - LABEL_H - space - 5.0).clamp(10.0, LOGO) + 2.0 * lift;
+        let y = rect.y + (rect.h - logo_size - space - LABEL_H) / 2.0;
         let logo = RectF { x: rect.x + (rect.w - logo_size) / 2.0, y, w: logo_size, h: logo_size };
         match &item.face {
             Face::Brand(brand) => self.brands.draw(p, *brand, logo),
@@ -290,7 +293,7 @@ impl AiPanel {
             Face::Site => p.icon(GLYPH_SITE, logo, 22.0 + lift, theme.text),
         }
         let name = TextStyle { size: 11.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
-        p.text(&item.name, RectF { y: y + logo_size + SPACE, h: LABEL_H, ..rect }, &name);
+        p.text(&item.name, RectF { y: y + logo_size + space, h: LABEL_H, ..rect }, &name);
     }
 }
 
@@ -300,6 +303,7 @@ impl Panel for AiPanel {
     }
 
     fn on_open(&mut self, ctx: &mut Ctx) {
+        self.quota.open(ctx.tx);
         self.tiles = tiles(&ctx.cfg.ai);
         self.drag = None;
         self.reset_motion();
@@ -309,12 +313,17 @@ impl Panel for AiPanel {
     }
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
+        self.quota.close();
         self.cancel_drag();
         self.reset_motion();
     }
 
     fn tick_ms(&self) -> Option<u32> {
-        self.animating.then_some(FRAME_MS)
+        self.animating.then_some(FRAME_MS).or_else(|| self.quota.tick())
+    }
+
+    fn strip_indicator(&self) -> Option<crate::panels::StripIndicator> {
+        self.quota.indicator()
     }
 
     fn holds_open(&self) -> bool {
@@ -394,6 +403,10 @@ impl Panel for AiPanel {
     }
 
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
+        let Some(area) = self.quota.draw(p, area, hits, &mut self.brands) else {
+            self.area = None;
+            return;
+        };
         if self.area.is_some_and(|prev| !same_area(prev, area)) {
             self.motion.clear();
             self.floating = self.drag.as_ref().filter(|drag| drag.active).map(|drag| drag.key.clone());
@@ -446,14 +459,25 @@ impl Panel for AiPanel {
     }
 
     fn on_action(&mut self, action: &Action, ctx: &mut Ctx) -> bool {
+        if let Action::Quota(choice) = action {
+            self.cancel_drag();
+            self.reset_motion();
+            self.area = None;
+            self.quota.choose(*choice, ctx.tx);
+            return true;
+        }
         if let Action::Ai(index) = action {
             self.open_tile(*index, ctx);
         }
         false
     }
 
-    fn on_event(&mut self, _event: &AppEvent, _ctx: &mut Ctx) -> bool {
-        false
+    fn on_event(&mut self, event: &AppEvent, ctx: &mut Ctx) -> bool {
+        match event {
+            AppEvent::AiQuota(report) => self.quota.receive(report),
+            AppEvent::AiQuotaTick(id) => self.quota.wake(*id, ctx.tx),
+            _ => false,
+        }
     }
 }
 
@@ -474,7 +498,8 @@ mod tests {
                 assert!(link.url.starts_with("https://"));
             }
         });
-        assert_eq!(hits.len(), super::super::LINKS.len());
+        assert_eq!(hits.iter().filter(|h| matches!(h.action,Action::Ai(_))).count(), super::super::LINKS.len());
+        assert!(hits.iter().any(|h| matches!(h.action,Action::Quota(_))));
         let last = hits.last().unwrap().rect;
         assert!(last.x + last.w <= AREA.w + 0.01 && last.y + last.h <= AREA.h + 0.01);
     }

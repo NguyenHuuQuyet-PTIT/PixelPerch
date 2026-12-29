@@ -845,3 +845,21 @@ Pin lyrics over maximised windows	अधिकतम आकार की वि�
 Keep closed-island lyrics visible instead of shrinking to a thin line	बंद आइलैंड को पतली लाइन में समेटने के बजाय उस पर गाने के बोल दिखाते रहें
 Stay visible on notifications	सूचनाओं पर दृश्यमान रहें
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	ऑटो-हाइड चालू होने पर: जब तक किसी ऐप में अपठित सूचना हो या वह फ़्लैश कर रहा हो, डॉक को बाहर रखें
+AI quota	AI कोटा
+Web	वेब
+5 h	5 घंटे
+7 d	7 दिन
+Remaining	शेष
+Refresh	रीफ़्रेश करें
+Open usage	इस्तेमाल देखें
+No data	डेटा नहीं है
+Sign in	साइन इन करें
+Unavailable	उपलब्ध नहीं
+Timed out	समय समाप्त
+Not supported	समर्थित नहीं
+Out of date	पुराना डेटा
+Connect Claude Code	Claude Code कनेक्ट करें
+Send from browser	ब्राउज़र से भेजें
+Reset	रीसेट
+Checking…	जाँच जारी है…
+Install CLI	CLI इंस्टॉल करें

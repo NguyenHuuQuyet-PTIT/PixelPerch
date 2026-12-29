@@ -1,5 +1,25 @@
 # Privacy
 
+## AI quota in this fork
+
+Opening **AI → AI quota** checks the selected source. In App mode the installed
+Codex and Antigravity tools can contact OpenAI and Google using their signed-in
+sessions. The dashboard checks again every 90 seconds while open. A pin lasts
+for the session and checks its selected app every three minutes while hidden.
+The app reads Claude Desktop's local usage history when available. Optional
+Claude Code integration receives status line JSON and keeps only quota fields.
+The connection script backs up existing Claude settings in the same directory.
+These backups may contain sensitive information.
+
+The optional browser extension reads a visible usage panel on click. After you
+review it, it sends only the provider, quota periods, fixed model group names,
+percentages and available reset times to the local app. The latest Web and
+Claude Code reports include a receive time and stay in ordinary JSON files
+beside the portable executable under `data/quota-*.json` until replaced or
+deleted. Web refresh and Web pins read these files locally. The extension does
+not request cookies, browser history, credentials or background site access.
+See the [connection and removal guide](docs/AI-QUOTA.vi.md).
+
 Last changed: 28 December 2026. This is for PixelPerch from the Microsoft Store
 and from GitHub.
 

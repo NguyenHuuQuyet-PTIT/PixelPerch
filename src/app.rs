@@ -493,6 +493,12 @@ fn draw_indicator(p: &mut Painter, ind: &crate::panels::StripIndicator, slot: Re
     }
 }
 
+// Reminders and unread notifications keep their old priority over a quota pin.
+fn idle_indicator(panels: &[Box<dyn Panel>]) -> Option<crate::panels::StripIndicator> {
+    panels.iter().filter(|p| p.id() != PanelId::Ai).find_map(|p| p.strip_indicator())
+        .or_else(|| panels.iter().find(|p| p.id() == PanelId::Ai)?.strip_indicator())
+}
+
 /// The closed island with nothing going on: the time, the day (or what is
 /// left of a running timer), and a dot for unread notifications.
 fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, date: ClockDate, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>, scale: f32) {
@@ -1358,7 +1364,7 @@ impl App {
                     }
                 }
                 SizeClass::Idle => {
-                    let dot = panels.iter().find_map(|p| p.strip_indicator());
+                    let dot = idle_indicator(panels);
                     draw_idle(p, full, &theme, date, dot, panels.iter().find_map(|p| p.countdown()), clock_scale);
                 }
                 SizeClass::Level | SizeClass::Popup if popup_kind.is_some() => {
@@ -1377,7 +1383,7 @@ impl App {
                             LiveMiddle::Title => draw_live_title(p, full, l, &theme),
                             LiveMiddle::TitleAndClock => draw_live_title_and_clock(p, full, l, &theme),
                             LiveMiddle::Clock => {
-                                let dot = panels.iter().find_map(|p| p.strip_indicator());
+                                let dot = idle_indicator(panels);
                                 draw_idle(p, live_title_area(full), &theme, date, dot, panels.iter().find_map(|p| p.countdown()), 1.0);
                             }
                             LiveMiddle::Empty => {}
@@ -1958,6 +1964,8 @@ impl App {
             | AppEvent::DailyWallpaper
             | AppEvent::Search(_)
             | AppEvent::TaskSample(_)
+            | AppEvent::AiQuota(_)
+            | AppEvent::AiQuotaTick(_)
             | AppEvent::ScreenTime(_)
             | AppEvent::ClipboardChanged
             | AppEvent::Notifications(_)

@@ -1,8 +1,9 @@
 //! The AI tab: the well-known assistants a click away, and the user's own
 //! (#27), apps on this PC or websites. A tile only opens the page or starts
-//! the app; PixelPerch itself sends them nothing.
+//! the app. The optional quota view reads separate provider reports.
 
 pub mod panel;
+pub mod quota;
 
 use crate::config::{AiApp, AiCfg};
 use crate::settings::edit::toml_string;

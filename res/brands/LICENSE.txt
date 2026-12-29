@@ -2,6 +2,7 @@ The logos belong to their owners; they are only used to point to their services.
 
 youtube, youtubemusic: Simple Icons (https://simpleicons.org), CC0.
 All others: Lobe Icons (https://github.com/lobehub/lobe-icons):
+The Antigravity mark uses a simplified gradient for Direct2D.
 
 MIT License
 

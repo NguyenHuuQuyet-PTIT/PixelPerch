@@ -845,3 +845,21 @@ Pin lyrics over maximised windows	Songtext über maximierten Fenstern anheften
 Keep closed-island lyrics visible instead of shrinking to a thin line	Die geschlossene Insel zeigt den Songtext weiter an, statt zu einer dünnen Linie zu schrumpfen
 Stay visible on notifications	Bei Benachrichtigungen sichtbar bleiben
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	Bei aktivem automatischem Ausblenden: Dock sichtbar lassen, solange eine App ungelesene Benachrichtigungen hat oder blinkt
+AI quota	KI-Kontingent
+Web	Web
+5 h	5 Std.
+7 d	7 Tage
+Remaining	Verbleibend
+Refresh	Aktualisieren
+Open usage	Nutzung anzeigen
+No data	Keine Daten
+Sign in	Anmelden
+Unavailable	Nicht verfügbar
+Timed out	Zeit abgelaufen
+Not supported	Nicht unterstützt
+Out of date	Veraltet
+Connect Claude Code	Claude Code verbinden
+Send from browser	Vom Browser senden
+Reset	Zurücksetzung
+Checking…	Wird geprüft…
+Install CLI	CLI installieren

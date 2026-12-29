@@ -6,11 +6,14 @@
 2 weeks
 2 years
 3 months
+5 h
+7 d
 7 days
 A note before events
 A thin strip at the end of the dock
 AI
 AI apps on this PC, a website, or any program
+AI quota
 About this PC
 Accent colour
 Accessibility
@@ -75,6 +78,7 @@ Change
 Changing…
 Check for updates
 Checking the link…
+Checking…
 Choose files
 City
 Clear
@@ -112,6 +116,7 @@ Colors
 Colours of the island
 Compact status icons
 Connect
+Connect Claude Code
 Connected
 Connected, secured
 Convert
@@ -248,6 +253,7 @@ Images
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes
 In {} days
 Install
+Install CLI
 Install and restart
 Install update
 Installed apps
@@ -370,6 +376,7 @@ No Wi-Fi adapter
 No app has an icon there now.
 No app is playing sound
 No app matches
+No data
 No lyrics for this track
 No matches
 No more fit
@@ -394,6 +401,7 @@ Not read yet
 Not saved. PixelPerch can't write to its folder: {}
 Not saved. There is a mistake in config.toml.
 Not set up
+Not supported
 Not supported on this Windows build
 Not there now
 Notch
@@ -446,6 +454,7 @@ Open height
 Open island
 Open island key
 Open network
+Open usage
 Open width
 Open {}
 Opens or closes the island from any app
@@ -453,6 +462,7 @@ Opens the Search tab from any app
 Opens with a click; drop files on it to delete them
 Or copy a website's link or a program's path, then press Paste link.
 Other screen
+Out of date
 Over maximised windows
 PC screen only
 Paired
@@ -512,12 +522,15 @@ Recent
 Recently added
 Recovery
 Recycle Bin
+Refresh
+Remaining
 Reminder
 Remote Desktop
 Remove
 Remove PixelPerch
 Remove PixelPerch from this PC?
 Removing. Windows may ask for your permission…
+Reset
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.
 Restart
 Restore
@@ -549,6 +562,7 @@ Search the web for “{}”
 Second screen only
 Secured
 Select all
+Send from browser
 Set up
 Setting up
 Settings
@@ -573,6 +587,7 @@ Shows when it's muted or in use; a click opens its settings
 Shrink to a thin line so it never covers tabs
 Shut down
 Side
+Sign in
 Sign out
 Sign-in options
 Size
@@ -675,6 +690,7 @@ This replaces your settings, notes, tasks and reminders.
 Thunderstorm
 Ticked ones stay on the dock, the others go under ^
 Time's up
+Timed out
 Timer
 To drag out again anywhere
 To {}  ·  {}%
@@ -699,6 +715,7 @@ Turn on location for desktop apps to see networks
 Turn on the color filter shortcut in Settings once
 Type your town to see it here
 Typing
+Unavailable
 Under the record: the apps' icons, without their names
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.
 Uninstall
@@ -730,6 +747,7 @@ Wait for this one first
 Wallpaper
 Wallpapers
 Weather
+Web
 Website
 Weekday
 What drops down from the island

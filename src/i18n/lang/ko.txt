@@ -845,3 +845,21 @@ Pin lyrics over maximised windows	최대화된 창 위에 가사 고정
 Keep closed-island lyrics visible instead of shrinking to a thin line	닫힌 아일랜드를 얇은 선으로 줄이지 않고 가사를 계속 표시합니다
 Stay visible on notifications	알림 시 계속 표시
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	자동 숨기기가 켜져 있을 때 읽지 않은 알림이 있거나 깜박이는 앱이 있으면 독을 계속 표시합니다
+AI quota	AI 사용 한도
+Web	웹
+5 h	5시간
+7 d	7일
+Remaining	남은 양
+Refresh	새로 고침
+Open usage	사용량 보기
+No data	데이터 없음
+Sign in	로그인
+Unavailable	사용 불가
+Timed out	시간 초과
+Not supported	지원 안 됨
+Out of date	오래된 정보
+Connect Claude Code	Claude Code 연결
+Send from browser	브라우저에서 보내기
+Reset	초기화
+Checking…	확인 중…
+Install CLI	CLI 설치

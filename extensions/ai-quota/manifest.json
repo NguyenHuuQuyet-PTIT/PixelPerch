@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "PixelPerch · AI quota",
+  "version": "1.0.0",
+  "description": "Review visible usage limits and share one snapshot with PixelPerch on this PC.",
+  "permissions": ["activeTab", "scripting", "nativeMessaging"],
+  "action": {
+    "default_title": "PixelPerch · AI quota",
+    "default_popup": "popup.html"
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; object-src 'none'"
+  }
+}

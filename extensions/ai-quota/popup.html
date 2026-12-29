@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>PixelPerch · AI quota</title>
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.mjs"></script>
+</head>
+<body>
+  <header>
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 0Q13.5 10.5 24 12Q13.5 13.5 12 24Q10.5 13.5 0 12Q10.5 10.5 12 0Z"/></svg>
+    <h1>PixelPerch</h1>
+    <span id="source"></span>
+  </header>
+  <main>
+    <ul id="limits"></ul>
+    <p id="message" role="status"></p>
+    <nav hidden>
+      <a href="https://chatgpt.com/codex/settings/usage" target="_blank" rel="noopener noreferrer">ChatGPT · Codex</a>
+      <a href="https://claude.ai/settings/usage" target="_blank" rel="noopener noreferrer">Claude</a>
+      <a href="https://antigravity.google.com/" target="_blank" rel="noopener noreferrer">Antigravity · Settings → Usage</a>
+    </nav>
+    <button id="send" type="button" hidden></button>
+  </main>
+</body>
+</html>

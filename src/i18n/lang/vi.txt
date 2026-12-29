@@ -845,3 +845,21 @@ Pin lyrics over maximised windows	Ghim lời bài hát trên cửa sổ phóng t
 Keep closed-island lyrics visible instead of shrinking to a thin line	Đảo khi đóng vẫn hiển thị lời bài hát thay vì thu lại thành một đường mảnh
 Stay visible on notifications	Giữ hiển thị khi có thông báo
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	Khi bật Tự động ẩn: giữ thanh dock hiển thị trong khi một ứng dụng có thông báo chưa đọc hoặc nhấp nháy
+AI quota	Hạn mức AI
+Web	Web
+5 h	5 giờ
+7 d	7 ngày
+Remaining	Còn lại
+Refresh	Làm mới
+Open usage	Xem mức dùng
+No data	Chưa có dữ liệu
+Sign in	Đăng nhập
+Unavailable	Không khả dụng
+Timed out	Hết thời gian chờ
+Not supported	Chưa hỗ trợ
+Out of date	Dữ liệu cũ
+Connect Claude Code	Kết nối Claude Code
+Send from browser	Gửi từ trình duyệt
+Reset	Đặt lại
+Checking…	Đang kiểm tra…
+Install CLI	Cài CLI
