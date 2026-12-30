@@ -57,6 +57,7 @@ pub const WM_APP_FRONT: u32 = WM_APP + 21;
 #[derive(Debug)]
 pub enum AppEvent {
     AiQuota(crate::ai::quota::Report),
+    AiQuotaConnection(u64, crate::ai::quota::LinkState),
     AiQuotaTick(u64),
     ConfigChanged,
     /// A bar along a screen edge took, moved or gave back its space.

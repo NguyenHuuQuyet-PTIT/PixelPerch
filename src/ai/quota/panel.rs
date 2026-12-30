@@ -1,5 +1,6 @@
 //! The AI launcher stays the default. Only the quota view starts workers.
-use super::{Failure, Limit, PROVIDERS, Provider, Report, Snapshot, next_generation, now, refresh};
+mod comparison;
+use super::{Failure, Limit, LinkState, Mode, Modes, PROVIDERS, Provider, Report, Snapshot, next_generation, now, refresh};
 use crate::config::{AiCfg, QuotaAppearance, QuotaLayout, Rgba, Theme};
 use crate::events::{AppEvent, EventSender};
 use crate::i18n::{tr, trf};
@@ -25,6 +26,10 @@ pub enum Choice {
     ReadApp,
     Paste,
     Extension,
+    Sync,
+    WebSetup,
+    Connect(bool),
+    Mode(Mode),
     Accept,
     Cancel,
     Clear,
@@ -58,19 +63,26 @@ pub struct Dashboard {
     visible: bool,
     web: bool,
     weekly: bool,
+    both: bool,
     detail: Option<Provider>,
     import: Option<Import>,
+    sync: bool,
+    modes: Modes,
+    connection: LinkState,
+    link_generation: u64,
+    save_failed: bool,
     // Explicit app imports are memory-only and take priority until removed.
     imported: [Option<Result<Snapshot, Failure>>; PROVIDERS.len()],
     page: usize,
     pin: Option<Pin>,
     reports: [[Option<Result<Snapshot, Failure>>; PROVIDERS.len()]; 2],
     generation: u64,
-    // Dropping the sender interrupts the wait on close or source switch.
-    timer: Option<mpsc::Sender<()>>,
+    // Dropping the stop signal interrupts the wait on close or source switch.
+    timer: Option<super::listener::Stop>,
     pin_timer: Option<mpsc::Sender<()>>,
     pin_generation: u64,
     requested: [Option<Instant>; 2],
+    forced: [[Option<Instant>; PROVIDERS.len()]; 2],
     pending: [[bool; PROVIDERS.len()]; 2],
     source_generation: [u64; 2],
 }
@@ -122,7 +134,7 @@ fn soon(delta: i64) -> String {
 
 fn color(provider: Provider, value: f64, light: bool) -> Rgba {
     if value <= 20.0 {
-        return if light { Rgba(184, 65, 25, 255) } else { Rgba(255, 170, 126, 255) };
+        return if light { Rgba(190, 51, 66, 255) } else { Rgba(255, 147, 153, 255) };
     }
     match (provider, light) {
         (Provider::Codex, false) => Rgba(130, 239, 197, 255),
@@ -140,9 +152,10 @@ fn color(provider: Provider, value: f64, light: bool) -> Rgba {
 
 fn problem(p: Provider, web: bool, e: Failure) -> &'static str {
     match e {
-        Failure::Missing if web => tr("Send from browser"),
+        Failure::Missing if web => tr("Set up sync"),
+        Failure::BrowserSync => tr("Check extension"),
         Failure::Missing if p == Provider::Claude => tr("Connect Claude Code"),
-        Failure::Missing if matches!(p, Provider::Gemini | Provider::Grok) => tr("Import usage"),
+        Failure::Missing if matches!(p, Provider::Gemini | Provider::Grok) => tr("Set up sync"),
         Failure::Missing => tr("Install CLI"),
         Failure::SignIn => tr("Sign in"),
         Failure::Unavailable => tr("Unavailable"),
@@ -207,7 +220,117 @@ fn button(p: &mut Painter, hits: &mut Vec<HitRegion>, r: RectF, s: &str, choice:
 impl Dashboard {
     pub fn configure(&mut self, cfg: &AiCfg) {
         self.appearance = cfg.quota_appearance;
-        self.layout = cfg.quota_layout;
+        if self.layout != cfg.quota_layout {
+            self.layout = cfg.quota_layout;
+            self.both = self.layout == QuotaLayout::Both;
+        }
+        let next = Mode::configured(cfg);
+        if self.modes != next {
+            for provider in PROVIDERS {
+                let i = provider as usize;
+                if next[i] != self.modes[i] {
+                    self.replace_manual(provider, None);
+                    self.reports[0][i] = None;
+                    self.forced[0][i] = None;
+                }
+            }
+            self.modes = next;
+            self.source_generation[0] = next_generation();
+            self.pending[0].fill(false);
+            self.requested[0] = None;
+        }
+    }
+
+    /// Rebuild the visible subscription after a settings edit. Keep the
+    /// ordinary schedule for unchanged providers, including native tools.
+    pub fn reconfigure(&mut self, cfg: &AiCfg, tx: &EventSender) {
+        let previous = self.modes;
+        let requested = self.requested[0];
+        let pending = self.pending[0];
+        self.configure(cfg);
+        if self.web || previous == self.modes || self.timer.is_none() {
+            return;
+        }
+        self.close();
+        self.requested[0] = requested;
+        self.start(tx, false);
+        if requested.is_none() || self.requested[0] != requested {
+            // The regular refresh already covers all of them.
+            return;
+        }
+        for provider in PROVIDERS {
+            let i = provider as usize;
+            if previous[i] != self.modes[i] || pending[i] {
+                self.pending[0][i] = true;
+                refresh(tx, false, self.generation, Some(provider), self.modes, false);
+            }
+        }
+    }
+
+    fn change_mode(&mut self, provider: Provider, mode: Mode, tx: &EventSender) {
+        use crate::settings::edit::{save_keys, toml_array};
+        let mut next = self.modes;
+        next[provider as usize] = mode;
+        let list = |wanted| {
+            toml_array(
+                &PROVIDERS
+                    .into_iter()
+                    .filter(|p| next[*p as usize] == wanted)
+                    .map(|p| p.name().to_ascii_lowercase())
+                    .collect::<Vec<_>>(),
+            )
+        };
+        match save_keys(
+            "ai",
+            &[
+                ("quota_read_apps", &list(Mode::Visible)),
+                ("quota_linked", &list(Mode::Shared)),
+                ("quota_app_profile", &list(Mode::Profile)),
+            ],
+        ) {
+            Ok(cfg) => {
+                self.save_failed = false;
+                if self.imported[provider as usize].is_some() {
+                    self.replace_manual(provider, None);
+                }
+                self.reconfigure(&cfg.ai, tx);
+                self.sync = false;
+            }
+            Err(_) => self.save_failed = true,
+        }
+    }
+
+    fn register(&mut self, command: Option<bool>, tx: &EventSender) {
+        if self.connection == LinkState::Busy {
+            return;
+        }
+        self.connection = LinkState::Busy;
+        let id = next_generation();
+        self.link_generation = id;
+        let tx = tx.clone();
+        crate::net::spawn("quota-link", move || {
+            tx.send(AppEvent::AiQuotaConnection(id, super::registration::apply(command)));
+        });
+    }
+
+    pub fn connection(&mut self, id: u64, state: LinkState) -> bool {
+        if id != self.link_generation {
+            return false;
+        }
+        self.connection = state;
+        self.sync && self.visible
+    }
+
+    fn linked(&self, p: Provider) -> bool {
+        !self.web && self.modes[p as usize].feed(false).is_some() && self.imported[p as usize].is_none()
+    }
+
+    fn badge(&self, p: Provider) -> &'static str {
+        if self.modes[p as usize] == Mode::Profile {
+            tr("Profile")
+        } else {
+            tr("Web")
+        }
     }
 
     pub fn is_visible(&self) -> bool {
@@ -227,32 +350,82 @@ impl Dashboard {
     }
 
     fn start(&mut self, tx: &EventSender, manual: bool) {
-        // Cache across brief hover exits. A manual click has a shorter cooldown.
-        let interval = if self.web { 10 } else { 90 };
+        use super::listener::{Wake, clock};
+
+        // The extension signals every write. The slower scheduled check also
+        // covers newly connected browsers and elapsed reset times.
+        let interval = if self.web { 30 } else { 90 };
         let source = self.web as usize;
         let age = self.requested[source].map(|t| t.elapsed().as_secs()).unwrap_or(interval);
-        if age >= interval || (manual && age >= 5 && !self.pending[source].contains(&true)) {
+        let opened = self.timer.is_none();
+        if manual && !opened && self.requested[source].is_some() {
+            // A click in Details never runs an unrelated CLI or opens other
+            // sites. The manual cooldown is independent of scheduled reads.
+            let only = self.detail;
+            let selected = |p: Provider| only.is_none_or(|id| p == id);
+            if PROVIDERS
+                .into_iter()
+                .filter(|&p| selected(p))
+                .any(|p| self.pending[source][p as usize] || self.forced[source][p as usize].is_some_and(|t| t.elapsed().as_secs() < 5))
+            {
+                return;
+            }
+            let at = Instant::now();
+            for p in PROVIDERS.into_iter().filter(|&p| selected(p)) {
+                self.forced[source][p as usize] = Some(at);
+                self.pending[source][p as usize] = true;
+            }
+            refresh(tx, self.web, self.source_generation[source], only, self.modes, true);
+            return;
+        }
+        if !opened && age < interval {
+            return;
+        }
+        let (stop, wait) = clock(self.web, self.modes);
+        self.timer = Some(stop);
+        if age >= interval {
             self.generation = next_generation();
             self.source_generation[source] = self.generation;
             self.requested[source] = Some(Instant::now());
             self.pending[source] = [true; PROVIDERS.len()];
-            refresh(tx, self.web, self.generation, None);
-        } else if self.timer.is_some() {
-            return;
+            refresh(tx, self.web, self.generation, None, self.modes, manual);
         } else {
             self.generation = self.source_generation[source];
         }
-        let (stop, wait) = mpsc::channel();
-        self.timer = Some(stop);
         let tx = tx.clone();
         let generation = self.generation;
         let first = interval
             .saturating_sub(self.requested[source].map(|t| t.elapsed().as_secs()).unwrap_or(0))
             .max(1);
+        let modes = self.modes;
+        let web = self.web;
         crate::net::spawn("quota-watch", move || {
-            if wait.recv_timeout(Duration::from_secs(first)) == Err(mpsc::RecvTimeoutError::Timeout) {
-                tx.send(AppEvent::AiQuotaTick(generation));
+            let deadline = Instant::now() + Duration::from_secs(first);
+            let read = |provider, feed| {
+                let result = super::bridge::browser_reading(provider, feed);
+                tx.send(AppEvent::AiQuota(Report {
+                    provider,
+                    web,
+                    generation,
+                    result,
+                }));
+            };
+            if opened && age < interval {
+                // A response may have arrived while the island was collapsed.
+                for provider in PROVIDERS {
+                    if let Some(feed) = modes[provider as usize].feed(web) {
+                        read(provider, feed);
+                    }
+                }
             }
+            loop {
+                match wait.wait(deadline.saturating_duration_since(Instant::now())) {
+                    Wake::Changed(provider, feed) => read(provider, feed),
+                    Wake::Cancel => return,
+                    Wake::Tick => break,
+                }
+            }
+            tx.send(AppEvent::AiQuotaTick(generation));
         });
     }
     pub fn wake(&mut self, id: u64, tx: &EventSender) -> bool {
@@ -269,7 +442,7 @@ impl Dashboard {
                 return true;
             }
             if self.timer.is_none() || self.web != pin.web {
-                refresh(tx, pin.web, id, Some(pin.provider));
+                refresh(tx, pin.web, id, Some(pin.provider), self.modes, false);
             }
         }
         false
@@ -295,7 +468,16 @@ impl Dashboard {
         } else {
             self.pending[r.web as usize][r.provider as usize] = false;
         }
-        self.reports[r.web as usize][r.provider as usize] = Some(r.result.clone());
+        let cache = &mut self.reports[r.web as usize][r.provider as usize];
+        // Once a named Usage pane closes, keep its reading for its real lifetime.
+        // Never re-date it or revive it after the reset.
+        let keep = !r.web
+            && self.modes[r.provider as usize] == Mode::Visible
+            && matches!(r.result, Err(Failure::Missing))
+            && cache.as_ref().is_some_and(|v| super::fresh(v, now()));
+        if !keep {
+            *cache = Some(r.result.clone());
+        }
         (self.visible && self.web == r.web) || pinned
     }
 
@@ -308,6 +490,7 @@ impl Dashboard {
         if self.visible
             && let Some(provider) = self.detail
         {
+            self.sync = false;
             let sample = crate::clipboard::watch::read_text(hwnd).and_then(|text| {
                 if text.trim_start().starts_with("PixelPerch/") {
                     return self.web.then(|| super::bridge::copied(provider, &text, now())).flatten();
@@ -334,6 +517,8 @@ impl Dashboard {
             || matches!(c, Choice::Source(web) if web != self.web)
         {
             self.import = None;
+            self.sync = false;
+            self.save_failed = false;
         }
         match c {
             Choice::Apps => {
@@ -362,9 +547,32 @@ impl Dashboard {
             }
             Choice::Import => {
                 if !self.web && self.detail.is_some() {
+                    self.sync = false;
                     self.import = Some(Import::Start);
                 }
             }
+            Choice::Sync => {
+                if self.detail.is_some() {
+                    self.import = None;
+                    self.sync = !self.sync;
+                    self.save_failed = false;
+                    if self.sync {
+                        self.register(None, tx);
+                    }
+                }
+            }
+            Choice::WebSetup => {
+                self.choose(Choice::Source(true), tx);
+                self.sync = true;
+                self.register(None, tx);
+            }
+            Choice::Connect(on) if self.sync => self.register(Some(on), tx),
+            Choice::Mode(mode) if self.sync && !self.web => {
+                if let Some(id) = self.detail {
+                    self.change_mode(id, mode, tx);
+                }
+            }
+            Choice::Mode(_) | Choice::Connect(_) => {}
             Choice::ReadApp => {
                 if !self.web
                     && let Some(provider) = self.detail
@@ -397,7 +605,7 @@ impl Dashboard {
                         self.page = 0;
                         self.reports[1][p as usize] = Some(Ok(s));
                         self.requested[1] = None;
-                        self.start(tx, true);
+                        self.start(tx, false);
                     } else {
                         self.import = Some(Import::Failed);
                     }
@@ -424,7 +632,10 @@ impl Dashboard {
             Choice::Cancel => self.page = 0,
             Choice::Paste => {} // Only the click handler has the clipboard owner HWND.
             Choice::Back => self.detail = None,
-            Choice::Period(m) => self.weekly = m == 10080,
+            Choice::Period(m) => {
+                self.both = m == 0;
+                self.weekly = m == 10080;
+            }
             Choice::Page => self.page += 1,
             Choice::Usage(provider) => {
                 crate::controls::system::open(provider.url());
@@ -454,6 +665,7 @@ impl Dashboard {
         self.pin_timer = None;
         let Some(pin) = self.pin.as_ref() else { return };
         let web = pin.web;
+        let browser = self.modes[pin.provider as usize].feed(web).is_some();
         let imported = if web {
             None
         } else {
@@ -481,7 +693,7 @@ impl Dashboard {
                 }
                 return;
             }
-            while wait.recv_timeout(Duration::from_secs(if web { 30 } else { 180 })) == Err(mpsc::RecvTimeoutError::Timeout) {
+            while wait.recv_timeout(Duration::from_secs(if browser { 30 } else { 180 })) == Err(mpsc::RecvTimeoutError::Timeout) {
                 tx.send(AppEvent::AiQuotaTick(generation));
             }
         });
@@ -599,15 +811,30 @@ impl Dashboard {
         }
         let shift = width - 504. * k;
         let right = |offset: f32, w: f32| rect(x + shift + offset * k, y, w * k, 26.);
-        p.round_rect(right(177., 119.), 10., tint(ink, 13));
-        switch(p, hits, right(177., 75.), tr("App"), Choice::Source(false), !self.web);
-        switch(p, hits, right(252., 44.), tr("Web"), Choice::Source(true), self.web);
+        p.round_rect(right(163., 110.), 10., tint(ink, 13));
+        switch(p, hits, right(163., 70.), tr("App"), Choice::Source(false), !self.web);
+        switch(p, hits, right(233., 40.), tr("Web"), Choice::Source(true), self.web);
         if self.detail.is_none() {
-            p.round_rect(right(306., 111.), 10., tint(ink, 13));
-            switch(p, hits, right(306., 54.), tr("5 h"), Choice::Period(300), !self.weekly);
-            switch(p, hits, right(360., 57.), tr("7 d"), Choice::Period(10080), self.weekly);
+            p.round_rect(right(279., 146.), 10., tint(ink, 13));
+            switch(
+                p,
+                hits,
+                right(279., 44.),
+                tr("5 h"),
+                Choice::Period(300),
+                !self.both && !self.weekly,
+            );
+            switch(
+                p,
+                hits,
+                right(323., 51.),
+                tr("7 d"),
+                Choice::Period(10080),
+                !self.both && self.weekly,
+            );
+            switch(p, hits, right(374., 51.), tr("Both"), Choice::Period(0), self.both);
         } else {
-            let back = right(306., 111.);
+            let back = right(279., 146.);
             p.round_rect(back, 10., tint(ink, 16));
             p.icon('\u{E72B}', rect(back.x + 4., y, 19., 26.), 12., ink);
             let label = tr("Overview");
@@ -615,8 +842,11 @@ impl Dashboard {
             text(p, rect(back.x + 21., y, back.w - 25., 26.), label, size, 600, ink, Align::Center);
             hit(hits, back, Choice::Back);
         }
-        let refresh = right(425., 79.);
-        let busy = self.pending[self.web as usize].contains(&true);
+        let refresh = right(429., 75.);
+        let pending = &self.pending[self.web as usize];
+        let busy = self
+            .detail
+            .map_or_else(|| pending.contains(&true), |provider| pending[provider as usize]);
         let caption = if busy { tr("Checking…") } else { tr("Refresh") };
         let size = fit(p, caption, 11.5, 550, refresh.w - 21.);
         let accent = p.theme.accent;
@@ -639,6 +869,8 @@ impl Dashboard {
         hit(hits, refresh, Choice::Refresh);
         if let Some(provider) = self.detail {
             self.details(p, body, hits, brands, provider);
+        } else if self.both {
+            self.comparison(p, body, hits, brands);
         } else if self.layout == QuotaLayout::Bars && body.h >= 100. {
             let gap = if body.h >= 145. { 4. } else { 2. };
             let step = (body.h + gap) / PROVIDERS.len() as f32;
@@ -662,7 +894,10 @@ impl Dashboard {
 
     fn status(&self, provider: Provider) -> &'static str {
         match self.get(provider) {
-            Some(Err(e)) => problem(provider, self.web, *e),
+            Some(Err(Failure::BrowserSync)) if self.requested[self.web as usize].is_some_and(|t| t.elapsed().as_secs() < 20) => tr("Checking…"),
+            Some(Err(Failure::Unsupported)) if self.web || self.linked(provider) => tr("No clear percentage"),
+            Some(Err(Failure::Missing)) if !self.web && self.modes[provider as usize] == Mode::Visible => tr("Show app usage"),
+            Some(Err(e)) => problem(provider, self.web || self.linked(provider), *e),
             Some(Ok(s)) if !s.limits.is_empty() => tr("Out of date"),
             Some(Ok(_)) => tr("No data"),
             None => tr("Checking…"),
@@ -695,25 +930,45 @@ impl Dashboard {
         card(p, r, paint, pinned);
         hit(hits, r, Choice::Details(provider));
         brands.draw(p, brand(provider), rect(cx - logo / 2., r.y + 6., logo, logo));
+        if self.linked(provider) {
+            text(
+                p,
+                rect(r.x + 3., r.y + 3., (r.w * 0.5 - 12.).max(25.), 19.),
+                self.badge(provider),
+                9.,
+                650,
+                paint,
+                Align::Center,
+            );
+        }
         self.pin_button(p, rect(r.x + r.w - 25., r.y, 25., 29.), hits, provider, paint, t);
 
         let size = fit(p, title, if compact { 11. } else { 12.5 }, 650, r.w - 10.);
         let title_y = r.y + logo + 6.;
         text(p, rect(r.x + 3., title_y, r.w - 6., 18.), title, size, 650, ink, Align::Center);
         let footer = r.y + r.h - if compact { 21. } else { 39. };
-        let mid = (title_y + 18. + footer) * 0.5;
-        let radius = ((footer - title_y - 18.) * 0.5 - 6.).clamp(14., 46.).min(r.w * 0.37);
+        let mid = (title_y + 18. + footer) * 0.5 + if compact { 1. } else { 4. };
+        let radius = ((footer - title_y - 18.) * 0.5 - 2.).clamp(14., 46.).min(r.w * 0.395);
         if let Some((snapshot, w)) = fresh {
             gauge(p, cx, mid, radius, w.left, paint);
             let period = window(w);
             let size = fit(p, &period, 11.5, 600, r.w - 8.);
-            text(p, rect(r.x + 3., footer, r.w - 6., 16.), &period, size, 600, ink, Align::Center);
+            text(
+                p,
+                rect(r.x + 3., footer - 3., r.w - 6., 16.),
+                &period,
+                size,
+                600,
+                ink,
+                Align::Center,
+            );
             if !compact {
                 let (glyph, caption) = match w.reset {
                     Some(reset) => ('\u{E916}', soon(reset - t)),
                     None => ('\u{E72C}', stamp(snapshot.at, false)),
                 };
                 let size = fit(p, &caption, 11., 500, r.w - 23.);
+                let tone = if w.left <= 20. { paint } else { soft };
                 let w = p
                     .text_width(
                         &caption,
@@ -726,19 +981,31 @@ impl Dashboard {
                     .ceil()
                     .min(r.w - 20.);
                 let x = cx - (w + 14.) / 2.;
-                p.icon(glyph, rect(x, footer + 17., 11., 16.), 10., soft);
-                text(p, rect(x + 14., footer + 17., w + 2., 16.), &caption, size, 500, soft, Align::Left);
+                p.round_rect(rect(x - 5., footer + 15., w + 24., 17.), 8.5, tint(paint, 19));
+                p.icon(glyph, rect(x, footer + 15., 11., 16.), 10., tone);
+                text(p, rect(x + 14., footer + 15., w + 2., 16.), &caption, size, 500, tone, Align::Left);
             }
         } else {
             let label = self.status(provider);
-            let rad = radius.min(21.);
-            p.circle(cx, mid, rad, tint(paint, 21));
+            let rad = (radius * 0.55).min(22.);
+            let mid = mid - if compact { 0. } else { 4. };
+            if !compact {
+                for (i, &(x, y)) in ARC.iter().enumerate().step_by(2) {
+                    p.circle(
+                        cx + x * radius * 0.87,
+                        mid + y * radius * 0.87,
+                        if i % 8 == 0 { 1.45 } else { 0.85 },
+                        tint(paint, 84),
+                    );
+                }
+            }
+            p.circle(cx, mid, rad, tint(paint, 20));
             let glyph = if self.get(provider).is_none() {
                 '\u{E823}'
-            } else if self.web {
-                '\u{E774}'
+            } else if reading.is_some() {
+                '\u{E72C}'
             } else {
-                '\u{E8B5}'
+                '\u{E710}'
             };
             p.icon(glyph, rect(cx - rad, mid - rad, rad * 2., rad * 2.), rad * 0.88, paint);
             if !compact && let Some((s, _)) = reading {
@@ -794,13 +1061,17 @@ impl Dashboard {
         hit(hits, r, Choice::Details(provider));
         brands.draw(p, brand(provider), rect(r.x + 9., cy - 8., 16., 16.));
         self.pin_button(p, pin, hits, provider, paint, t);
-        let label = provider.title();
+        let label = if self.linked(provider) {
+            format!("{} · {}", provider.name(), self.badge(provider))
+        } else {
+            provider.title().to_owned()
+        };
         let start = r.x + 29.;
         text(
             p,
             rect(start, r.y, 82. * k, r.h),
-            label,
-            fit(p, label, 12., 650, 82. * k),
+            &label,
+            fit(p, &label, 12., 650, 82. * k),
             650,
             ink,
             Align::Left,
@@ -824,17 +1095,7 @@ impl Dashboard {
             let end = pin.x - 91. * k;
             let a = x + 93. * k;
             let bar = rect(a, cy - 2.5, end - 53. * k - a, 5.);
-            p.round_rect(bar, 2.5, tint(paint, 36));
-            if w.left > 0. {
-                p.round_rect(
-                    RectF {
-                        w: (bar.w * w.left as f32 / 100.).max(1.),
-                        ..bar
-                    },
-                    2.5,
-                    paint,
-                );
-            }
+            meter(p, bar, paint, w.left);
             text(
                 p,
                 rect(end - 49. * k, r.y, 47. * k, r.h),
@@ -947,14 +1208,110 @@ impl Dashboard {
         }
     }
 
+    fn sync_view(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>, provider: Provider) {
+        let (ink, soft, accent) = (p.theme.text, p.theme.subtext, p.theme.accent);
+        let mid = r.y + r.h * 0.5;
+        let cx = r.x + r.w * 0.5;
+        let compact = r.h < 90.;
+        let top = if compact { mid - 35. } else { mid - 42. };
+        card(p, r, accent, false);
+        let (title, hint) = if self.web {
+            let title = match self.connection {
+                LinkState::On => tr("Browser link ready"),
+                LinkState::Off => tr("Connect Chrome, Edge or Brave on this PC"),
+                LinkState::Busy => tr("Checking…"),
+                LinkState::Conflict => tr("Disconnect the other copy first"),
+                LinkState::Failed => tr("Settings error"),
+            };
+            (title, tr("Load the extension folder, then enable the sites you use."))
+        } else {
+            (
+                if self.save_failed {
+                    tr("Settings error")
+                } else {
+                    tr("App quota source")
+                },
+                tr("Auto reads visible Usage panels. Use Web only for the same account."),
+            )
+        };
+        let line = rect(r.x + 8., top, r.w - 16., 21.);
+        text(p, line, title, fit(p, title, 13.5, 650, line.w), 650, ink, Align::Center);
+        let sub = rect(line.x, top + 21., line.w, 17.);
+        text(p, sub, hint, fit(p, hint, 11.5, 450, sub.w), 450, soft, Align::Center);
+        let y = top + if compact { 40. } else { 49. };
+        if self.web {
+            let connected = self.connection == LinkState::On;
+            if self.connection != LinkState::Busy && self.connection != LinkState::Conflict {
+                button(
+                    p,
+                    hits,
+                    rect(cx - 126., y, 119., 25.),
+                    if connected { tr("Disconnect") } else { tr("Connect") },
+                    Choice::Connect(!connected),
+                    !connected,
+                );
+            }
+            let x = if matches!(self.connection, LinkState::Busy | LinkState::Conflict) {
+                cx - 65.
+            } else {
+                cx
+            };
+            button(p, hits, rect(x, y, 130., 25.), tr("Extension folder"), Choice::Extension, connected);
+        } else {
+            let current = self.modes[provider as usize];
+            let width = ((r.w - 24.) / 4.).min(108.);
+            for (i, (mode, name)) in [
+                (Mode::Local, tr("Default")),
+                (Mode::Visible, tr("Auto read app")),
+                (Mode::Shared, tr("Use Web")),
+                (Mode::Profile, tr("App profile")),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let slot = rect(cx + (i as f32 - 2.) * width, y, width - 5., 25.);
+                button(p, hits, slot, name, Choice::Mode(mode), mode == current);
+            }
+        }
+    }
+
     fn details(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>, brands: &mut Brands, provider: Provider) {
         let (ink, soft) = (p.theme.text, p.theme.subtext);
         let (x, y) = (r.x, r.y);
         brands.draw(p, brand(provider), rect(x + 5., y + 3., 20., 20.));
-        text(p, rect(x + 32., y, 108., 26.), provider.title(), 15., 650, ink, Align::Left);
+        let label = if self.linked(provider) {
+            format!("{} · {}", provider.name(), self.badge(provider))
+        } else {
+            provider.title().to_owned()
+        };
+        text(
+            p,
+            rect(x + 32., y, 103., 26.),
+            &label,
+            fit(p, &label, 15., 650, 102.),
+            650,
+            ink,
+            Align::Left,
+        );
+        button(
+            p,
+            hits,
+            rect(x + 136., y, 71., 26.),
+            if self.sync { tr("Close") } else { tr("Sync") },
+            Choice::Sync,
+            self.sync,
+        );
         let usage = rect(x + r.w - 111., y, 111., 26.);
-        button(p, hits, usage, tr("Open usage"), Choice::Usage(provider), false);
+        if self.sync && !self.web {
+            button(p, hits, usage, tr("Set up Web"), Choice::WebSetup, false);
+        } else {
+            button(p, hits, usage, tr("Open usage"), Choice::Usage(provider), false);
+        }
         let box_r = rect(x, y + 32., r.w, r.h - 32.);
+        if self.sync {
+            self.sync_view(p, box_r, hits, provider);
+            return;
+        }
         if let Some(view) = &self.import {
             self.import_view(p, box_r, hits, provider, view);
             return;
@@ -983,8 +1340,10 @@ impl Dashboard {
                 } else {
                     let cx = x + r.w * 0.5;
                     let cy = box_r.y + box_r.h * 0.5;
-                    let caption = if !self.web && matches!(provider, Provider::Gemini | Provider::Grok) {
-                        tr("Open Usage in the app or paste its limits.")
+                    let caption = if !self.web && !self.linked(provider) && matches!(provider, Provider::Gemini | Provider::Grok) {
+                        tr("Auto reads visible Usage panels. Use Web only for the same account.")
+                    } else if self.web && matches!(self.get(provider), Some(Err(Failure::Missing))) {
+                        tr("Connect Chrome, Edge or Brave on this PC")
                     } else {
                         label
                     };
@@ -997,29 +1356,29 @@ impl Dashboard {
                         ink,
                         Align::Center,
                     );
-                    if self.web {
+                    if self.web || self.linked(provider) {
                         button(
                             p,
                             hits,
-                            rect(cx - 93., cy + 4., 104., 26.),
-                            tr("Extension"),
-                            Choice::Extension,
+                            rect(cx - 106., cy + 4., 123., 26.),
+                            tr("Set up Web"),
+                            Choice::WebSetup,
                             true,
                         );
                     } else {
-                        button(p, hits, rect(cx - 93., cy + 4., 104., 26.), tr("Read app"), Choice::ReadApp, true);
+                        button(p, hits, rect(cx - 106., cy + 4., 123., 26.), tr("Set up sync"), Choice::Sync, true);
                     }
-                    button(p, hits, rect(cx + 17., cy + 4., 76., 26.), tr("Paste"), Choice::Paste, false);
+                    button(p, hits, rect(cx + 23., cy + 4., 83., 26.), tr("Paste"), Choice::Paste, false);
                 }
                 return;
             }
         };
         let pages = s.limits.len().div_ceil(2);
         let page = self.page % pages;
-        let more = if pages > 1 { 62. } else { 0. };
+        let more = if pages > 1 { (usage.x - w - x - 211.).clamp(44., 62.) } else { 0. };
         let t = now();
         let last_update = stamp(s.at, t.saturating_sub(s.at) > 86400);
-        let room = usage.x - w - more - (x + 141.);
+        let room = usage.x - w - more - (x + 218.);
         if room > 34. {
             let time = if room >= 95. {
                 trf("Updated {}", &[&last_update])
@@ -1028,7 +1387,7 @@ impl Dashboard {
             };
             text(
                 p,
-                rect(x + 132., y, room, 26.),
+                rect(x + 211., y, room, 26.),
                 &time,
                 fit(p, &time, 11., 450, room),
                 450,
@@ -1165,14 +1524,21 @@ fn switch(p: &mut Painter, hits: &mut Vec<HitRegion>, slot: RectF, s: &str, c: C
 fn card(p: &mut Painter, r: RectF, paint: Rgba, selected: bool) {
     let radius = if r.h < 48. { 9. } else { 14. };
     if p.theme.text.0 < 128 {
-        p.round_rect(r, radius, Rgba(255, 255, 255, 226));
-        p.sheen(r, radius, paint, if selected { 31 } else { 16 });
+        p.round_rect(r, radius, Rgba(255, 255, 255, 239));
+        p.sheen(r, radius, paint, if selected { 22 } else { 9 });
     } else {
         p.round_rect(r, radius, tint(p.theme.text, 9));
         p.blend_rect(r, radius, tint(paint, if selected { 47 } else { 26 }), tint(paint, 5));
     }
-    p.round_rect_stroke(r.inset(0.5), radius, 1., tint(paint, if selected { 146 } else { 33 }));
+    p.round_rect_stroke(r.inset(0.5), radius, 1., tint(paint, if selected { 135 } else { 27 }));
     p.light_as(r, radius);
+}
+fn meter(p: &mut Painter, bar: RectF, paint: Rgba, left: f64) {
+    p.round_rect(bar, bar.h * 0.5, tint(paint, 36));
+    if left > 0. {
+        let w = (bar.w * left as f32 * 0.01).max(1.).min(bar.w);
+        p.round_rect(RectF { w, ..bar }, bar.h.min(w) * 0.5, paint);
+    }
 }
 fn pin_icon(p: &mut Painter, r: RectF, paint: Rgba, pinned: bool) {
     let glyph = if pinned { '\u{E840}' } else { '\u{E718}' };
@@ -1182,37 +1548,44 @@ fn pin_icon(p: &mut Painter, r: RectF, paint: Rgba, pinned: bool) {
     p.icon(glyph, r, 12.5, if pinned { paint } else { p.theme.subtext });
     p.light_as(r, 8.);
 }
+// Unit arc shared by the compact, detailed and empty states. Never recompute
+// trigonometric functions or allocate a vertex vector on an animation frame.
+static ARC: std::sync::LazyLock<[(f32, f32); 65]> = std::sync::LazyLock::new(|| {
+    std::array::from_fn(|i| {
+        let (sin, cos) = (130_f32 + 280. * i as f32 / 64.).to_radians().sin_cos();
+        (cos, sin)
+    })
+});
+
 fn gauge(p: &mut Painter, cx: f32, cy: f32, radius: f32, left: f64, paint: Rgba) {
     let ink = p.theme.text;
     let soft = p.theme.subtext;
-    // Both arcs use the same fixed stack buffer. No per-frame vertex vectors.
-    let mut path = [Vector2::default(); 65];
-    let point = |f: f32| {
-        let (sin, cos) = (std::f32::consts::TAU * (f - 0.25)).sin_cos();
-        Vector2 {
-            x: cx + radius * cos,
-            y: cy + radius * sin,
-        }
-    };
-    for (i, v) in path.iter_mut().enumerate() {
-        *v = point(i as f32 / 64.);
-    }
-    let stroke = (radius * 0.115).clamp(2.5, 5.);
-    p.stroke(&path, stroke, tint(paint, 33));
+    let mut path = ARC.map(|(x, y)| Vector2 {
+        x: cx + radius * x,
+        y: cy + radius * y,
+    });
+    let stroke = (radius * 0.135).clamp(2.5, 5.6);
+    p.stroke(&path, stroke, tint(paint, 29));
     if left > 0. {
-        let part = (left / 100.).clamp(0., 1.) as f32;
-        let end = (64. * part).ceil().max(1.) as usize;
-        let tip = point(part);
+        let part = (left / 100.).clamp(0., 1.) as f32 * 64.;
+        let end = part.ceil().max(1.) as usize;
+        let (a, b) = (path[end - 1], path[end]);
+        let t = part - (end - 1) as f32;
+        let tip = Vector2 {
+            x: a.x + t * (b.x - a.x),
+            y: a.y + t * (b.y - a.y),
+        };
         path[end] = tip;
         p.stroke(&path[..=end], stroke, paint);
         if left < 100. {
-            p.circle(tip.x, tip.y, stroke * 0.35, Rgba(255, 255, 255, 220));
+            p.circle(tip.x, tip.y, stroke * 0.77, paint);
+            p.circle(tip.x, tip.y, stroke * 0.36, Rgba(255, 255, 255, 245));
         }
     }
     let value = pct(left);
     let size = fit(p, &value, (radius * 0.58).clamp(13., 24.), 700, radius * 1.68);
     let label = radius >= 29.;
-    let dy = if label { 7. } else { 0. };
+    let dy = if label { 6. } else { 1. };
     text(
         p,
         rect(cx - radius, cy - dy - 15., radius * 2., 30.),
@@ -1268,6 +1641,103 @@ mod tests {
         assert!(s.expired(&s.limits[0], 1000));
         assert_eq!(pct(0.1), "<1%");
         assert_eq!(pct(99.7), ">99%");
+    }
+
+    #[test]
+    fn automatic_sources_are_explicit_and_late_results_cannot_cross_accounts() {
+        let mut d = Dashboard {
+            visible: true,
+            ..Default::default()
+        };
+        let id = Provider::Gemini;
+        let cfg = AiCfg {
+            quota_linked: vec!["gemini".into()],
+            quota_read_apps: vec!["Grok".into()],
+            quota_app_profile: vec!["CLAUDE".into()],
+            ..Default::default()
+        };
+        d.configure(&cfg);
+        assert!(d.linked(id) && d.linked(Provider::Claude));
+        assert_eq!(d.modes[Provider::Claude as usize].feed(false), Some(super::super::Feed::Profile));
+        assert_eq!(d.modes[Provider::Claude as usize].feed(true), Some(super::super::Feed::Web));
+        assert_eq!(d.modes[id as usize].feed(false), Some(super::super::Feed::Web));
+        assert_eq!(d.modes[Provider::Grok as usize].feed(false), None);
+        assert_eq!(d.modes[Provider::Grok as usize], Mode::Visible);
+        let report = Report {
+            provider: id,
+            web: false,
+            generation: d.source_generation[0],
+            result: Ok(Snapshot::new(vec![sample(300, 98., now() + 90)])),
+        };
+        assert!(d.receive(&report));
+        let (tx, _rx) = EventSender::new(Default::default());
+        d.choose(Choice::Pin(id, 0), &tx);
+        assert!(d.indicator().is_some());
+        d.configure(&AiCfg::default());
+        assert!(d.indicator().is_none() && d.get(id).is_none());
+        assert!(!d.receive(&report));
+        assert!(d.get(id).is_none());
+    }
+
+    #[test]
+    fn updating_one_source_or_refreshing_its_details_only_requests_that_provider() {
+        let (tx, _rx) = EventSender::new(Default::default());
+        let mut d = Dashboard {
+            visible: true,
+            requested: [Some(Instant::now()); 2],
+            source_generation: [next_generation(), next_generation()],
+            detail: Some(Provider::Gemini),
+            ..Default::default()
+        };
+        d.open(&tx);
+        let previous = d.generation;
+        let cfg = AiCfg {
+            quota_linked: vec!["gemini".into()],
+            ..Default::default()
+        };
+        d.reconfigure(&cfg, &tx);
+        assert_ne!(d.generation, previous);
+        assert_eq!(d.pending[0], [false, false, false, true, false]);
+        assert!(!d.wake(previous, &tx));
+        d.pending[0].fill(false);
+        d.choose(Choice::Refresh, &tx);
+        assert_eq!(d.pending[0], [false, false, false, true, false]);
+        d.pending[0].fill(false);
+        d.choose(Choice::Refresh, &tx);
+        assert!(!d.pending[0].contains(&true));
+        d.close();
+        d.reconfigure(&AiCfg::default(), &tx);
+        assert!(d.timer.is_none());
+    }
+
+    #[test]
+    fn closing_an_opted_in_app_pane_preserves_age_but_never_restarts_the_clock() {
+        let id = Provider::Grok;
+        let mut d = Dashboard {
+            visible: true,
+            ..Default::default()
+        };
+        d.configure(&AiCfg {
+            quota_read_apps: vec!["grok".into()],
+            ..Default::default()
+        });
+        let t = now() - 120;
+        let mut report = Report {
+            provider: id,
+            web: false,
+            generation: d.source_generation[0],
+            result: Ok(Snapshot {
+                at: t,
+                limits: vec![sample(10080, 12., t + 3600)],
+            }),
+        };
+        d.receive(&report);
+        report.result = Err(Failure::Missing);
+        d.receive(&report);
+        let (snapshot, window) = d.reading(id, t + 145).unwrap();
+        assert_eq!(snapshot.at, t);
+        assert!(snapshot.expired(window, t + 900));
+        assert!(d.source(id, true).is_none());
     }
 
     #[test]
@@ -1423,7 +1893,7 @@ mod tests {
             d.reports[0][id as usize] = Some(Ok(Snapshot::new(vec![sample(10080, 88., now() + 300)])));
         }
         for (w, h) in [(456., 138.), (704., 338.)] {
-            for layout in [QuotaLayout::Rings, QuotaLayout::Bars] {
+            for layout in [QuotaLayout::Rings, QuotaLayout::Bars, QuotaLayout::Both] {
                 d.configure(&AiCfg {
                     quota_layout: layout,
                     quota_appearance: QuotaAppearance::Dark,
@@ -1440,7 +1910,7 @@ mod tests {
                 assert_eq!(cards.len(), PROVIDERS.len());
                 for (card, id) in cards.iter().zip(PROVIDERS) {
                     let r = card.rect;
-                    assert_eq!(r.w == w, layout == QuotaLayout::Bars);
+                    assert_eq!(r.w == w, layout != QuotaLayout::Rings);
                     let hit = crate::ui::hit::hit_test(&hits, r.x + r.w / 2., r.y + r.h / 2.).unwrap();
                     assert!(matches!(hit.action,Action::Quota(Choice::Details(p)) if p == id));
                 }
@@ -1501,10 +1971,7 @@ mod tests {
         for hit in hits {
             assert!(matches!(hit.action, Action::Quota(_)));
             assert!(
-                hit.rect.x >= 0.
-                    && hit.rect.y >= 0.
-                    && hit.rect.x + hit.rect.w <= area.w + 0.01
-                    && hit.rect.y + hit.rect.h <= area.h + 0.01
+                hit.rect.x >= 0. && hit.rect.y >= 0. && hit.rect.x + hit.rect.w <= area.w + 0.01 && hit.rect.y + hit.rect.h <= area.h + 0.01
             );
         }
     }
@@ -1526,10 +1993,16 @@ mod tests {
             }
             d.reports[0][i] = Some(Ok(Snapshot {
                 at: t - 60 * (1 + 2 * i as i64),
-                limits: vec![short, sample(10080, 31., t + 135000)],
+                limits: vec![
+                    short,
+                    Limit {
+                        label: if i == 2 { "Claude/GPT".into() } else { String::new() },
+                        ..sample(10080, [31., 58., 76.][i], t + 135000)
+                    },
+                ],
             }));
         }
-        d.reports[0][3] = Some(Ok(Snapshot::new(vec![sample(300, 87., t + 9250)])));
+        d.reports[0][3] = Some(Ok(Snapshot::new(vec![sample(300, 87., t + 9250), sample(10080, 19., t + 98500)])));
         d.reports[0][4] = Some(Ok(Snapshot::new(vec![sample(10080, 63., t + 263100)])));
         d.reports[1] = d.reports[0].clone();
         d.pin = Some(Pin {
@@ -1541,16 +2014,24 @@ mod tests {
         let cfg = crate::config::Config::default();
         for (name, detail) in [
             ("quota", None),
+            ("quota-both", None),
             ("quota-details", Some(Provider::Codex)),
             ("quota-web", None),
+            ("sync-browser", Some(Provider::Claude)),
+            ("sync-sources", Some(Provider::Gemini)),
+            ("sync-shared", Some(Provider::Grok)),
             ("quota-bars", None),
             ("quota-night", None),
             ("quota-dialog", Some(Provider::Gemini)),
             ("quota-preview", Some(Provider::Grok)),
             ("quota-missing", None),
         ] {
-            d.web = name == "quota-web";
+            d.web = matches!(name, "quota-web" | "sync-browser");
+            d.both = name == "quota-both";
             d.detail = detail;
+            d.sync = matches!(name, "sync-browser" | "sync-sources");
+            d.modes[Provider::Grok as usize] = if name == "sync-shared" { Mode::Shared } else { Mode::Local };
+            d.modes[Provider::Gemini as usize] = if name == "sync-sources" { Mode::Visible } else { Mode::Local };
             let night = name == "quota-night";
             let theme = &cfg.themes[if night { "aurora" } else { "mist" }];
             d.layout = if name == "quota-bars" {

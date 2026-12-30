@@ -2,33 +2,55 @@
 
 ## AI quota in this fork
 
-Opening **AI → AI quota** checks the selected source. In App mode the installed
-Codex and Antigravity tools can contact OpenAI and Google using their signed-in
-sessions. The dashboard checks again every 90 seconds while open. A pin lasts
-for the session and checks its selected app every three minutes while hidden.
-The app reads Claude Desktop's local usage history when available. Optional
-Claude Code integration receives status line JSON and keeps only quota fields.
-The connection script backs up existing Claude settings in the same directory.
-These backups may contain sensitive information.
+You choose the source for each service in **AI → AI quota**. App checks run
+while the panel is visible (normally every 90 seconds) or for a session pin
+(every three minutes while hidden). Codex and Antigravity can contact OpenAI
+and Google through the tools already signed in on your PC. Claude Desktop
+readings come from local usage history. The optional Claude Code status line
+receives JSON and keeps only limit fields. The connection script backs up
+existing settings alongside the original file. Keep these backups private.
 
-**Read app** starts a short-lived Windows UI Automation helper only on click.
-It checks visible windows of the selected desktop app for a named usage
-panel and reads static labels there. It rejects ambiguous panels, forms and
-documents. It does not take screenshots. **Paste** reads clipboard text on
-click. Both actions show a preview for you to confirm. The quota feature
-retains only validated readings. Manual App readings stay in memory until
-removed or the app exits. They expire after 15 minutes or at reset.
+**Auto read app** is an opt-in fallback when a native reading is stale or
+missing. It starts a short-lived Windows UI Automation helper to read static
+labels from a visible, named usage panel in the selected desktop app. It
+rejects ambiguous panels, editors and documents. It takes no screenshots.
+The separate **Read app** and **Paste** commands show a one-off preview.
+Manual App imports remain in memory until removed, replaced, you change the
+source or the app exits. Readings expire at reset or after 15 minutes.
 
-The optional browser extension reads a visible ChatGPT / Codex, Claude,
-Antigravity, Gemini Apps or Grok usage panel on click. After review, **Send**
-passes only the provider, quota periods, fixed model group names, percentages
-and available reset times to the local app. **Copy** places those fields and
-the reading time on the system clipboard. This may also enter clipboard
-history or sync through Windows. The latest confirmed Web and
-Claude Code reports include a receive time and stay in ordinary JSON files
-beside the executable under `data/quota-*.json` until replaced or
-deleted. Web refresh and Web pins read these files locally. The extension does
-not request cookies, browser history, credentials or background site access.
+**Web → Sync → Connect** registers a local native messaging host under the
+current Windows user for Chrome, Edge and Brave. Installing PixelPerch alone
+does not do this. The optional extension requests access to each selected
+origin separately or together if you enable all five. These origins are
+`chatgpt.com`, `claude.ai`, `antigravity.google.com`, `gemini.google.com`
+and `grok.com`. Browser site permissions cover the whole origin. The extension
+limits itself to supported usage or settings views, and rejects detected
+chat areas and editors. It does not request cookie, password or history APIs.
+
+The extension can open up to two inactive temporary tabs at a time in a
+normal browser window. It may select Settings or Usage there. The provider
+receives a normal signed-in page visit and the browser may record it in
+history. Taking over a temporary tab leaves it open. Automatic visits occur
+when enabling a site or when the open panel or a pin requests fresh data.
+The usual interval is five minutes per site, with a 30-second minimum for
+refresh or reset and a longer delay after a sign-in redirect. Refreshing the
+popup is also available. Closing the panel stops new requests except for a
+pin. In-flight reads may finish. A local port remains idle while sites are
+enabled, reconnecting if needed. **Use Web** uses the same source for the
+selected App card. **App profile** uses a separate signed-in browser profile.
+Neither accesses a phone.
+
+The extension stores enabled sites, destination, last status, timing and a
+fixed route index locally. The native channel carries provider IDs, destination,
+refresh or status signals, periods, fixed model labels, percentages and known
+reset times. It never forwards page contents or authentication data. The
+latest browser report or error code and Claude Code report are stored with
+a timestamp in ordinary `data/quota-*.json` files next to the app. They
+remain until replaced or deleted. Disconnecting does not erase the files.
+**Review a page manually** checks the active tab on request. **Copy** can
+put the report in system clipboard history or clipboard sync. Only **Paste**
+reads the clipboard for this feature.
+
 See the [connection and removal guide](docs/AI-QUOTA.vi.md).
 
 The following upstream privacy information also applies to the shared features.

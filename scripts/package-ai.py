@@ -13,10 +13,13 @@ FILES = (
     "LICENSE", "PRIVACY.md", "res/brands/LICENSE.txt",
     "docs/AI-QUOTA.vi.md", "docs/pictures/ai-quota.png", "docs/pictures/ai-quota-details.png", "docs/pictures/ai-quota-web.png",
     "docs/pictures/ai-quota-bars.png", "docs/pictures/ai-quota-night.png", "docs/pictures/ai-themes.png",
+    "docs/pictures/ai-quota-both.png", "docs/pictures/ai-sync-browser.png",
+    "docs/pictures/ai-sync-sources.png", "docs/pictures/ai-extension.png",
     "scripts/connect-quota.ps1", "scripts/connect-claude.ps1",
     "extensions/ai-quota/manifest.json", "extensions/ai-quota/README.md",
     "extensions/ai-quota/popup.html", "extensions/ai-quota/popup.css",
     "extensions/ai-quota/popup.mjs", "extensions/ai-quota/read.mjs",
+    "extensions/ai-quota/sync.mjs", "extensions/ai-quota/worker.mjs",
 )
 
 
@@ -49,7 +52,10 @@ def main():
     files["data/config.toml"] = CONFIG
     files["README-VI.txt"] = ("Thoát bản cũ rồi chạy pixelperch.exe. Mở AI → Hạn mức AI.\r\n"
                               "Trong Cài đặt → Giao diện, chọn chủ đề, màu và kiểu hiển thị hạn mức.\r\n"
-                              "Mở docs\\AI-QUOTA.vi.md để xem cách đọc app, dán hạn mức và kết nối Web.\r\n").encode("utf-8-sig")
+                              "Bấm Cả hai để so sánh hạn mức 5 giờ và 7 ngày.\r\n"
+                              "Tự đồng bộ một lần ở Web → một dịch vụ → Đồng bộ → Kết nối → Thư mục tiện ích.\r\n"
+                              "Tải thư mục extensions\\ai-quota vào Chrome, Edge hoặc Brave. Đăng nhập, bật các dịch vụ và cấp quyền.\r\n"
+                              "Mở docs\\AI-QUOTA.vi.md để chọn nguồn cho từng app hoặc kết nối một tài khoản riêng.\r\n").encode("utf-8-sig")
     json.loads(files["extensions/ai-quota/manifest.json"])
     OUT.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:

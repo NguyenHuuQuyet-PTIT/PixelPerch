@@ -905,3 +905,22 @@ Use reading	적용
 No clear percentage	비율을 확인할 수 없음
 Open Usage in the app or paste its limits.	앱의 사용량 화면을 열거나 한도를 붙여넣으세요.
 Extension	확장 프로그램
+Set up sync	동기화 설정
+Check extension	확장 프로그램 확인
+Show app usage	사용량 표시
+Browser link ready	브라우저 연결됨
+Connect Chrome, Edge or Brave on this PC	이 PC에서 Chrome, Edge 또는 Brave 연결
+Disconnect the other copy first	다른 설치본을 먼저 연결 해제하세요
+Load the extension folder, then enable the sites you use.	확장 프로그램 폴더를 로드하고 사용할 사이트를 켜세요.
+App quota source	앱 한도 출처
+Auto reads visible Usage panels. Use Web only for the same account.	표시된 사용량을 자동으로 읽습니다. 같은 계정일 때만 웹을 사용하세요.
+Extension folder	확장 프로그램 폴더
+Default	기본값
+Auto read app	앱 자동 읽기
+Use Web	웹 사용
+Set up Web	웹 연결
+Sync	동기화
+Profile	프로필
+App profile	앱 프로필
+Both	모두
+5 h + 7 d	5시간 + 7일

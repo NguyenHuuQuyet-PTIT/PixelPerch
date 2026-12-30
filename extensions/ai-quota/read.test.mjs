@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { readUsage, usagePage } from './read.mjs';
+import { ids, originFor } from './sync.mjs';
 
 const codex = 'https://chatgpt.com/codex/settings/usage';
 const claude = 'https://claude.ai/settings/usage';
@@ -32,12 +34,19 @@ function read(link, text, scopes = [panel(text)], url = link) {
   return structuredClone(result);
 }
 
-test('only a toolbar popup can start a reading', () => {
+test('automatic access is opt-in for each of five exact sites, with a stable unpacked extension ID', () => {
   const manifest = JSON.parse(readFileSync(new URL('manifest.json', import.meta.url)));
-  assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'nativeMessaging']);
+  assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'nativeMessaging', 'storage', 'alarms']);
+  assert.deepEqual(manifest.optional_host_permissions, ids.map(originFor));
+  assert.equal(manifest.optional_host_permissions.length, 5);
+  assert.equal(manifest.incognito, 'not_allowed');
+  assert.deepEqual(manifest.background, { service_worker: 'worker.mjs', type: 'module' });
+  const hash = createHash('sha256').update(Buffer.from(manifest.key, 'base64')).digest('hex').slice(0, 32);
+  const id = [...hash].map(c => String.fromCharCode(97 + parseInt(c, 16))).join('');
+  assert.equal(id, 'gjenobddmemaobobkeahbnbcnkiobhgd');
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.action.default_popup, 'popup.html');
-  for (const key of ['host_permissions', 'content_scripts', 'background', 'externally_connectable', 'key']) {
+  for (const key of ['host_permissions', 'content_scripts', 'externally_connectable']) {
     assert.equal(key in manifest, false);
   }
 });
@@ -115,6 +124,34 @@ test('Grok uses the weekly plan total, excluding product breakdowns and credits'
   assert.deepEqual(read(grok, 'Hạn mức SuperGrok hằng tuần\nĐã dùng 10%'), report);
   assert.deepEqual(read(grok, 'Weekly SuperGrok Limit\n10.5% used\nResets in 3 days 2h 9m').limits,
     [{ minutes: 10080, left: 89.5, label: '', reset: now + (3 * 1440 + 129) * 60 }]);
+});
+
+test('dashboard weekly pool is separate from prepaid credits and monthly plans', () => {
+  const dashboard = 'https://grok.com/dashboard/usage';
+  const text = 'Weekly pool\n27% used\nPrepaid credits\n45% remaining';
+  assert.equal(read(dashboard, text).limits[0].left, 73);
+  assert.equal(read(dashboard, 'Included weekly usage\n43% remaining').limits[0].left, 43);
+  assert.equal(read(dashboard, 'Monthly usage\n12% used'), null);
+  assert.equal(read(grok, text), null);
+  assert.equal(read(dashboard, 'Weekly usage\nChat\n20% used'), null);
+});
+
+test('only visible, exactly labelled, directional accessible values can populate meters', () => {
+  function aria(url, text, label, value, visible = true) {
+    const scope = panel(text);
+    const heading = scope.querySelectorAll;
+    scope.querySelectorAll = selector => selector.includes('progressbar') ? [{
+      getAttribute: key => key === 'aria-label' ? label : value, checkVisibility: () => visible,
+    }] : heading();
+    return read(url, text, [scope]);
+  }
+  assert.equal(aria(codex, 'Weekly usage limit', 'Weekly usage limit', '80% used').limits[0].left, 20);
+  assert.equal(aria(claude, 'Current session', 'Current session', '0% remaining').limits[0].left, 0);
+  assert.equal(aria('https://grok.com/dashboard/usage', 'Weekly pool', 'Weekly pool', '14% left').limits[0].left, 14);
+  assert.equal(aria(codex, '5h', 'Weekly', '20% used'), null);
+  assert.equal(aria(codex, '5h', '5h', '20% used', false), null);
+  assert.equal(aria(codex, '5h', '5h', '20%'), null);
+  assert.equal(aria(codex, '5h\n52% left', '5h', '20% used'), null);
 });
 
 test('Grok rejects ambiguous totals, unrelated percentages and chat pages', () => {

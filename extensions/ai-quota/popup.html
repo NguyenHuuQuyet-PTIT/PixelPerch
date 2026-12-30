@@ -13,19 +13,43 @@
     <span id="source"></span>
   </header>
   <main>
+    <section id="automatic" hidden>
+      <div class="label">
+        <h2 id="heading"></h2>
+        <span id="connection" role="status"></span>
+      </div>
+      <label class="label destination"><span id="for"></span>
+        <select id="target">
+          <option value="web">Web</option>
+          <option value="profile" id="appProfile">App profile</option>
+        </select>
+      </label>
+      <p id="privacy"></p>
+      <div id="providers"></div>
+      <div class="actions">
+        <button id="all" type="button"></button>
+        <button id="sync" type="button"></button>
+      </div>
+      <p id="setup" hidden></p>
+      <p id="targetHint" hidden></p>
+      <p id="notice" role="alert" hidden></p>
+    </section>
+    <details id="manual">
+    <summary id="manualTitle">Manual</summary>
     <ul id="limits"></ul>
     <p id="message" role="status"></p>
     <nav hidden>
-      <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">ChatGPT · Codex</a>
+      <a href="https://chatgpt.com/#settings/Usage" target="_blank" rel="noopener noreferrer">ChatGPT · Codex</a>
       <a href="https://claude.ai/settings/usage" target="_blank" rel="noopener noreferrer">Claude</a>
       <a href="https://antigravity.google.com/" target="_blank" rel="noopener noreferrer">Antigravity · Settings → Usage</a>
       <a href="https://gemini.google.com/usage" target="_blank" rel="noopener noreferrer">Gemini Apps · Usage limits</a>
-      <a href="https://grok.com/?_s=usage" target="_blank" rel="noopener noreferrer">Grok · Settings → Usage</a>
+      <a href="https://grok.com/dashboard/usage" target="_blank" rel="noopener noreferrer">Grok · Usage</a>
     </nav>
     <div class="actions">
       <button id="copy" type="button" hidden></button>
       <button id="send" type="button" hidden></button>
     </div>
+    </details>
   </main>
 </body>
 </html>

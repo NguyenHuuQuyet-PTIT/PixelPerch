@@ -1,9 +1,9 @@
-//! Receive a single usage report from Chromium or a Claude Code status line.
+//! Receive a typed report, or a subscription to refresh signals from Chromium.
 //! Only typed, bounded quota fields are ever written to disk.
 
-use super::{Failure, Limit, Provider, Snapshot};
+use super::{Failure, Feed, Limit, Provider, Snapshot};
 use crate::{config, kept};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
 use std::path::PathBuf;
 
@@ -13,6 +13,13 @@ const MAX_STATUS: u64 = 256 * 1024;
 fn file(p: Provider, web: bool) -> PathBuf {
     let source = if web { "web" } else { "app" };
     config::data_dir().join(format!("quota-{}-{source}.json", p.name().to_ascii_lowercase()))
+}
+
+fn browser_file(p: Provider, feed: Feed) -> PathBuf {
+    match feed {
+        Feed::Web => file(p, true),
+        Feed::Profile => config::data_dir().join(format!("quota-{}-profile.json", p.name().to_ascii_lowercase())),
+    }
 }
 
 pub(super) fn valid(provider: Provider, limits: &[Limit]) -> bool {
@@ -34,13 +41,26 @@ pub(super) fn valid(provider: Provider, limits: &[Limit]) -> bool {
 }
 
 pub(super) fn load(p: Provider, web: bool) -> Result<Snapshot, Failure> {
-    let path = file(p, web);
+    load_at(p, file(p, web))
+}
+
+pub(super) fn browser_reading(p: Provider, feed: Feed) -> Result<Snapshot, Failure> {
+    load_at(p, browser_file(p, feed))
+}
+
+fn load_at(p: Provider, path: PathBuf) -> Result<Snapshot, Failure> {
     let size = path.metadata().map_err(|_| Failure::Missing)?.len();
     if size > 16 * 1024 {
         return Err(Failure::Unsupported);
     }
     let buf = kept::read(&path).map_err(|_| Failure::Unavailable)?;
-    let report: Snapshot = serde_json::from_slice(&buf).map_err(|_| Failure::Unsupported)?;
+    let report: Snapshot = match serde_json::from_slice(&buf) {
+        Ok(s) => s,
+        Err(_) => {
+            let state: IssueRecord = serde_json::from_slice(&buf).map_err(|_| Failure::Unsupported)?;
+            return Err(state.failure(super::now()));
+        }
+    };
     if report.at <= 0 || !valid(p, &report.limits) {
         return Err(Failure::Unsupported);
     }
@@ -52,9 +72,65 @@ pub(super) fn load(p: Provider, web: bool) -> Result<Snapshot, Failure> {
 struct Message {
     provider: Provider,
     limits: Vec<Limit>,
+    #[serde(default)]
+    target: Feed,
 }
 
-fn read_message(mut input: impl Read) -> Option<Message> {
+// No free-form error strings, document content, user IDs or URLs. Replace a
+// previous account's reading as soon as the browser reports a failed read.
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Issue {
+    Login,
+    Unreadable,
+    Error,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct IssueRecord {
+    issue: Issue,
+    at: i64,
+}
+
+impl IssueRecord {
+    fn failure(&self, at: i64) -> Failure {
+        if self.at <= 0 || self.at > at + 60 || at.saturating_sub(self.at) >= 900 {
+            return Failure::Missing;
+        }
+        match self.issue {
+            Issue::Login => Failure::SignIn,
+            Issue::Unreadable => Failure::Unsupported,
+            Issue::Error => Failure::Unavailable,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FailedRead {
+    provider: Provider,
+    target: Feed,
+    issue: Issue,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Subscription {
+    watch: Vec<Provider>,
+    #[serde(default)]
+    target: Feed,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Request {
+    Reading(Message),
+    Failed(FailedRead),
+    Subscribe(Subscription),
+}
+
+fn read_message(mut input: impl Read) -> Option<Request> {
     let mut bytes = [0u8; 4];
     input.read_exact(&mut bytes).ok()?;
     let length = u32::from_le_bytes(bytes) as usize;
@@ -63,8 +139,18 @@ fn read_message(mut input: impl Read) -> Option<Message> {
     }
     let mut body = vec![0; length];
     input.read_exact(&mut body).ok()?;
-    let m: Message = serde_json::from_slice(&body).ok()?;
-    valid(m.provider, &m.limits).then_some(m)
+    let msg: Request = serde_json::from_slice(&body).ok()?;
+    match &msg {
+        Request::Failed(_) => Some(msg),
+        Request::Reading(m) if valid(m.provider, &m.limits) => Some(msg),
+        Request::Subscribe(s)
+            if (1..=super::PROVIDERS.len()).contains(&s.watch.len())
+                && s.watch.iter().enumerate().all(|(i, id)| !s.watch[..i].contains(id)) =>
+        {
+            Some(msg)
+        }
+        _ => None,
+    }
 }
 
 pub(super) fn save_web(provider: Provider, s: &Snapshot) -> bool {
@@ -94,12 +180,41 @@ pub(super) fn copied(provider: Provider, text: &str, at: i64) -> Option<Snapshot
     })
 }
 
-fn browser(input: impl Read, mut output: impl Write) -> std::io::Result<()> {
-    let ok = read_message(input).is_some_and(|msg| save_web(msg.provider, &Snapshot::new(msg.limits)));
-    let response = serde_json::to_vec(&serde_json::json!({ "ok": ok }))?;
+pub(super) fn reply(output: &mut impl Write, value: serde_json::Value) -> std::io::Result<()> {
+    let response = serde_json::to_vec(&value)?;
     output.write_all(&(response.len() as u32).to_le_bytes())?;
     output.write_all(&response)?;
     output.flush()
+}
+
+fn store_browser(provider: Provider, feed: Feed, value: &impl Serialize) -> bool {
+    if kept::save(&browser_file(provider, feed), value).is_err() {
+        return false;
+    }
+    super::listener::changed(provider, feed);
+    true
+}
+
+fn browser(origin: &str, mut output: impl Write) -> std::io::Result<()> {
+    let request = read_message(std::io::stdin().lock());
+    let ok = match request {
+        Some(Request::Reading(msg)) if msg.target == Feed::Web || origin == super::registration::ORIGIN => {
+            store_browser(msg.provider, msg.target, &Snapshot::new(msg.limits))
+        }
+        Some(Request::Failed(msg)) if origin == super::registration::ORIGIN => store_browser(
+            msg.provider,
+            msg.target,
+            &IssueRecord {
+                issue: msg.issue,
+                at: super::now(),
+            },
+        ),
+        Some(Request::Subscribe(s)) if origin == super::registration::ORIGIN => {
+            return super::listener::watch(&s.watch, s.target, &mut output);
+        }
+        _ => false,
+    };
+    reply(&mut output, serde_json::json!({ "ok": ok }))
 }
 
 #[derive(Deserialize)]
@@ -171,7 +286,7 @@ pub fn handle(args: &[String]) -> bool {
     }
     if arg.starts_with("chrome-extension://") {
         if extension_origin(arg) {
-            let _ = browser(std::io::stdin().lock(), std::io::stdout().lock());
+            let _ = browser(arg, std::io::stdout().lock());
         }
         return true;
     }
@@ -186,12 +301,50 @@ mod tests {
     }
 
     #[test]
+    fn failures_are_typed_temporary_and_never_include_browser_content() {
+        let msg = r#"{"provider":"gemini","target":"profile","issue":"login"}"#;
+        assert!(matches!(
+            read_message(&frame(msg)[..]),
+            Some(Request::Failed(FailedRead { issue: Issue::Login, .. }))
+        ));
+        for bad in [
+            msg.replace("login", "whatever"),
+            msg.replace("profile", "bad"),
+            msg.replace("}", r#","url":"private"}"#),
+        ] {
+            assert!(read_message(&frame(&bad)[..]).is_none());
+        }
+        let login = IssueRecord {
+            issue: Issue::Login,
+            at: 100,
+        };
+        assert_eq!(login.failure(150), Failure::SignIn);
+        assert_eq!(login.failure(1000), Failure::Missing);
+        assert_eq!(login.failure(0), Failure::Missing);
+    }
+
+    #[test]
+    fn subscriptions_are_bounded_unique_and_cannot_include_account_or_browser_data() {
+        let watch = |s| matches!(read_message(&frame(s)[..]), Some(Request::Subscribe(_)));
+        assert!(watch(r#"{"watch":["codex","claude","antigravity","gemini","grok"]}"#));
+        for bad in [
+            r#"{"watch":[]}"#,
+            r#"{"watch":["grok","grok"]}"#,
+            r#"{"watch":["x"]}"#,
+            r#"{"watch":["gemini"],"url":"https://example.com/"}"#,
+            r#"{"watch":["claude"],"limits":[]}"#,
+        ] {
+            assert!(read_message(&frame(bad)[..]).is_none());
+        }
+    }
+
+    #[test]
     fn browser_protocol_checks_origin_length_source_and_duplicate_windows() {
         assert!(extension_origin("chrome-extension://abcdefghijklmnopabcdefghijklmnop/"));
         assert!(!extension_origin("chrome-extension://abc/"));
         assert!(!extension_origin("chrome-extension://abcdefghijklmnopabcdefghijklmnop/anything"));
         let msg = r#"{"provider":"antigravity","limits":[{"label":"Gemini","minutes":10080,"left":0}]}"#;
-        assert_eq!(read_message(&frame(msg)[..]).unwrap().limits[0].left, 0.0);
+        assert!(matches!(read_message(&frame(msg)[..]), Some(Request::Reading(m)) if m.limits[0].left == 0.0));
         assert!(read_message(&frame(msg)[..10]).is_none());
         assert!(read_message(&[255, 255, 255, 255][..]).is_none());
         for bad in [
@@ -220,7 +373,7 @@ mod tests {
     #[test]
     fn grok_accepts_the_weekly_total_only() {
         let msg = r#"{"provider":"grok","limits":[{"minutes":10080,"left":94.5}]}"#;
-        assert_eq!(read_message(&frame(msg)[..]).unwrap().provider, Provider::Grok);
+        assert!(matches!(read_message(&frame(msg)[..]), Some(Request::Reading(m)) if m.provider == Provider::Grok));
         assert!(read_message(&frame(&msg.replace("10080", "300"))[..]).is_none());
         assert!(read_message(&frame(&msg.replace(r#""left":94.5"#, r#""left":94.5,"label":"Chat""#))[..]).is_none());
     }
@@ -228,7 +381,7 @@ mod tests {
     #[test]
     fn accepts_only_unlabelled_gemini_app_windows() {
         let msg = r#"{"provider":"gemini","limits":[{"minutes":300,"left":22},{"minutes":10080,"left":90}]}"#;
-        assert_eq!(read_message(&frame(msg)[..]).unwrap().provider, Provider::Gemini);
+        assert!(matches!(read_message(&frame(msg)[..]), Some(Request::Reading(m)) if m.provider == Provider::Gemini));
         assert!(read_message(&frame(&msg.replace(r#""left":22"#, r#""left":22,"label":"Gemini""#))[..]).is_none());
     }
 

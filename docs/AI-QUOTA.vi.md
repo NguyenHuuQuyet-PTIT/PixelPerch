@@ -1,4 +1,74 @@
-# Xem hạn mức AI trong PixelPerch
+# Hạn mức AI trong PixelPerch 1.6.0
+
+Chọn **AI → Hạn mức AI → Cả hai** để so sánh số còn lại của kỳ 5 giờ và kỳ 7 ngày. Ảnh trong hướng dẫn dùng dữ liệu minh họa.
+
+![So sánh hai kỳ của năm dịch vụ](pictures/ai-quota-both.png)
+
+## Kết nối Web một lần
+
+1. Chạy bản 1.6.0. Trong **AI → Hạn mức AI → Web**, bấm thẻ bất kỳ rồi chọn **Đồng bộ → Kết nối**. Bước này đăng ký PixelPerch với trình duyệt cho người dùng Windows hiện tại.
+2. Bấm **Thư mục tiện ích**. Trong Chrome, Edge hoặc Brave, mở `chrome://extensions`, `edge://extensions` hoặc `brave://extensions`. Bật **Chế độ dành cho nhà phát triển**. Chọn **Tải tiện ích đã giải nén** (Load unpacked) rồi chọn đúng thư mục `extensions\ai-quota` có tệp `manifest.json`, bên cạnh bản đang chạy.
+3. Đăng nhập các dịch vụ muốn theo dõi trong **cùng hồ sơ trình duyệt**. Mở tiện ích **PixelPerch · AI quota**. Giữ đích **Web**, bấm **Bật cả 5** hoặc bật từng công tắc. Chấp nhận quyền cho những trang bạn chọn. Khi có dòng **Đã kết nối** và thời gian cạnh từng tên, quay lại PixelPerch.
+4. Giữ một cửa sổ trình duyệt thường mở. Bạn có thể đóng các tab AI và cửa sổ tiện ích. Lần sau chỉ cần mở Hạn mức AI hoặc ghim một kỳ. Bấm **Làm mới** trong chi tiết để yêu cầu riêng dịch vụ đó.
+
+![Kết nối trong PixelPerch](pictures/ai-sync-browser.png)
+
+![Các công tắc trong tiện ích, minh họa sau khi kết nối](pictures/ai-extension.png)
+
+**Nâng cấp từ tiện ích cũ.** Nếu đã đăng ký Web bằng script của 1.5.0, ngắt kết nối cũ bằng lệnh ở cuối trang trong thư mục bản cũ. Gỡ tiện ích cũ, rồi tải bản mới. Tiện ích 1.3.0 có ID cố định `gjenobddmemaobobkeahbnbcnkiobhgd`. Lần đầu kết nối từ giao diện không cần nhập ID hoặc chạy PowerShell. Khi thay thư mục bản ZIP, ngắt bản cũ trước, sau đó kết nối bản mới và tải lại tiện ích từ đúng thư mục.
+
+## Chọn tài khoản cho Ứng dụng
+
+Vào **Ứng dụng → thẻ dịch vụ → Đồng bộ**. PixelPerch ghi nhớ lựa chọn riêng cho từng dịch vụ. **Ứng dụng** và **Web** là hai nguồn để bạn đối chiếu. PixelPerch không cộng hai số hoặc tự đoán rằng hai tài khoản giống nhau.
+
+![Chọn nguồn tự động cho từng thẻ ứng dụng](pictures/ai-sync-sources.png)
+
+| Tình huống | Cách chọn |
+|---|---|
+| Bạn đã đăng nhập Codex, Claude Desktop, Claude Code hoặc Antigravity CLI trên PC | Giữ **Mặc định** để dùng nguồn cục bộ hỗ trợ bên dưới. |
+| App và Web dùng cùng tài khoản, cùng không gian làm việc và cùng hạn mức | Kết nối Web ở trên rồi chọn **Dùng Web** trên từng thẻ cần dùng, nhất là Gemini Apps và Grok. Thẻ Ứng dụng có nhãn **Web**. |
+| App dùng tài khoản khác Web | Tạo hồ sơ trình duyệt thứ hai, đăng nhập tài khoản của app rồi tải cùng tiện ích vào hồ sơ đó. Trước khi bật dịch vụ, chọn đích **Hồ sơ app** trong tiện ích. Chọn **Hồ sơ app** trong thẻ Ứng dụng tương ứng. Giữ hồ sơ này mở. Số sẽ có nhãn **Hồ sơ** và được lưu riêng. |
+| Ứng dụng Windows có bảng hạn mức truy cập được | Chọn **Tự đọc app**. Khi thiếu số cục bộ còn hạn, PixelPerch tìm bảng hạn mức đang hiện bằng Windows UI Automation. Để bảng hạn mức hiển thị. Cửa sổ thu nhỏ, trang chat, trình duyệt và ứng dụng web cài dưới dạng PWA không phải nguồn cho chế độ này. |
+
+**Dùng Web** và **Hồ sơ app** dùng hạn mức do dịch vụ hiển thị cho tài khoản đó trên Web. PixelPerch không đọc điện thoại hay tự lấy phiên đăng nhập từ ứng dụng khác. Nếu gói tách riêng hạn mức theo thiết bị, hai lựa chọn này có thể không phản ánh phần chỉ dùng trong app. Mỗi đích nhận đồng bộ từ một hồ sơ trình duyệt tại một thời điểm. Tắt mọi công tắc trong tiện ích trước khi đổi đích.
+
+## Năm dịch vụ
+
+| Dịch vụ | Nguồn cục bộ mặc định | Trang Web để đối chiếu |
+|---|---|---|
+| GPT · Codex | Công cụ Codex đã đăng nhập trên PC. | [ChatGPT → Settings → Usage](https://chatgpt.com/#settings/Usage) hoặc [Codex Usage](https://chatgpt.com/codex/cloud/settings/usage). [Một số gói dùng chung hạn mức](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits). |
+| Claude | Claude Code qua kết nối tùy chọn ở dưới hoặc bản ghi dùng gần nhất của Claude Desktop nếu chưa có tệp Claude Code. Bỏ qua lịch sử trộn nhiều tổ chức. | [Claude → Settings → Usage](https://claude.ai/settings/usage). Đọc phiên và tổng tuần cho tất cả mô hình. |
+| Antigravity | Antigravity CLI từ 1.5.22 với `agy usage --json` và tài khoản hỗ trợ. | [Antigravity Web](https://antigravity.google.com/) → [Settings → Usage](https://antigravity.google/docs/settings/). Các nhóm Gemini và Claude/GPT ở đây thuộc Antigravity. |
+| Gemini Apps | Chọn **Dùng Web**, **Hồ sơ app** hoặc **Tự đọc app** khi có bảng Windows phù hợp. | [Gemini → Hạn mức sử dụng](https://gemini.google.com/usage). Thẻ này độc lập với Antigravity. Chỉ đọc phần có nhãn kỳ rõ ràng. |
+| Grok | Chọn một trong ba nguồn như Gemini Apps. | [Grok Dashboard → Usage](https://grok.com/dashboard/usage) hoặc [Settings → Usage](https://grok.com/?_s=usage). Chỉ đọc tổng [hạn mức tuần](https://docs.grok.com/build/agents-window/help/models-and-usage/usage-limits). Bỏ qua số dư tín dụng, gói tháng cũ và phần dùng của từng tính năng. |
+
+## Xem, ghim và làm mới
+
+![Vòng đo với thời gian đặt lại và cảnh báo khi còn ít](pictures/ai-quota.png)
+
+- **Còn lại** là phần bạn vẫn dùng được. Đã dùng 72% nghĩa là còn 28%. Mức còn từ 20% trở xuống được tô đỏ. Mỗi kỳ có giới hạn riêng.
+- **Cả hai** giữ đúng cột 5 giờ và 7 ngày. Dấu **—** là kỳ không có số hợp lệ. **0%** là hết thật. Cột cuối cho biết giờ cập nhật trên máy.
+- **5 giờ** hoặc **7 ngày** ưu tiên kỳ bạn chọn. Nếu chỉ có một kỳ, đọc nhãn ngay dưới vòng. Với nhiều nhóm cùng kỳ, bảng chọn nhóm còn ít nhất và ghi tên. Bấm thẻ để xem chi tiết từng nhóm, nút **1/2 ›** để sang trang tiếp, **← Tổng quan** để về danh sách và **Trợ lý** để mở trình khởi chạy cũ.
+- Đồng hồ đếm tới lần đặt lại nếu có giờ rõ ràng. Nếu chỉ có giờ đọc, biểu tượng làm mới đứng cạnh giờ đó. Bản ghi hết hiệu lực khi tới giờ đặt lại hoặc quá 15 phút. Nếu trang chỉ ghi ngày giờ mơ hồ, PixelPerch để trống phần đếm ngược.
+- Khi bật mở bằng chuột, rê ra để thu gọn rồi rê lại để tiếp tục đúng chỗ. **Ghim** đưa một kỳ lên thanh thu gọn trong phiên này. Bấm lại hình ghim hoặc chọn **Trợ lý → Đã ghim … ×** để bỏ. Đổi nguồn của thẻ Ứng dụng sẽ bỏ ghim cũ cho thẻ đó.
+
+![Chi tiết và nút ghim](pictures/ai-quota-details.png)
+
+Khi bảng mở, nguồn app được kiểm tra định kỳ 90 giây. Khi thu gọn, chỉ nguồn ghim được kiểm tra, mỗi 3 phút với app hoặc 30 giây với tệp trình duyệt trên máy. Tiện ích mở tối đa hai tab nền tạm cùng lúc khi bạn bật dịch vụ, khi PixelPerch cần số mới hoặc khi bạn yêu cầu cập nhật. Sau một lần đọc thành công, mỗi dịch vụ thường chờ 5 phút trước khi tự tải lại. Khi tới mốc đặt lại hoặc bấm làm mới, khoảng cách tối thiểu là 30 giây. Nếu bị chuyển đến đăng nhập, tiện ích chờ 15 phút trước khi tự thử lại. Bạn có thể chủ động đăng nhập rồi làm mới sớm hơn.
+
+Nếu bạn chuyển sang tab tạm, ghim, chuyển cửa sổ hoặc nhóm tab đó thì tiện ích nhường lại cho bạn. Các lần tải có thể xuất hiện trong lịch sử và sử dụng mạng. Khi bảng đóng và không ghim, PixelPerch ngừng yêu cầu cập nhật. Tác vụ đang chạy có thể hoàn tất. Tiện ích duy trì kênh chờ trên máy nếu vẫn bật dịch vụ.
+
+## Đổi giao diện
+
+Mở **Cài đặt → Giao diện**. Rê chuột trên từng mẫu để xem trước thanh thu gọn và bảng mở rộng. Nhấp vào mẫu để áp dụng. Bộ lọc **Tất cả / Sáng / Tối** giúp tìm nhanh một trong 35 chủ đề. Bản cài mới chọn **Sương mai**. Các màu bạn đã tự đặt trong tệp cấu hình vẫn được ưu tiên.
+
+Cuộn qua bộ chủ đề để chỉnh riêng **Hạn mức AI**. Chọn **Sáng**, **Tự động** theo chủ đề đang dùng hoặc **Tối**. Ngay bên dưới, **Kiểu hiển thị hạn mức** cho phép chọn mặc định **Vòng tròn**, **Thanh ngang** hoặc **5 giờ + 7 ngày**.
+
+![Bảng thanh ngang với số liệu minh họa](pictures/ai-quota-bars.png)
+
+![Chế độ Tự động với chủ đề Cực quang](pictures/ai-quota-night.png)
+
+[Xem cả 35 chủ đề](pictures/ai-themes.png)
 
 ## Dùng bản cài đặt
 
@@ -14,87 +84,6 @@ Trình cài đặt mặc định dùng thư mục `%LOCALAPPDATA%\Programs\Pixel
 
 Bản ZIP dùng tiếng Việt, tắt kiểm tra cập nhật và tắt chạy cùng Windows. Nếu thiếu tab AI, nhấp phải biểu tượng PixelPerch rồi mở **Cài đặt → Tab** để bật lại. Chỉ nên cho một bản tự chạy khi đăng nhập. Kể từ 1.5.0, cả hai bản cài và ZIP của PixelPerch AI đều dùng nguồn cập nhật của fork.
 
-## Đọc bảng hạn mức
-
-![Tổng quan bằng số liệu minh họa](pictures/ai-quota.png)
-
-Các ảnh trong hướng dẫn dùng số liệu minh họa. Ứng dụng chỉ hiện phần trăm khi nhận được dữ liệu hợp lệ từ nguồn đã chọn.
-
-**Còn lại** là phần trăm bạn vẫn có thể dùng. Ví dụ, nếu trang gốc ghi đã dùng 72%, PixelPerch hiện **28% còn lại**. Mỗi kỳ có giới hạn riêng. Hết hạn mức tuần vẫn có thể khiến bạn phải chờ dù kỳ 5 giờ còn nhiều.
-
-- Chọn **Ứng dụng** hoặc **Web** ở bên phải để đổi nguồn. Hai nguồn có thể đăng nhập khác tài khoản. PixelPerch luôn hiển thị riêng từng nguồn.
-- Chọn **5 giờ** hoặc **7 ngày** để ưu tiên kỳ muốn xem. Nếu dịch vụ chỉ báo một kỳ, hãy đọc nhãn ngay dưới vòng tròn. Khi có nhiều nhóm cùng kỳ, bảng chọn nhóm còn ít nhất.
-- Bấm vào thẻ dịch vụ để xem từng kỳ, giờ đặt lại theo đồng hồ máy và nút **Xem mức dùng**. Bấm **1/2 ›** để xem tiếp nếu có nhiều kỳ. Bấm **← Tổng quan** để quay lại danh sách.
-- Khi chế độ mở bằng chuột đang bật, di chuột ra cho thanh thu gọn rồi rê lại để tiếp tục ở đúng màn hình vừa xem. Thao tác này không cần ghim. Nếu chủ động chọn tab khác, PixelPerch sẽ nhớ lựa chọn mới.
-- Bấm hình ghim để hiện nhanh một hạn mức khi thanh thu gọn. Bấm lại hoặc chọn **Trợ lý → Đã ghim … ×** để bỏ ghim. Ghim có hiệu lực trong phiên này. Khi đóng bảng, PixelPerch chỉ kiểm tra nguồn đã ghim, 3 phút một lần với ứng dụng hoặc 30 giây một lần với dữ liệu Web trên máy.
-
-![Chi tiết hai kỳ và vị trí ghim, dùng số liệu minh họa](pictures/ai-quota-details.png)
-
-## Đổi giao diện
-
-Mở **Cài đặt → Giao diện**. Rê chuột trên từng mẫu để xem trước thanh thu gọn và bảng mở rộng. Nhấp vào mẫu để áp dụng. Bộ lọc **Tất cả / Sáng / Tối** giúp tìm nhanh một trong 35 chủ đề. Bản cài mới chọn **Sương mai**. Các màu bạn đã tự đặt trong tệp cấu hình vẫn được ưu tiên.
-
-Cuộn qua bộ chủ đề để chỉnh riêng **Hạn mức AI**. Chọn **Sáng**, **Tự động** theo chủ đề đang dùng hoặc **Tối**. Ngay bên dưới, **Kiểu hiển thị hạn mức** cho phép chuyển giữa **Vòng tròn** và **Thanh ngang**.
-
-![Bảng thanh ngang với số liệu minh họa](pictures/ai-quota-bars.png)
-
-![Chế độ Tự động với chủ đề Cực quang](pictures/ai-quota-night.png)
-
-[Xem cả 35 chủ đề](pictures/ai-themes.png)
-
-## Nguồn Ứng dụng
-
-| Dịch vụ | Cách lấy số liệu |
-|---|---|
-| **GPT · Codex** | Đăng nhập Codex trên máy. PixelPerch hỏi công cụ Codex về tài khoản đang sử dụng. Một số gói [dùng chung hạn mức ChatGPT và Codex](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits). Hãy đối chiếu trong Settings → Usage của đúng tài khoản. |
-| **Claude** | Nếu chưa có dữ liệu Claude Code, PixelPerch thử đọc lần ghi hạn mức gần nhất của Claude Desktop. Một số phiên bản thiếu lịch sử hoặc giờ đặt lại. Nếu lịch sử trộn nhiều tổ chức, PixelPerch bỏ qua. |
-| **Antigravity** | Cần Antigravity CLI từ 1.5.22 và tài khoản hỗ trợ `agy usage --json`. Các nhóm Gemini và Claude/GPT trong thẻ này thuộc Antigravity. |
-| **Gemini Apps** | Mở Cài đặt → Hạn mức sử dụng trong Gemini. Chọn **Đọc app** hoặc **Dán**. Hạn mức này tách riêng với Antigravity. |
-| **Grok** | Mở Settings → Usage. Dán phần tổng hạn mức tuần, gồm tiêu đề và phần trăm. Với ứng dụng điện thoại, cần chuyển phần văn bản đó sang máy Windows. PixelPerch bỏ qua số liệu riêng của Chat, Voice, API và số dư tín dụng. |
-
-Khi bảng mở, PixelPerch kiểm tra các nguồn tự động sau mỗi 90 giây. **Làm mới** cho phép kiểm tra sớm hơn. Claude chỉ có số mới khi Claude Desktop hoặc Claude Code cập nhật dữ liệu.
-
-### Đọc từ cửa sổ hoặc dán hạn mức
-
-1. Mở bảng hạn mức ở ứng dụng bạn đang dùng. Để cửa sổ hiển thị trên màn hình. Trong **AI → Hạn mức AI → Ứng dụng**, chọn dịch vụ. Nếu đã có số, bấm **Nhập số liệu** hoặc **Đã nhập**.
-2. Chọn **Đọc app**. PixelPerch chỉ thử đọc các nhãn tĩnh trong bảng hạn mức có tên rõ ràng mà ứng dụng cung cấp cho Windows. Bảng bị ẩn, ứng dụng chạy trong trình duyệt hoặc nhiều bảng cùng tên có thể khiến thao tác này không thành công.
-3. Hoặc sao chép nguyên phần hạn mức bằng tiếng Việt hoặc tiếng Anh, gồm tên kỳ và phần trăm có nhãn đã dùng hay còn lại. Bấm **Dán**. Tránh sao chép cả trang chứa thông tin cá nhân. Chẳng hạn, “Weekly limit” và “35% used” cho kết quả còn 65%. Với Grok cần tiêu đề riêng như “Weekly SuperGrok Limit”.
-4. Kiểm tra các con số. Chỉ bấm **Dùng số này** nếu đúng dịch vụ và tài khoản. Xác nhận trong một phút. Nút **Hủy** giữ số cũ.
-
-Dữ liệu nhập thủ công ở nguồn **Ứng dụng** chỉ nằm trong bộ nhớ và được ưu tiên đến khi bạn bấm **Đã nhập → Gỡ** hoặc thoát ứng dụng. Số nhập thủ công không tự cập nhật. Hãy đọc hoặc dán lại sau khi sử dụng thêm. Đổi nguồn thủ công sẽ gỡ ghim cũ của dịch vụ đó để tránh ghim nhầm tài khoản.
-
-## Nguồn Web
-
-![Nguồn Web với số liệu minh họa](pictures/ai-quota-web.png)
-
-**Cách nhanh** là sao chép riêng phần hạn mức từ trang đang mở, chọn **Web → dịch vụ → Dán** rồi kiểm tra và xác nhận. Bạn có thể dùng cách này mà không cần cài tiện ích.
-
-| Dịch vụ | Trang cần mở |
-|---|---|
-| ChatGPT / Codex | [ChatGPT](https://chatgpt.com/) → Settings → Usage hoặc [Codex Usage](https://chatgpt.com/codex/settings/usage) |
-| Claude | [Settings → Usage](https://claude.ai/settings/usage) |
-| Antigravity | [Antigravity](https://antigravity.google.com/) → Settings → Usage theo [hướng dẫn của Google](https://antigravity.google/docs/plans/) |
-| Gemini | [Gemini](https://gemini.google.com/app) → Cài đặt → Hạn mức sử dụng theo [hướng dẫn của Google](https://support.google.com/gemini/answer/16275805?hl=vi) |
-| Grok | [Grok](https://grok.com/) → Settings → Usage theo [hướng dẫn của Grok](https://grok.com/help/usage-and-limits/how-do-i-check-my-usage) |
-
-### Dùng tiện ích Chrome, Edge hoặc Brave
-
-1. Ở thẻ Web chưa có số, bấm **Tiện ích** để mở thư mục `extensions\ai-quota` bên cạnh chương trình. Mở `chrome://extensions`, `edge://extensions` hoặc `brave://extensions`. Bật **Chế độ dành cho nhà phát triển**.
-2. Chọn **Tải tiện ích đã giải nén** (*Load unpacked*) rồi chọn thư mục trên. Sau khi nâng cấp bản cũ, hãy tải lại tiện ích ở trang quản lý.
-3. Mở trang hạn mức của đúng tài khoản bằng tiếng Việt hoặc tiếng Anh. Bấm biểu tượng tiện ích rồi đối chiếu số liệu. Chọn **Sao chép**, sau đó trong một phút, chọn **Web → dịch vụ → Dán** và **Dùng số này**. Bản sao của tiện ích chỉ được nhận ở đúng dịch vụ trong Web.
-
-### Tùy chọn gửi trực tiếp đến máy
-
-Nếu muốn dùng nút **Gửi đến PixelPerch**, sao chép **ID** gồm 32 chữ cái của tiện ích trong trang quản lý. Mở PowerShell ở thư mục chứa `pixelperch.exe`, chạy lệnh sau và dán ID khi được hỏi. Bạn chỉ cần kết nối một lần cho mỗi bản cài. Mỗi bản nhận một ID.
-
-```powershell
-.\scripts\connect-quota.ps1 -Exe (Resolve-Path .\pixelperch.exe).Path -ExtensionId (Read-Host 'ID')
-```
-
-Sau khi đối chiếu, bấm **Gửi đến PixelPerch**. Trong **Hạn mức AI → Web**, bấm **Làm mới** hoặc đợi khoảng 10 giây.
-
-**Mỗi lần gửi hoặc dán chỉ cập nhật một dịch vụ.** Để lấy số mới, hãy tải lại trang hạn mức rồi gửi hoặc dán lại. Nút **Làm mới** ở chế độ Web chỉ đọc lại dữ liệu đã lưu trên máy.
-
 ## Kết nối Claude Code nếu cần
 
 Để lấy phần trăm và giờ đặt lại từ Claude Code, mở PowerShell trong thư mục chứa `pixelperch.exe` rồi chạy lệnh sau.
@@ -109,22 +98,24 @@ Script giữ nguyên `statusLine` do bạn tự cấu hình. Trước khi sửa 
 
 ## Khi không thấy số
 
-- **Dữ liệu cũ** hiện sau 15 phút hoặc khi đã qua giờ đặt lại. Dấu **—** nghĩa là chưa có số liệu mới đáng tin cậy. Hãy cập nhật từ đúng nguồn.
-- **Cài CLI**, **Đăng nhập** hoặc **Hết thời gian chờ** cho biết bạn cần kiểm tra ứng dụng tương ứng, tài khoản hoặc kết nối mạng. Với gói chỉ báo số lượt, PixelPerch không tự đổi sang phần trăm.
-- Nếu tiện ích không đọc được số, kiểm tra đúng trang, ngôn ngữ và nhãn phần trăm đã dùng hoặc còn lại. Bố cục trang có thể thay đổi. Dùng **Xem mức dùng** để kiểm tra trực tiếp.
-- Nếu tiện ích không gửi được, kiểm tra lại ID và đường dẫn tới bản đang chạy. Ngắt kết nối trước khi đổi ID hoặc chuyển thư mục.
+- **Chưa kết nối** trong tiện ích thường do chưa bấm **Kết nối** trong PixelPerch, đã chuyển thư mục hoặc một hồ sơ khác đang giữ cùng đích. Đảm bảo dùng đúng bản, chọn đúng hồ sơ rồi bấm **Cập nhật ngay** trong tiện ích.
+- **Đăng nhập**, **Cài CLI**, **Mở hạn mức app** hoặc **Hết thời gian chờ** cho biết cần kiểm tra đúng tài khoản, công cụ, cửa sổ hay mạng. Nếu đang dùng Claude Code, số mới xuất hiện khi chính Claude Code cung cấp dữ liệu.
+- **Chưa đọc được phần trăm** có thể do trang thay đổi, ngôn ngữ khác, gói không có phần trăm hoặc không có nhãn rõ ràng. Mở **Xem mức dùng** để đối chiếu. Hiện hỗ trợ nhãn tiếng Anh và tiếng Việt. Không ước lượng phần trăm từ số lượt, chi phí, độ dài thanh màu hay tin nhắn.
+- Nếu đang dùng **Đã nhập** ở mục Ứng dụng, chọn **Đã nhập → Gỡ** để quay lại nguồn tự động. **Nhập số liệu → Đọc app** hoặc **Dán** vẫn dùng được để xem trước và xác nhận trong một phút. Bản nhập app chỉ nằm trong bộ nhớ đến khi gỡ hoặc thoát. Trong Web, bạn cũng có thể mở **Xem và gửi thủ công** trong tiện ích để kiểm tra từng số. Các bước này là tùy chọn.
 
-## Ngắt kết nối và xóa dữ liệu hạn mức
+## Ngắt kết nối và xóa dữ liệu
 
-Mở PowerShell tại thư mục chứa `pixelperch.exe`. Chỉ chạy dòng tương ứng với kết nối muốn gỡ. Bạn có thể thêm `-WhatIf` vào cuối bất kỳ lệnh kết nối hoặc ngắt kết nối nào để xem trước.
+Tắt công tắc dịch vụ hoặc chọn **Tắt tất cả** trong tiện ích để gỡ quyền các trang đó. Trong PixelPerch, chọn **Web → thẻ dịch vụ → Đồng bộ → Ngắt kết nối** để gỡ kết nối của bản đang chạy. Gỡ tiện ích trong từng hồ sơ nếu không dùng nữa. Chọn **Mặc định** để ngừng tự đọc cửa sổ ứng dụng.
+
+Với bản cũ từng kết nối Web bằng script, hoặc khi ngắt Claude Code, mở PowerShell trong thư mục tương ứng và chạy đúng dòng cần dùng.
 
 ```powershell
 .\scripts\connect-quota.ps1 -Exe (Resolve-Path .\pixelperch.exe).Path -Disconnect
 .\scripts\connect-claude.ps1 -Exe (Resolve-Path .\pixelperch.exe).Path -Disconnect
 ```
 
-Sau đó gỡ tiện ích trong trình duyệt hoặc mở lại Claude Code. Việc ngắt kết nối giữ lại số liệu lần cuối. Để xóa chúng, thoát PixelPerch và chỉ xóa các tệp `quota-*-web.json` hoặc `quota-claude-app.json` trong `data`. Xóa tệp Claude Code cũng cho phép PixelPerch dùng lại dữ liệu Claude Desktop.
+Ngắt kết nối giữ lại bản ghi gần nhất. Nếu muốn xóa, thoát PixelPerch rồi chỉ xóa các tệp `quota-*-web.json`, `quota-*-profile.json` hoặc `quota-claude-app.json` bên trong `data` của bản đó. Xóa tệp Claude Code cũng cho phép đọc lại Claude Desktop.
 
 ## Quyền riêng tư
 
-Tiện ích chỉ đọc bảng hạn mức khi bạn bấm vào tiện ích. **Sao chép** đưa các trường hạn mức và thời gian đọc vào bảng tạm Windows. Nếu bạn bật lịch sử hoặc đồng bộ bảng tạm, bản sao có thể được lưu ở đó. Chức năng hạn mức chỉ đọc bảng tạm khi bạn bấm **Dán**. PixelPerch lưu trên máy các thông số hạn mức và thời gian nhận từ Web hoặc Claude Code. Ứng dụng không lưu nội dung hội thoại, cookie hay khóa API trong các tệp này. Khi tra cứu qua Codex và Antigravity, chính công cụ của từng hãng liên hệ với dịch vụ bằng phiên đăng nhập sẵn có.
+Tiện ích chỉ xin quyền cho các trang bạn bật. Phiên đăng nhập vẫn do trình duyệt quản lý. Kênh kết nối chỉ truyền lựa chọn dịch vụ, đích, số liệu hạn mức có cấu trúc hoặc trạng thái lỗi. PixelPerch không yêu cầu cookie, mật khẩu hay khóa API. Bản ghi trên máy không chứa địa chỉ trang, hội thoại hoặc tên tài khoản. Chức năng dán thủ công có thể đưa số liệu vào lịch sử hoặc đồng bộ bảng tạm của hệ điều hành. [Xem chi tiết](../PRIVACY.md).

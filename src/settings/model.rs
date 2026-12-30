@@ -266,8 +266,12 @@ pub fn pages() -> Vec<Page> {
                 }),
                 row(k!("Quota layout"), "", Control::Choice {
                     table: "ai", key: "quota_layout",
-                    options: &[("rings", k!("Rings")), ("bars", k!("Bars"))],
-                    get: |c| if c.ai.quota_layout == crate::config::QuotaLayout::Rings { "rings" } else { "bars" },
+                    options: &[("rings", k!("Rings")), ("bars", k!("Bars")), ("both", k!("5 h + 7 d"))],
+                    get: |c| match c.ai.quota_layout {
+                        crate::config::QuotaLayout::Rings => "rings",
+                        crate::config::QuotaLayout::Bars => "bars",
+                        crate::config::QuotaLayout::Both => "both",
+                    },
                 }),
                 row(
                     k!("Windows accent colour"),

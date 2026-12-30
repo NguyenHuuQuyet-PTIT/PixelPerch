@@ -132,6 +132,7 @@ fn swap(dir: &Path) -> io::Result<()> {
 
 /// The same for a program that may have another name (a portable copy).
 fn swap_to(exe: &Path) -> io::Result<()> {
+    crate::ai::quota::listener::stop(exe);
     let (new, old) = (exe.with_file_name(NEW), exe.with_file_name(OLD));
     // A virus scanner or the program's last moments can hold it.
     let had = exe.is_file();
@@ -238,10 +239,13 @@ companions!(
     "scripts/connect-quota.ps1", "scripts/connect-claude.ps1",
     "extensions/ai-quota/manifest.json", "extensions/ai-quota/README.md",
     "extensions/ai-quota/read.mjs", "extensions/ai-quota/popup.mjs",
+    "extensions/ai-quota/sync.mjs", "extensions/ai-quota/worker.mjs",
     "extensions/ai-quota/popup.html", "extensions/ai-quota/popup.css",
     "docs/AI-QUOTA.vi.md", "docs/pictures/ai-quota.png",
     "docs/pictures/ai-quota-details.png", "docs/pictures/ai-quota-web.png",
     "docs/pictures/ai-quota-bars.png", "docs/pictures/ai-quota-night.png",
+    "docs/pictures/ai-quota-both.png", "docs/pictures/ai-sync-browser.png",
+    "docs/pictures/ai-sync-sources.png", "docs/pictures/ai-extension.png",
     "docs/pictures/ai-themes.png",
     "LICENSE", "res/brands/LICENSE.txt", "PRIVACY.md",
 );
@@ -457,6 +461,7 @@ pub fn uninstall(dir: &Path, data: bool) -> Result<(), String> {
     }
     let launch = quit_running(dir)?;
     // All or nothing: its watchdog, or a scanner, can still hold it.
+    crate::ai::quota::listener::stop(&dir.join(EXE));
     if let Err(e) = patiently(|| free(&dir.join(EXE))) {
         if launch {
             let _ = start(dir);
@@ -464,6 +469,7 @@ pub fn uninstall(dir: &Path, data: bool) -> Result<(), String> {
         return Err(trf("PixelPerch is still in use: {}", &[&e]));
     }
     identity::unregister(dir);
+    crate::ai::quota::registration::uninstall(&dir.join(EXE));
     if let Err(e) = crate::autostart::remove() {
         log::debug(&format!("setup: {e}"));
     }
@@ -549,6 +555,10 @@ mod tests {
         unpack_companions(&d, true).unwrap();
         let json: serde_json::Value = serde_json::from_slice(&std::fs::read(&manifest).unwrap()).unwrap();
         assert_eq!(json["manifest_version"], 3);
+        assert_eq!(json["background"]["service_worker"], "worker.mjs");
+        for module in ["worker.mjs", "sync.mjs", "read.mjs", "popup.mjs"] {
+            assert!(manifest.parent().unwrap().join(module).is_file());
+        }
         std::fs::write(d.join("scripts/custom.ps1"), b"user file").unwrap();
         remove_companions(&d);
         assert!(!manifest.exists() && d.join("scripts/custom.ps1").exists());

@@ -905,3 +905,22 @@ Use reading	Übernehmen
 No clear percentage	Kein klarer Prozentwert
 Open Usage in the app or paste its limits.	Nutzung in der App öffnen oder die Limits einfügen.
 Extension	Erweiterung
+Set up sync	Sync einrichten
+Check extension	Erweiterung prüfen
+Show app usage	Nutzung öffnen
+Browser link ready	Browser bereit
+Connect Chrome, Edge or Brave on this PC	Chrome, Edge oder Brave auf diesem PC verbinden
+Disconnect the other copy first	Zuerst andere Installation trennen
+Load the extension folder, then enable the sites you use.	Erweiterungsordner laden und gewünschte Dienste aktivieren.
+App quota source	Quelle für das App-Kontingent
+Auto reads visible Usage panels. Use Web only for the same account.	Automatisch sichtbare Nutzung lesen. Web nur für dasselbe Konto wählen.
+Extension folder	Erweiterungsordner
+Default	Standard
+Auto read app	App auslesen
+Use Web	Web nutzen
+Set up Web	Web einrichten
+Sync	Abgleich
+Profile	Profil
+App profile	App-Profil
+Both	Beide
+5 h + 7 d	5 Std. + 7 Tage

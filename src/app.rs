@@ -1984,6 +1984,7 @@ impl App {
             | AppEvent::Search(_)
             | AppEvent::TaskSample(_)
             | AppEvent::AiQuota(_)
+            | AppEvent::AiQuotaConnection(..)
             | AppEvent::AiQuotaTick(_)
             | AppEvent::ScreenTime(_)
             | AppEvent::ClipboardChanged

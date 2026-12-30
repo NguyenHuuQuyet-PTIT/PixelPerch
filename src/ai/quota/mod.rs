@@ -5,13 +5,16 @@ mod app_view;
 pub mod bridge;
 mod codex;
 mod desktop;
+pub(crate) mod listener;
 mod panel;
 mod process;
+pub(crate) mod registration;
 mod usage_text;
 
 use crate::events::{AppEvent, EventSender};
 pub use panel::{Choice, Dashboard};
 use process::{run, run_until};
+pub use registration::LinkState;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -50,11 +53,11 @@ impl Provider {
 
     fn url(self) -> &'static str {
         match self {
-            Self::Codex => "https://chatgpt.com/settings/usage",
+            Self::Codex => "https://chatgpt.com/#settings/Usage",
             Self::Claude => "https://claude.ai/settings/usage",
             Self::Antigravity => "https://antigravity.google.com/",
             Self::Gemini => "https://gemini.google.com/usage",
-            Self::Grok => "https://grok.com/?_s=usage",
+            Self::Grok => "https://grok.com/dashboard/usage",
         }
     }
 }
@@ -93,6 +96,54 @@ enum Failure {
     Unavailable,
     Timeout,
     Unsupported,
+    BrowserSync,
+}
+
+/// Each browser profile may serve one slot. An app profile is for people
+/// signed into a different account in their desktop or mobile app.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+enum Feed {
+    #[default]
+    Web,
+    Profile,
+}
+
+/// Visible panes, shared accounts and separate app profiles are opt-in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Mode {
+    #[default]
+    Local,
+    Visible,
+    Shared,
+    Profile,
+}
+
+type Modes = [Mode; PROVIDERS.len()];
+
+impl Mode {
+    fn configured(cfg: &crate::config::AiCfg) -> Modes {
+        PROVIDERS.map(|p| {
+            let matches = |name: &String| name.eq_ignore_ascii_case(p.name());
+            if cfg.quota_app_profile.iter().any(matches) {
+                Self::Profile
+            } else if cfg.quota_linked.iter().any(matches) {
+                Self::Shared
+            } else if cfg.quota_read_apps.iter().any(matches) {
+                Self::Visible
+            } else {
+                Self::Local
+            }
+        })
+    }
+
+    fn feed(self, web: bool) -> Option<Feed> {
+        match (web, self) {
+            (true, _) | (false, Mode::Shared) => Some(Feed::Web),
+            (false, Mode::Profile) => Some(Feed::Profile),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -123,14 +174,49 @@ fn now() -> i64 {
     chrono::Utc::now().timestamp()
 }
 
-fn refresh(tx: &EventSender, web: bool, generation: u64, only: Option<Provider>) {
-    let ids = PROVIDERS.into_iter().filter(move |&p| only.is_none_or(|one| p == one));
-    if web {
-        // These are tiny local snapshots. A single worker handles all five.
+fn local(provider: Provider, mode: Mode) -> Result<Snapshot, Failure> {
+    let native = match provider {
+        Provider::Codex => codex::read().map(Snapshot::new),
+        Provider::Claude => claude(),
+        Provider::Antigravity => antigravity::read().map(Snapshot::new),
+        Provider::Gemini | Provider::Grok => Err(Failure::Missing),
+    };
+    // A stale or absent native reading may be replaced by one complete, named
+    // Usage pane. Never fill in individual windows from a second account.
+    if mode == Mode::Visible
+        && !fresh(&native, now())
+        && let Ok(visible) = app_view::read(provider)
+    {
+        return Ok(visible);
+    }
+    native
+}
+
+fn fresh(result: &Result<Snapshot, Failure>, time: i64) -> bool {
+    result.as_ref().is_ok_and(|s| s.limits.iter().any(|w| !s.expired(w, time)))
+}
+
+fn web_reading(provider: Provider, feed: Feed, manual: bool) -> Result<Snapshot, Failure> {
+    let value = bridge::browser_reading(provider, feed);
+    let time = now();
+    let due = manual
+        || value.as_ref().map_or(true, |s| {
+            time.saturating_sub(s.at) >= 300 || s.limits.iter().any(|w| s.expired(w, time))
+        });
+    if due && listener::request(provider, feed, manual) && matches!(value, Err(Failure::Missing)) {
+        return Err(Failure::BrowserSync);
+    }
+    value
+}
+
+fn refresh(tx: &EventSender, web: bool, generation: u64, only: Option<Provider>, modes: Modes, manual: bool) {
+    let selected = move |p| only.is_none_or(|one| p == one);
+    let browser = move |p: Provider| modes[p as usize].feed(web).is_some();
+    if PROVIDERS.into_iter().any(|p| selected(p) && browser(p)) {
         let tx = tx.clone();
         crate::net::spawn("quota-web", move || {
-            for provider in ids {
-                let result = bridge::load(provider, true);
+            for provider in PROVIDERS.into_iter().filter(|&p| selected(p) && browser(p)) {
+                let result = web_reading(provider, modes[provider as usize].feed(web).unwrap(), manual);
                 tx.send(AppEvent::AiQuota(Report {
                     provider,
                     web,
@@ -139,28 +225,23 @@ fn refresh(tx: &EventSender, web: bool, generation: u64, only: Option<Provider>)
                 }));
             }
         });
-        return;
     }
-    for provider in ids {
-        // Gemini and Grok require a user action. Refresh never starts UI
-        // Automation, polls the clipboard, or re-dates an existing import.
-        let read: fn() -> Result<Snapshot, Failure> = match provider {
-            Provider::Codex => || codex::read().map(Snapshot::new),
-            Provider::Claude => claude,
-            Provider::Antigravity => || antigravity::read().map(Snapshot::new),
-            Provider::Gemini | Provider::Grok => {
-                tx.send(AppEvent::AiQuota(Report {
-                    provider,
-                    web,
-                    generation,
-                    result: Err(Failure::Missing),
-                }));
-                continue;
-            }
-        };
+    for provider in PROVIDERS.into_iter().filter(|&p| selected(p) && !browser(p)) {
+        let mode = modes[provider as usize];
+        if mode == Mode::Local && matches!(provider, Provider::Gemini | Provider::Grok) {
+            // No default local tool. Avoid launching two idle workers on
+            // every refresh before the user selects a source.
+            tx.send(AppEvent::AiQuota(Report {
+                provider,
+                web,
+                generation,
+                result: Err(Failure::Missing),
+            }));
+            continue;
+        }
         let tx = tx.clone();
         crate::net::spawn("ai-quota", move || {
-            let result = read();
+            let result = local(provider, mode);
             tx.send(AppEvent::AiQuota(Report {
                 provider,
                 web,

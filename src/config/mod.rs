@@ -500,6 +500,7 @@ pub enum QuotaLayout {
     #[default]
     Rings,
     Bars,
+    Both,
 }
 
 /// The AI tab (#27): which of the well-known assistants it shows, and the
@@ -509,6 +510,10 @@ pub enum QuotaLayout {
 pub struct AiCfg {
     pub quota_appearance: QuotaAppearance,
     pub quota_layout: QuotaLayout,
+    /// Per-service opt-in for visible desktop Usage labels or a shared web account.
+    pub quota_read_apps: Vec<String>,
+    pub quota_linked: Vec<String>,
+    pub quota_app_profile: Vec<String>,
     /// Built-in assistants left out, by their id (`crate::ai::Link::id`).
     pub hidden: Vec<String>,
     /// Display order of tiles, by key (`Link::id` or `app:<target>`).

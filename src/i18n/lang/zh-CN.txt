@@ -905,3 +905,22 @@ Use reading	使用该数据
 No clear percentage	未识别明确的百分比
 Open Usage in the app or paste its limits.	打开应用的用量页面，或粘贴限额。
 Extension	扩展程序
+Set up sync	设置同步
+Check extension	查看扩展
+Show app usage	显示用量
+Browser link ready	浏览器已连接
+Connect Chrome, Edge or Brave on this PC	连接本机上的 Chrome、Edge 或 Brave
+Disconnect the other copy first	请先断开另一版本的连接
+Load the extension folder, then enable the sites you use.	加载扩展文件夹，然后启用常用网站。
+App quota source	应用额度来源
+Auto reads visible Usage panels. Use Web only for the same account.	自动读取可见的用量面板。仅当账号相同时才使用网页。
+Extension folder	扩展文件夹
+Default	默认
+Auto read app	自动读取应用
+Use Web	使用网页
+Set up Web	连接网页
+Sync	同步
+Profile	独立
+App profile	应用专用配置
+Both	全部
+5 h + 7 d	5 小时 + 7 天

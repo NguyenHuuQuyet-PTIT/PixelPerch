@@ -905,3 +905,22 @@ Use reading	Dùng số này
 No clear percentage	Chưa đọc được phần trăm
 Open Usage in the app or paste its limits.	Mở trang hạn mức trong app hoặc dán phần hạn mức đã sao chép.
 Extension	Tiện ích
+Set up sync	Bật đồng bộ
+Check extension	Xem tiện ích
+Show app usage	Mở hạn mức app
+Browser link ready	Đã bật kết nối trên máy
+Connect Chrome, Edge or Brave on this PC	Kết nối Chrome, Edge hoặc Brave trên máy này
+Disconnect the other copy first	Hãy ngắt kết nối bản cũ trước
+Load the extension folder, then enable the sites you use.	Tải thư mục tiện ích vào trình duyệt rồi bật các dịch vụ bạn dùng.
+App quota source	Nguồn hạn mức ứng dụng
+Auto reads visible Usage panels. Use Web only for the same account.	Tự đọc bảng hạn mức đang hiện. Chỉ dùng Web khi cùng tài khoản.
+Extension folder	Thư mục tiện ích
+Default	Mặc định
+Auto read app	Tự đọc app
+Use Web	Dùng Web
+Set up Web	Kết nối Web
+Sync	Đồng bộ
+Profile	Hồ sơ
+App profile	Hồ sơ app
+Both	Cả hai
+5 h + 7 d	5 giờ + 7 ngày

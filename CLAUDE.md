@@ -7,7 +7,15 @@ upstream scope notes below describe the original project. The default view
 is still the launcher. See `src/ai/quota` for bounded provider reads, the
 Direct2D dashboard, and the validated stdin handlers dispatched before the
 single-instance check. `extensions/ai-quota` is an optional MV3 extension.
-Keep App and Web data separate. Refresh only on demand or for an active pin.
+Keep Web and App profile files separate. Only explicit Use Web may mirror
+the same feed to App. Native registration is opt-in. A connection waits on
+installation-scoped Windows events. An active view or pin requests fresh
+readings and the extension also refreshes on enable or a user gesture.
+Browser writes wake the active feed. Site permissions are optional. Keep
+the stable extension ID, registration origin and tests in sync. Validate
+all readings and failure codes before saving. Run the Node tests with
+`node --test extensions/ai-quota/*.test.mjs`. Use the synthetic shot test
+`picture_ai_quota` for UI documentation.
 The portable fork uses the distinct Windows Run value `PixelPerch AI`.
 The installer uses the same name for its folder, shortcut and uninstall entry.
 Installing unpacks the connector files without registering them. The updater
@@ -15,7 +23,9 @@ uses the fork's own feed and public key. Both architectures use Python 3 for
 the portable archive. Keep the private signing key outside the repository.
 Gemini Apps has its own limits, independent of Antigravity. Grok uses its
 weekly plan total only. Read app and Paste are explicit actions, with a
-separate preview. Keep those actions out of the refresh and pin workers.
+separate preview. Auto read app is a distinct per-provider opt-in for
+visible native Usage labels only. Keep clipboard actions out of workers.
+Both compares exact unexpired periods. A missing period must remain blank.
 Appearance includes a theme gallery, quota colour and layout controls. A quota
 panel opts into resuming after hover collapse, including when a notification
 temporarily takes precedence. Selecting another tab overrides that return.

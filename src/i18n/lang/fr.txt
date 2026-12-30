@@ -905,3 +905,22 @@ Use reading	Utiliser
 No clear percentage	Pourcentage inconnu
 Open Usage in the app or paste its limits.	Ouvrez Utilisation dans l’appli ou collez les limites.
 Extension	Extension
+Set up sync	Configurer
+Check extension	Voir l’extension
+Show app usage	Ouvrir Utilisation
+Browser link ready	Navigateur lié
+Connect Chrome, Edge or Brave on this PC	Connectez Chrome, Edge ou Brave sur ce PC
+Disconnect the other copy first	Déconnectez d’abord l’autre copie
+Load the extension folder, then enable the sites you use.	Chargez le dossier de l’extension puis activez vos services.
+App quota source	Source du quota de l’appli
+Auto reads visible Usage panels. Use Web only for the same account.	Lecture automatique du panneau visible. Web uniquement pour le même compte.
+Extension folder	Dossier de l’extension
+Default	Par défaut
+Auto read app	Lecture auto
+Use Web	Utiliser le Web
+Set up Web	Relier au Web
+Sync	Synchro
+Profile	Profil
+App profile	Profil de l’appli
+Both	Les deux
+5 h + 7 d	5 h + 7 j

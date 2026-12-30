@@ -905,3 +905,22 @@ Use reading	Usar dados
 No clear percentage	Percentual indefinido
 Open Usage in the app or paste its limits.	Abra Uso no app ou cole os limites.
 Extension	Extensão
+Set up sync	Configurar
+Check extension	Ver extensão
+Show app usage	Mostrar uso
+Browser link ready	Navegador ligado
+Connect Chrome, Edge or Brave on this PC	Conecte o Chrome, Edge ou Brave neste PC
+Disconnect the other copy first	Desconecte a outra cópia antes
+Load the extension folder, then enable the sites you use.	Carregue a pasta da extensão e ative os sites que usa.
+App quota source	Origem da cota do app
+Auto reads visible Usage panels. Use Web only for the same account.	Leitura automática do painel de uso visível. Use a web apenas na mesma conta.
+Extension folder	Pasta da extensão
+Default	Padrão
+Auto read app	Ler app auto
+Use Web	Usar web
+Set up Web	Conectar web
+Sync	Sincronizar
+Profile	Perfil
+App profile	Perfil do app
+Both	Ambos
+5 h + 7 d	5 h + 7 d

@@ -905,3 +905,22 @@ Use reading	इसे चुनें
 No clear percentage	प्रतिशत स्पष्ट नहीं
 Open Usage in the app or paste its limits.	ऐप में उपयोग खोलें या सीमाएँ पेस्ट करें।
 Extension	एक्सटेंशन
+Set up sync	सिंक सेट करें
+Check extension	एक्सटेंशन देखें
+Show app usage	उपयोग दिखाएँ
+Browser link ready	ब्राउज़र जुड़ गया
+Connect Chrome, Edge or Brave on this PC	इस पीसी पर Chrome, Edge या Brave जोड़ें
+Disconnect the other copy first	पहले दूसरी प्रति को डिस्कनेक्ट करें
+Load the extension folder, then enable the sites you use.	एक्सटेंशन फ़ोल्डर लोड करें और अपनी साइटें चालू करें।
+App quota source	ऐप कोटा का स्रोत
+Auto reads visible Usage panels. Use Web only for the same account.	दिखाई दे रहे उपयोग पैनल को स्वतः पढ़ें। एक ही खाते के लिए वेब चुनें।
+Extension folder	एक्सटेंशन फ़ोल्डर
+Default	डिफ़ॉल्ट
+Auto read app	ऐप स्वतः पढ़ें
+Use Web	वेब चुनें
+Set up Web	वेब जोड़ें
+Sync	सिंक करें
+Profile	प्रोफ़ाइल
+App profile	ऐप प्रोफ़ाइल
+Both	दोनों
+5 h + 7 d	5 घंटे + 7 दिन

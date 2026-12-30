@@ -1,5 +1,6 @@
-//! The toolbar click previews a reading. Only the second click sends it.
+//! Site grants are requested directly from the corresponding user gesture.
 import { usagePage, readUsage } from './read.mjs';
+import { sites, ids, originFor } from './sync.mjs';
 
 const vi = chrome.i18n.getUILanguage().startsWith('vi');
 const say = (en, vn) => vi ? vn : en;
@@ -110,8 +111,125 @@ async function preview() {
   }, { once: true });
 }
 
-preview().catch(() => {
-  message.textContent = empty;
-  send.hidden = true;
-  copy.hidden = true;
+const el = id => document.getElementById(id);
+el('manualTitle').textContent = say('Review a page manually', 'Xem và gửi thủ công');
+el('heading').textContent = say('Auto sync', 'Đồng bộ tự động');
+el('privacy').textContent = say(
+  'Allow selected sites to load their usage in temporary background tabs when enabled, opened or pinned. Only limits go to this PC.',
+  'Cho phép mở tab nền tạm khi bật, xem hoặc ghim hạn mức. Chỉ số liệu hạn mức được gửi về máy này.');
+el('for').textContent = say('Sync this profile to', 'Đồng bộ hồ sơ này vào');
+el('appProfile').textContent = say('App profile', 'Hồ sơ app');
+el('sync').textContent = say('Refresh now', 'Cập nhật ngay');
+const toggles = new Map();
+const status = {
+  ok: say('Updated', 'Đã cập nhật'), login: say('Sign in', 'Đăng nhập'), paused: say('Paused', 'Đã tạm dừng'),
+  unreadable: say('Check Usage', 'Mở hạn mức'), offline: say('Offline', 'Mất kết nối'), error: say('Retry', 'Thử lại'),
+};
+let enabled = [], busy = false;
+const rpc = (action, selected) => chrome.runtime.sendMessage({ action, ids: selected });
+
+async function paint() {
+  const [config, live] = await Promise.all([
+    chrome.storage.local.get(['enabled', 'destination', ...ids.map(id => 'status-' + id)]), rpc('status'),
+  ]);
+  if (!live) return;
+  enabled = config.enabled || [];
+  const profile = config.destination === 'profile';
+  // A manual copy has always meant Web. Never attach it to the other profile.
+  el('manual').hidden = profile;
+  el('target').value = profile ? 'profile' : 'web';
+  el('target').disabled = enabled.length > 0 || busy;
+  el('targetHint').hidden = !profile && !enabled.length;
+  el('targetHint').textContent = profile
+    ? say('Select App profile in the app for this separate account. Disable all services here before changing destination.',
+      'Chọn Hồ sơ app trong PixelPerch cho tài khoản riêng này. Tắt hết dịch vụ trước khi đổi đích.')
+    : say('To change destination, turn off all services first.', 'Tắt hết dịch vụ trước khi đổi đích đồng bộ.');
+  el('setup').textContent = live.conflict
+    ? say('Another browser profile is already connected to this destination.',
+      'Một hồ sơ trình duyệt khác đang dùng đích đồng bộ này.')
+    : say('In PixelPerch open AI quota → Web → any service → Sync → Connect.',
+      'Mở Hạn mức AI → Web → một dịch vụ → Đồng bộ → Kết nối trong PixelPerch.');
+  const full = enabled.length === ids.length;
+  el('all').textContent = full ? say('Disable all', 'Tắt tất cả') : say('Enable all five', 'Bật cả 5');
+  el('all').dataset.off = String(full);
+  el('connection').dataset.ready = String(live.connected);
+  el('connection').textContent = !enabled.length ? say('Off', 'Đã tắt')
+    : live.connected ? say('● Connected', '● Đã kết nối') : say('Not connected', 'Chưa kết nối');
+  el('setup').hidden = live.connected;
+  el('sync').disabled = !enabled.length || busy || live.pending.length > 0;
+  el('all').disabled = busy;
+  for (const [id, { toggle, state }] of toggles) {
+    const on = enabled.includes(id), last = config['status-' + id];
+    toggle.setAttribute('aria-checked', String(on));
+    toggle.disabled = busy;
+    const pending = live.pending.includes(id);
+    state.dataset.state = on && live.connected && !pending ? last?.state || '' : '';
+    state.textContent = !on ? say('Off', 'Tắt') : !live.active.includes(id) ? say('Site access', 'Cấp quyền')
+      : !live.connected ? say('Waiting', 'Chờ kết nối')
+      : pending ? say('Checking…', 'Đang đọc…') : !last ? say('Ready', 'Sẵn sàng')
+      : last.state === 'ok' ? new Date(last.at * 1000).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false })
+      : status[last.state];
+  }
+  el('automatic').hidden = false;
+}
+
+async function setEnabled(selected, on) {
+  if (busy) return;
+  busy = true;
+  el('notice').hidden = true;
+  const origins = selected.map(originFor);
+  try {
+    if (on && !await chrome.permissions.request({ origins })) return;
+    if (!await rpc(on ? 'enable' : 'disable', selected)) throw Error();
+    if (!on) await chrome.permissions.remove({ origins });
+  } catch {
+    el('notice').textContent = say('Check site permissions and retry.', 'Kiểm tra quyền truy cập trang rồi thử lại.');
+    el('notice').hidden = false;
+  } finally { busy = false; await paint(); }
+}
+for (const [i, id] of ids.entries()) {
+  const row = document.createElement('div'), link = document.createElement('a');
+  const state = document.createElement('small'), toggle = document.createElement('button');
+  row.className = 'service';
+  row.style.setProperty('--dot', ['#099376', '#cf5f38', '#6961dd', '#1975c5', '#a347a6'][i]);
+  link.textContent = sites[id].name;
+  link.href = sites[id].urls[0];
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.title = say('Open usage', 'Mở hạn mức');
+  toggle.type = 'button';
+  toggle.setAttribute('role', 'switch');
+  toggle.setAttribute('aria-label', sites[id].name);
+  toggle.addEventListener('click', () => setEnabled([id], !enabled.includes(id)));
+  toggles.set(id, { toggle, state });
+  row.append(link, state, toggle);
+  el('providers').append(row);
+}
+el('all').addEventListener('click', () => setEnabled(ids, enabled.length !== ids.length));
+el('target').addEventListener('change', async () => {
+  busy = true;
+  try {
+    await chrome.runtime.sendMessage({ action: 'destination', target: el('target').value });
+  } finally { busy = false; await paint(); }
 });
+el('sync').addEventListener('click', async () => {
+  el('sync').disabled = true;
+  await rpc('refresh', enabled);
+  await paint();
+});
+// Automatic sync never needs to inspect the user's active tab. Delay the
+// optional one-off preview until they explicitly open the manual section.
+let reviewed = false;
+el('manual').addEventListener('toggle', () => {
+  if (reviewed || el('manual').hidden || !el('manual').open) return;
+  reviewed = true;
+  preview().catch(() => {
+    message.textContent = empty;
+    send.hidden = true;
+    copy.hidden = true;
+  });
+});
+if (chrome.storage?.local) {
+  void paint();
+  setInterval(() => { if (!busy && !document.hidden) void paint(); }, 1400);
+} else el('manual').open = true;

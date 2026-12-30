@@ -2,6 +2,39 @@
 
 What changed in each version of PixelPerch, newest first: the notes of each release on GitHub. The app shows them in Settings, Data & about, What's new.
 
+# 1.6.0 (2026-12-30)
+
+**PixelPerch AI 1.6.0** thêm đồng bộ tự động cho GPT · Codex, Claude, Antigravity, Gemini Apps và Grok. Chọn **Cả hai** để xem hạn mức còn lại trong 5 giờ và 7 ngày trên cùng một bảng. Bản này giữ 35 chủ đề và trình khởi chạy AI của bản trước.
+
+## Which file do I need?
+
+| Máy Windows | Bản cài đặt | Bản chạy trực tiếp |
+|---|---|---|
+| Intel hoặc AMD x64 | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/download/v1.6.0/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/download/v1.6.0/PixelPerch-portable-x64.zip) |
+| ARM64, gồm Snapdragon | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/download/v1.6.0/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/download/v1.6.0/PixelPerch-portable-arm64.zip) |
+
+- Windows 10 phiên bản 2004 trở lên hoặc Windows 11. Nếu dùng bản ZIP, giải nén toàn bộ vào thư mục mới rồi chạy `pixelperch.exe`.
+- Thoát bản gốc trước khi mở PixelPerch AI. Trình cài tạo thư mục và lối tắt riêng. Hai bản dùng chung cơ chế nhận thông báo của Windows. Nếu bản gốc đang giữ quyền này, bản AI sẽ giữ nguyên đăng ký của bản gốc.
+- Các tệp `update.json` và `update-arm64.json` dành cho trình cập nhật. Bản fork dùng khóa ký cập nhật riêng. Các tệp EXE chưa được ký Authenticode.
+
+![Hai kỳ hạn mức, số liệu minh họa](https://raw.githubusercontent.com/NguyenHuuQuyet-PTIT/PixelPerch/v1.6.0/docs/pictures/ai-quota-both.png)
+
+## Kết nối một lần
+
+1. Mở **AI → Hạn mức AI → Web**, chọn một dịch vụ rồi bấm **Đồng bộ → Kết nối → Thư mục tiện ích**.
+2. Bật chế độ nhà phát triển trong trang tiện ích Chrome, Edge hoặc Brave. Chọn **Tải tiện ích đã giải nén** và mở thư mục `extensions\ai-quota`. Nếu đã dùng script Web của 1.5.0, ngắt kết nối cũ trước theo [hướng dẫn có ảnh](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/blob/v1.6.0/docs/AI-QUOTA.vi.md).
+3. Đăng nhập dịch vụ trong hồ sơ trình duyệt đó. Trong tiện ích chọn **Bật cả 5** hoặc bật từng dịch vụ rồi cấp quyền. Giữ trình duyệt mở. Khi trang có phần trăm phù hợp, bạn không cần sao chép và dán mỗi lần xem.
+4. Trong **Ứng dụng → dịch vụ → Đồng bộ**, chọn **Dùng Web** nếu dùng chung tài khoản và hạn mức. Nếu tài khoản khác, dùng **Hồ sơ app** với một hồ sơ trình duyệt riêng. Tùy chọn **Tự đọc app** có thể đọc bảng hạn mức Windows đang hiện. Các nguồn tài khoản Web không đọc trực tiếp điện thoại.
+
+## Bảng theo dõi
+
+- **Cả hai** cho phép ghim từng kỳ và xem giờ cập nhật của mỗi dịch vụ. Dấu gạch biểu thị kỳ thiếu số. Thanh đo và vòng cung chuyển sang đỏ khi còn từ 20% trở xuống.
+- Chọn mặc định trong **Cài đặt → Giao diện → Kiểu hiển thị hạn mức**. Rê chuột ra để thu gọn rồi rê lại để tiếp tục ở đúng thẻ đang xem.
+- Tiện ích mở tối đa hai tab nền tạm cùng lúc. Các lượt tải có thể xuất hiện trong lịch sử. Khi không xem và không ghim, PixelPerch ngừng yêu cầu tải mới. Nút **Làm mới** trong màn chi tiết chỉ hỏi dịch vụ đó.
+- Tiện ích hỗ trợ nhãn tiếng Việt hoặc tiếng Anh có phần trăm rõ ràng. Nếu trang đổi giao diện, tài khoản chưa đăng nhập hoặc gói chỉ có số lượt thì có thể thiếu dữ liệu. Grok chỉ hiện tổng hạn mức tuần. Gemini Apps và nhóm Gemini trong Antigravity luôn tách riêng.
+
+Đã kiểm tra trực tiếp Codex và Antigravity trên Windows x64. Đã thử luồng trình duyệt cho năm dịch vụ bằng trang mẫu và trình kết nối Windows. Chưa xác nhận tất cả tài khoản thật hoặc chạy trên thiết bị ARM64.
+
 # 1.5.0 (2026-12-29)
 
 **PixelPerch AI 1.5.0** có 35 chủ đề, hai kiểu xem hạn mức và khả năng mở lại đúng chỗ vừa xem khi rê chuột về Dynamic Island. Bản fork dựa trên PixelPerch 1.4.2 của [Rover1218](https://github.com/Rover1218/PixelPerch).

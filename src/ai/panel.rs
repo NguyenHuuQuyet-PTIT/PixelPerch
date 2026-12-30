@@ -484,10 +484,11 @@ impl Panel for AiPanel {
     fn on_event(&mut self, event: &AppEvent, ctx: &mut Ctx) -> bool {
         match event {
             AppEvent::ConfigChanged => {
-                self.quota.configure(&ctx.cfg.ai);
+                self.quota.reconfigure(&ctx.cfg.ai, ctx.tx);
                 self.quota.is_visible()
             }
             AppEvent::AiQuota(report) => self.quota.receive(report),
+            AppEvent::AiQuotaConnection(id, state) => self.quota.connection(*id, *state),
             AppEvent::AiQuotaTick(id) => self.quota.wake(*id, ctx.tx),
             _ => false,
         }

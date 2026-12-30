@@ -1,4 +1,4 @@
-//! Explicit, read-only "Read app" action. The short-lived helper only accepts
+//! Opt-in, read-only Usage reader. The short-lived helper only accepts
 //! known apps and visible, named usage panes. No OCR, keyboard automation,
 //! browser windows, network traffic, arbitrary executables or raw text output.
 use super::{Failure, PROVIDERS, Provider, Snapshot, bridge, now, process, usage_text};

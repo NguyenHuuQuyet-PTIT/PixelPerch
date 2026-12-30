@@ -1,0 +1,307 @@
+//! Sleep on Windows events while Chromium has an opt-in native port open.
+//! A request is just a provider and a manual-refresh bit. No URLs or commands
+//! can cross this channel. Each copy has its own events in this login session.
+use super::{Feed, Modes, PROVIDERS, Provider};
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::io::{self, Read, Write};
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+use std::path::Path;
+use std::sync::{Arc, mpsc};
+use std::time::Duration;
+use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT};
+use windows::Win32::System::Threading::{CreateEventW, EVENT_MODIFY_STATE, INFINITE, OpenEventW, SetEvent, WaitForMultipleObjects};
+use windows::core::{HSTRING, PCWSTR};
+
+fn prefix(exe: &Path) -> String {
+    let mut h = DefaultHasher::new();
+    exe.to_string_lossy().to_lowercase().hash(&mut h);
+    format!(r"Local\PixelPerchQuota.v1.{:016x}", h.finish())
+}
+
+fn event(base: &str, provider: Provider, force: bool) -> String {
+    format!("{base}.{}.{}", provider.name(), u8::from(force))
+}
+
+fn channel(exe: &Path, feed: Feed) -> String {
+    format!("{}.{feed:?}", prefix(exe))
+}
+
+fn notify(name: &str) -> bool {
+    unsafe {
+        let Ok(raw) = OpenEventW(EVENT_MODIFY_STATE, false, &HSTRING::from(name)) else {
+            return false;
+        };
+        let _owner = OwnedHandle::from_raw_handle(raw.0);
+        SetEvent(raw).is_ok()
+    }
+}
+
+pub(super) fn request(provider: Provider, feed: Feed, force: bool) -> bool {
+    std::env::current_exe().is_ok_and(|exe| notify(&event(&channel(&exe, feed), provider, force)))
+}
+
+fn updated(exe: &Path, provider: Provider, feed: Feed) -> String {
+    format!("{}.{}.updated", channel(exe, feed), provider.name())
+}
+
+pub(super) fn changed(provider: Provider, feed: Feed) {
+    if let Ok(exe) = std::env::current_exe() {
+        notify(&updated(&exe, provider, feed));
+    }
+}
+
+// While the dashboard is visible, a completed write wakes the panel for
+// just that source. The wait is cancelled immediately on close or switch.
+pub(super) struct Stop {
+    stop: Option<Arc<OwnedHandle>>,
+    _cancel: mpsc::Sender<()>,
+}
+
+impl Drop for Stop {
+    fn drop(&mut self) {
+        if let Some(signal) = &self.stop {
+            let _ = unsafe { SetEvent(HANDLE(signal.as_raw_handle())) };
+        }
+    }
+}
+
+pub(super) struct Clock {
+    stop: Option<Arc<OwnedHandle>>,
+    cancel: mpsc::Receiver<()>,
+    slots: Vec<(OwnedHandle, Provider, Feed)>,
+}
+
+pub(super) enum Wake {
+    Cancel,
+    Tick,
+    Changed(Provider, Feed),
+}
+
+pub(super) fn clock(web: bool, modes: Modes) -> (Stop, Clock) {
+    let (tx, cancel) = mpsc::channel();
+    let mut slots = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        for provider in PROVIDERS {
+            let Some(feed) = modes[provider as usize].feed(web) else { continue };
+            // A cancelled thread may still hold the previous handle briefly.
+            if let Some(handle) = event_handle(Some(&updated(&exe, provider, feed)), false) {
+                slots.push((handle, provider, feed));
+            }
+        }
+    }
+    let stop = if slots.is_empty() { None } else { create(None).map(Arc::new) };
+    (
+        Stop {
+            stop: stop.clone(),
+            _cancel: tx,
+        },
+        Clock { stop, cancel, slots },
+    )
+}
+
+impl Clock {
+    pub(super) fn wait(&self, timeout: Duration) -> Wake {
+        let Some(stop) = &self.stop else {
+            return if self.cancel.recv_timeout(timeout) == Err(mpsc::RecvTimeoutError::Timeout) {
+                Wake::Tick
+            } else {
+                Wake::Cancel
+            };
+        };
+        let mut handles = [HANDLE::default(); PROVIDERS.len() + 1];
+        handles[0] = HANDLE(stop.as_raw_handle());
+        for (i, (handle, ..)) in self.slots.iter().enumerate() {
+            handles[i + 1] = HANDLE(handle.as_raw_handle());
+        }
+        let ms = timeout.as_millis().min((INFINITE - 1) as u128) as u32;
+        let status = unsafe { WaitForMultipleObjects(&handles[..=self.slots.len()], false, ms) };
+        if status == WAIT_TIMEOUT {
+            return Wake::Tick;
+        }
+        let Some(i) = status.0.checked_sub(WAIT_OBJECT_0.0 + 1) else {
+            return Wake::Cancel;
+        };
+        match self.slots.get(i as usize) {
+            Some((_, provider, feed)) => Wake::Changed(*provider, *feed),
+            _ => Wake::Cancel,
+        }
+    }
+}
+
+pub(crate) fn stop(exe: &Path) {
+    for feed in [Feed::Web, Feed::Profile] {
+        notify(&channel(exe, feed));
+    }
+}
+
+fn create(name: Option<&str>) -> Option<OwnedHandle> {
+    event_handle(name, true)
+}
+
+fn event_handle(name: Option<&str>, exclusive: bool) -> Option<OwnedHandle> {
+    let text = name.map(HSTRING::from);
+    let key = text.as_ref().map(|s| PCWSTR(s.as_ptr())).unwrap_or(PCWSTR::null());
+    unsafe {
+        let handle = CreateEventW(None, false, false, key).ok()?;
+        let existing = GetLastError() == ERROR_ALREADY_EXISTS;
+        let owner = OwnedHandle::from_raw_handle(handle.0);
+        (!exclusive || !existing || name.is_none()).then_some(owner)
+    }
+}
+
+pub(super) fn watch(services: &[Provider], feed: Feed, out: &mut impl Write) -> io::Result<()> {
+    let base = channel(&std::env::current_exe()?, feed);
+    // Only one browser profile may feed each slot at a time. Never silently
+    // merge two sessions. Drop all handles on EOF or a setup/uninstall signal.
+    let Some(stop) = create(Some(&base)) else {
+        return super::bridge::reply(out, serde_json::json!({"ready":false}));
+    };
+    let Some(closed) = create(None).map(Arc::new) else { return Ok(()) };
+    let mut handles = vec![HANDLE(stop.as_raw_handle()), HANDLE(closed.as_raw_handle())];
+    let mut channels = Vec::new();
+    for &provider in services {
+        for force in [false, true] {
+            let Some(owner) = create(Some(&event(&base, provider, force))) else {
+                return Ok(());
+            };
+            handles.push(HANDLE(owner.as_raw_handle()));
+            channels.push((owner, provider, force));
+        }
+    }
+    std::thread::Builder::new().name("quota-port".into()).spawn(move || {
+        // All readings use separate, short-lived messages. End this listener
+        // on EOF, pipe error or any unexpected second frame.
+        let _ = std::io::stdin().read(&mut [0]);
+        let _ = unsafe { SetEvent(HANDLE(closed.as_raw_handle())) };
+    })?;
+    super::bridge::reply(out, serde_json::json!({"ready":true}))?;
+    loop {
+        let status = unsafe { WaitForMultipleObjects(&handles, false, INFINITE) };
+        let Some(i) = status.0.checked_sub(WAIT_OBJECT_0.0 + 2) else {
+            break;
+        };
+        let Some((_, provider, force)) = channels.get(i as usize) else {
+            break;
+        };
+        super::bridge::reply(out, serde_json::json!({"provider":provider, "force":force}))?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::System::Threading::WaitForSingleObject;
+
+    #[test]
+    fn inactive_feeds_do_not_wake_the_panel_and_a_switch_cancels_the_wait() {
+        let mut modes = [super::super::Mode::Local; PROVIDERS.len()];
+        modes[Provider::Gemini as usize] = super::super::Mode::Profile;
+        let (stop, clock) = clock(false, modes);
+        changed(Provider::Gemini, Feed::Web);
+        changed(Provider::Codex, Feed::Profile);
+        assert!(matches!(clock.wait(Duration::ZERO), Wake::Tick));
+        changed(Provider::Gemini, Feed::Profile);
+        assert!(matches!(
+            clock.wait(Duration::from_millis(30)),
+            Wake::Changed(Provider::Gemini, Feed::Profile)
+        ));
+        assert!(matches!(clock.wait(Duration::ZERO), Wake::Tick));
+        drop(stop);
+        assert!(matches!(clock.wait(Duration::from_millis(30)), Wake::Cancel));
+    }
+
+    #[test]
+    fn a_request_reaches_only_the_selected_service_and_installation_once() {
+        let base = prefix(Path::new(r"C:\Test\one\pixelperch.exe"));
+        assert_eq!(base, prefix(Path::new(r"c:\test\ONE\PixelPerch.exe")));
+        assert_ne!(base, prefix(Path::new(r"C:\Test\two\pixelperch.exe")));
+        let name = event(&format!("{base}.{}", std::process::id()), Provider::Grok, true);
+        let listener = create(Some(&name)).unwrap();
+        assert!(create(Some(&name)).is_none());
+        let check = || unsafe { WaitForSingleObject(HANDLE(listener.as_raw_handle()), 0) };
+        assert_eq!(check(), WAIT_TIMEOUT);
+        assert!(notify(&name));
+        assert_eq!(check(), WAIT_OBJECT_0);
+        assert_eq!(check(), WAIT_TIMEOUT);
+        drop(listener);
+        assert!(!notify(&name));
+        assert_ne!(event(&base, Provider::Grok, true), event(&base, Provider::Grok, false));
+        assert_ne!(event(&base, Provider::Grok, true), event(&base, Provider::Gemini, true));
+    }
+
+    #[test]
+    #[ignore = "spawns the built native host from PIXELPERCH_TEST_EXE using two temporary browser pipes"]
+    fn real_native_ports_are_isolated_and_stop_without_a_poll_loop() {
+        use std::os::windows::process::CommandExt;
+        use std::process::{Child, Command, Stdio};
+        use std::sync::mpsc;
+        use std::time::Duration;
+        let path = std::path::PathBuf::from(std::env::var_os("PIXELPERCH_TEST_EXE").unwrap());
+        assert!(path.is_absolute() && path.is_file());
+        let start = |target: &str| {
+            let mut child = Command::new(&path)
+                .arg(super::super::registration::ORIGIN)
+                .creation_flags(0x08000000)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .spawn()
+                .unwrap();
+            let body = serde_json::to_vec(&serde_json::json!({"watch":["gemini","claude"],"target":target})).unwrap();
+            let stdin = child.stdin.as_mut().unwrap();
+            stdin.write_all(&(body.len() as u32).to_le_bytes()).unwrap();
+            stdin.write_all(&body).unwrap();
+            stdin.flush().unwrap();
+            let mut stdout = child.stdout.take().unwrap();
+            let (tx, rx) = mpsc::channel();
+            std::thread::spawn(move || {
+                let mut header = [0; 4];
+                while stdout.read_exact(&mut header).is_ok() {
+                    let size = u32::from_le_bytes(header) as usize;
+                    assert!((1..=200).contains(&size));
+                    let mut data = vec![0; size];
+                    stdout.read_exact(&mut data).unwrap();
+                    tx.send(serde_json::from_slice::<serde_json::Value>(&data).unwrap()).unwrap();
+                }
+            });
+            (child, rx)
+        };
+        let wait = Duration::from_secs(5);
+        let exit = |child: &mut Child| {
+            for _ in 0..100 {
+                if let Some(code) = child.try_wait().unwrap() {
+                    assert!(code.success());
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("native port did not exit");
+        };
+        let (mut web, w) = start("web");
+        assert_eq!(w.recv_timeout(wait).unwrap()["ready"], true);
+        let (mut app, a) = start("profile");
+        assert_eq!(a.recv_timeout(wait).unwrap()["ready"], true);
+        let (mut conflict, c) = start("web");
+        assert_eq!(c.recv_timeout(wait).unwrap()["ready"], false);
+        exit(&mut conflict);
+        let ask = |target, id, force| notify(&event(&channel(&path, target), id, force));
+        assert!(!ask(Feed::Web, Provider::Grok, true));
+        assert!(ask(Feed::Web, Provider::Claude, true));
+        assert!(ask(Feed::Profile, Provider::Gemini, false));
+        assert_eq!(w.recv_timeout(wait).unwrap(), serde_json::json!({"provider":"claude","force":true}));
+        assert_eq!(
+            a.recv_timeout(wait).unwrap(),
+            serde_json::json!({"provider":"gemini","force":false})
+        );
+        drop(web.stdin.take());
+        exit(&mut web);
+        assert!(!ask(Feed::Web, Provider::Claude, false));
+        assert!(ask(Feed::Profile, Provider::Claude, false));
+        assert_eq!(a.recv_timeout(wait).unwrap()["provider"], "claude");
+        stop(&path);
+        exit(&mut app);
+        assert!(!ask(Feed::Profile, Provider::Gemini, true));
+    }
+}

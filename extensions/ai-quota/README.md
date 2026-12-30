@@ -1,68 +1,49 @@
-# PixelPerch AI quota for Chrome, Edge and Brave
+# PixelPerch · AI quota
 
-This optional extension sends one reviewed reading to the Windows build of
-PixelPerch with AI quota support. It has no background service, persistent site
-access, cookie access or network requests.
+Optional Manifest V3 companion for PixelPerch AI 1.6.0 on Windows. Supports
+ChatGPT / Codex, Claude, Antigravity, Gemini Apps and the Grok weekly total.
+The interface follows the browser language (Vietnamese or English).
+[Hướng dẫn có ảnh](../../docs/AI-QUOTA.vi.md)
 
-## Connect on Windows
+## Connect once
 
-1. Keep this folder in a stable location. In `chrome://extensions`,
-   `edge://extensions` or `brave://extensions`, turn on Developer mode, select
-   **Load unpacked**, choose the folder containing this manifest and copy its ID.
-2. For a setup without registration, use **Copy**, then choose **Web → provider
-   → Paste** in the dashboard and confirm the preview within a minute.
-   Clipboard history or Windows sync may keep this copy.
-3. For direct sending, open PowerShell beside the executable. Run this with your
-   extension ID and absolute path to this build's executable.
+1. In PixelPerch open **AI → AI quota → Web → any service → Sync → Connect**.
+   Choose **Extension folder**.
+2. At `chrome://extensions`, `edge://extensions` or `brave://extensions`
+   enable Developer mode and select **Load unpacked**. Pick the folder with
+   `manifest.json`. Use the extension that came with the running copy.
+3. Sign into the sites you use in that browser profile. In the popup choose
+   **Web**, then **Enable all five** or individual switches. Accept access
+   for the chosen sites. Keep a normal browser window open.
+4. Open AI quota or pin a period. Fresh readings arrive automatically. Use
+   **Refresh** on a service for a single-site request. No paste is needed
+   when the site exposes supported, directional percentages.
 
-   ```powershell
-   .\scripts\connect-quota.ps1 -ExtensionId '<ID>' -Exe 'C:\Apps\PixelPerch\pixelperch.exe'
-   ```
+Use **App → service → Sync → Use Web** if the app uses the exact same account
+and limits. For a different account, load the companion in a second profile,
+choose **App profile** before enabling sites there, then set that service in
+PixelPerch to **App profile**. Disable all sites before switching destinations.
+Only one profile at a time can connect per destination.
 
-   This registers `com.pixelperch.quota` for the current Windows user and
-   allows only the specified extension ID. Use `-WhatIf` to preview changes.
-   Before moving the app or changing IDs, run the same script with
-   `-Exe 'C:\Apps\PixelPerch\pixelperch.exe' -Disconnect`.
+The extension uses temporary background tabs and the signed-in pages'
+visible English or Vietnamese usage labels. Visits can appear in browser
+history. Taking over a temporary tab suspends its read. The extension neither
+extracts credentials nor sends prompts. Closed and unpinned panels do not
+schedule new reads. A read in progress may finish. After an upgrade, reload
+the unpacked extension. If prompted, grant the optional site permissions
+again. A changed site, missing number, sign-in prompt, unsupported plan or
+managed browser policy can prevent a reading.
 
-## Update a limit
+## Disconnect or switch copies
 
-Open [ChatGPT Settings → Usage](https://chatgpt.com/settings/usage),
-[Codex usage](https://chatgpt.com/codex/settings/usage),
-[Claude usage](https://claude.ai/settings/usage), **Settings → Usage**
-on [Antigravity Web](https://antigravity.google.com/),
-[Gemini Apps usage limits](https://gemini.google.com/usage), or
-**Settings → Usage** on [Grok](https://grok.com/). Refresh the page,
-check the active account and click the toolbar icon. Compare the preview with
-the page. Select **Copy** or **Send to PixelPerch** within one minute.
-Close the popup to cancel. Repeat to refresh.
+Turn off sites in the popup, then choose **Sync → Disconnect** in PixelPerch.
+Remove the extension from the profile if desired. A script connection made
+before 1.6.0 must be disconnected in the old folder using
+`.\scripts\connect-quota.ps1 -Exe (Resolve-Path .\pixelperch.exe).Path -Disconnect`.
+The current extension ID is `gjenobddmemaobobkeahbnbcnkiobhgd`.
+See [Privacy](../../PRIVACY.md) for data retention and removal.
 
-The extension reads rendered text in a visible usage panel. It sends only a
-provider, a 5-hour or 7-day window, percent remaining, an optional reset time
-and a fixed model group label where available. The latest Web reading replaces
-the previous one for that provider. No account identifier is sent. A reset
-based on a visible countdown is approximate.
+## Test
 
-English and Vietnamese labels are supported. A changed layout, hidden usage
-dialog, unsupported route, conflicting values or an unlabeled percentage may
-prevent a reading. An unreadable limit stays unknown. Antigravity model groups
-refer to Antigravity's own allowance.
-
-Gemini Apps uses a separate Web reading. From the
-[Gemini home page](https://gemini.google.com/app), you can also use
-**Settings → Usage limits** as described in [Google's instructions](https://support.google.com/gemini/answer/16275805).
-Keep that panel visible. The extension skips conversation URLs and ignores
-AI credits. Only labelled usage or remaining percentages count. When Gemini
-calls its five-hour window **Current usage**, the panel must also identify
-the five-hour period or show the weekly limit. A mobile account balance,
-API quota, or an Antigravity model group cannot fill in for Gemini Apps.
-
-Grok uses the [weekly plan total](https://grok.com/help/usage-and-limits/how-do-i-check-my-usage).
-It ignores product breakdowns, individual credit balances and unlabelled
-percentages. ChatGPT and Codex can have [a shared allowance](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits).
-Both settings routes update one Web card. The App reading stays separate.
-
-Run the synthetic tests from the repository root with Node.js 22.8 or later.
-
-```powershell
-node --test --test-isolation=none extensions/ai-quota/read.test.mjs
-```
+From the repository root run `node --test extensions/ai-quota/*.test.mjs`.
+Tests use synthetic document fragments and browser events. No account is required.

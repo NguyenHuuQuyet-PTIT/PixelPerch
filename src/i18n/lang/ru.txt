@@ -905,3 +905,22 @@ Use reading	Применить
 No clear percentage	Неясный процент
 Open Usage in the app or paste its limits.	Откройте раздел использования в приложении или вставьте лимиты.
 Extension	Расширение
+Set up sync	Синхронизация
+Check extension	Расширение
+Show app usage	Откройте лимиты
+Browser link ready	Браузер подключён
+Connect Chrome, Edge or Brave on this PC	Подключите Chrome, Edge или Brave на этом ПК
+Disconnect the other copy first	Сначала отключите другую копию
+Load the extension folder, then enable the sites you use.	Загрузите папку расширения и включите нужные сайты.
+App quota source	Источник лимита приложения
+Auto reads visible Usage panels. Use Web only for the same account.	Авточтение видимой панели лимитов. Веб только для той же учётной записи.
+Extension folder	Папка расширения
+Default	По умолчанию
+Auto read app	Авточтение
+Use Web	Из веба
+Set up Web	Связать веб
+Sync	Синхр.
+Profile	Профиль
+App profile	Профиль прил.
+Both	Оба
+5 h + 7 d	5 ч + 7 дн.

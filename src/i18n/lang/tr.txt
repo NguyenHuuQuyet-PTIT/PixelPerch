@@ -905,3 +905,22 @@ Use reading	Kullan
 No clear percentage	Yüzde belirsiz
 Open Usage in the app or paste its limits.	Uygulamada Kullanım bölümünü açın veya sınırları yapıştırın.
 Extension	Uzantı
+Set up sync	Eşitlemeyi kur
+Check extension	Eklentiye bak
+Show app usage	Kullanımı aç
+Browser link ready	Tarayıcı bağlı
+Connect Chrome, Edge or Brave on this PC	Bu bilgisayarda Chrome, Edge veya Brave’i bağla
+Disconnect the other copy first	Önce diğer kopyanın bağlantısını kes
+Load the extension folder, then enable the sites you use.	Eklenti klasörünü yükleyip kullandığın siteleri etkinleştir.
+App quota source	Uygulama kota kaynağı
+Auto reads visible Usage panels. Use Web only for the same account.	Görünen kullanım panelini otomatik okur. Web’i sadece aynı hesap için seç.
+Extension folder	Eklenti klasörü
+Default	Varsayılan
+Auto read app	Otomatik oku
+Use Web	Web’i kullan
+Set up Web	Web’i bağla
+Sync	Eşitle
+Profile	Profil
+App profile	Uygulama profili
+Both	İkisi
+5 h + 7 d	5 sa. + 7 gün

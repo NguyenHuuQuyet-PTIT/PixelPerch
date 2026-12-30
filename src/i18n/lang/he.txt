@@ -906,3 +906,22 @@ Use reading	אישור
 No clear percentage	אין אחוז ברור
 Open Usage in the app or paste its limits.	יש לפתוח את השימוש ביישום או להדביק את המגבלות.
 Extension	הרחבה
+Set up sync	הגדרת סנכרון
+Check extension	בדיקת התוסף
+Show app usage	הצגת ניצול
+Browser link ready	הדפדפן מחובר
+Connect Chrome, Edge or Brave on this PC	חיבור Chrome, Edge או Brave במחשב הזה
+Disconnect the other copy first	יש לנתק תחילה את העותק השני
+Load the extension folder, then enable the sites you use.	יש לטעון את תיקיית התוסף ולהפעיל את האתרים הרצויים.
+App quota source	מקור מכסת היישום
+Auto reads visible Usage panels. Use Web only for the same account.	קריאה אוטומטית של לוח שימוש גלוי. יש לבחור באתר רק לאותו החשבון.
+Extension folder	תיקיית התוסף
+Default	ברירת מחדל
+Auto read app	קריאה אוטומטית
+Use Web	דרך האתר
+Set up Web	חיבור לאתר
+Sync	סנכרון
+Profile	פרופיל
+App profile	פרופיל יישום
+Both	שניהם
+5 h + 7 d	5 שעות + 7 ימים

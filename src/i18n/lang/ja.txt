@@ -905,3 +905,22 @@ Use reading	適用
 No clear percentage	割合を読み取れません
 Open Usage in the app or paste its limits.	アプリの使用状況を開くか、利用上限を貼り付けてください。
 Extension	拡張機能
+Set up sync	同期設定
+Check extension	拡張機能を確認
+Show app usage	使用量を表示
+Browser link ready	ブラウザー連携済み
+Connect Chrome, Edge or Brave on this PC	この PC の Chrome、Edge または Brave と連携
+Disconnect the other copy first	先に別のコピーの連携を解除してください
+Load the extension folder, then enable the sites you use.	拡張機能のフォルダーを読み込み、利用するサイトを有効にします。
+App quota source	アプリの使用枠の取得元
+Auto reads visible Usage panels. Use Web only for the same account.	表示中の使用量を自動で読み取ります。同じアカウントの場合のみ Web を選びます。
+Extension folder	拡張機能フォルダー
+Default	既定
+Auto read app	自動読取
+Use Web	Web を使用
+Set up Web	Web 連携
+Sync	同期
+Profile	別設定
+App profile	アプリ用プロファイル
+Both	両方
+5 h + 7 d	5 時間 + 7 日

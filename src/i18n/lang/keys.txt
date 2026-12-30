@@ -7,6 +7,7 @@
 2 years
 3 months
 5 h
+5 h + 7 d
 7 d
 7 days
 A note before events
@@ -37,6 +38,8 @@ Animation speed
 Anime
 Another copy of PixelPerch handles notifications.
 App
+App profile
+App quota source
 Appearance
 Apps
 Apps listed in the Task Manager tab
@@ -49,6 +52,8 @@ Area
 Assistants
 Aurora
 Auto
+Auto read app
+Auto reads visible Usage panels. Use Web only for the same account.
 Auto-hide
 Automatic
 Back
@@ -66,9 +71,11 @@ Bluetooth devices
 Bluetooth devices disconnecting
 Bluetooth is off
 Blush
+Both
 Bottom
 Brightness
 Brightness can't be changed on this screen
+Browser link ready
 Built-in screen
 Busy
 CPU
@@ -83,6 +90,7 @@ Cast
 Centred
 Change
 Changing…
+Check extension
 Check for updates
 Check remaining quota
 Checking the link…
@@ -125,6 +133,7 @@ Colours of the island
 Colours of the quota panel
 Compact status icons
 Connect
+Connect Chrome, Edge or Brave on this PC
 Connect Claude Code
 Connected
 Connected, secured
@@ -159,12 +168,14 @@ Date and time
 Date on the island's clock
 Day and month
 Deep sea
+Default
 Default apps
 Delete it?
 Delete settings and history too
 Desktop PCs only
 Device Manager
 Disconnect
+Disconnect the other copy first
 Disconnected
 Disk Management
 Display
@@ -196,6 +207,7 @@ Exit PixelPerch, then open PixelPerch AI from Start.
 Export
 Extend
 Extension
+Extension folder
 Fetched from LRCLIB using only the song title and artist
 File shelf
 Files
@@ -324,6 +336,7 @@ Line on Show desktop
 Linen
 Links
 Live captions
+Load the extension folder, then enable the sites you use.
 Loading controls…
 Local Security Policy
 Local account
@@ -542,6 +555,7 @@ Press Enter to save
 Preview files with Space
 Printers and scanners
 Privacy and security
+Profile
 Programs and Features
 Project
 Project page
@@ -604,6 +618,8 @@ Secured
 Select all
 Send from browser
 Set up
+Set up Web
+Set up sync
 Setting up
 Settings
 Settings and clipboard history live here
@@ -612,6 +628,7 @@ Settings, notes, tasks and reminders in one file
 Shape
 Show Windows taskbar
 Show Windows' taskbar
+Show app usage
 Show desktop
 Show hidden icons
 Show in folder
@@ -659,6 +676,7 @@ Stopped; the rest wasn't converted
 Storage
 Sunset
 Support PixelPerch
+Sync
 Synced lyrics
 System properties
 Tabs
@@ -773,6 +791,7 @@ Updated {}
 Updates
 Updates come from the Microsoft Store
 Use PixelPerch's taskbar
+Use Web
 Use reading
 VPN
 Version {}

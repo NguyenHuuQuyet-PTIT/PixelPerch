@@ -9,25 +9,35 @@ and Grok. Hover away and return to resume the same detail view. Pin a limit
 to the collapsed island. Choose **← Overview** to see all five providers,
 or **Assistants** to use the original launcher.
 
-Signed-in Codex and Antigravity tools can supply live readings. Claude can
-use a local usage record or the optional Claude Code connector. For Gemini
-Apps and Grok, open the usage pane, then use **Read app** if Windows exposes
-it, or **Paste** the visible limits. Web readings come from a pasted usage
-panel or the included browser extension. Review the numbers before sending.
-App and Web are separate views and can refer to different accounts.
+Choose **Both** to compare the 5-hour and weekly allowances side by side.
+Click the pin beside either period. A dash means the service has no current
+reading for that period. Only a reported zero is shown as **0%**.
+
+For automatic Web readings choose **Web → a service → Sync → Connect**.
+Load the included extension in Chrome, Edge or Brave, enable the sites you
+use, and keep that signed-in browser open. The extension uses temporary
+background tabs on demand. It needs clear usage percentages in English or
+Vietnamese. A changed page, sign-in prompt or unsupported plan can prevent a
+reading.
+
+App mode can use signed-in Codex and Antigravity tools, a Claude Desktop
+record or the optional Claude Code connector. For Gemini Apps, Grok and
+other services you can opt into a visible Windows usage panel, **Use Web**
+for a shared account or **App profile** for a separate signed-in browser
+profile. Each card labels its source. This does not read data from a phone.
 
 **[Hướng dẫn tiếng Việt](docs/AI-QUOTA.vi.md)** · [Browser extension](extensions/ai-quota/README.md) · [Privacy](PRIVACY.md)
 
 ![Quota dashboard with illustrative readings](docs/pictures/ai-quota.png)
 
 <details>
-<summary>35 themes and two quota layouts</summary>
+<summary>35 themes and three quota layouts</summary>
 
 Choose **Settings → Appearance** to preview 24 new themes and the 11 classic
 themes. Filter by light or dark, pick a separate quota palette, and switch
-between rings and bars. New installations start with Mist.
+between rings, bars and a two-period table. New installations start with Mist.
 
-![Bar layout with sample data](docs/pictures/ai-quota-bars.png)
+![Both periods with sample data](docs/pictures/ai-quota-both.png)\n![Bar layout with sample data](docs/pictures/ai-quota-bars.png)
 ![Automatic palette with the Aurora theme](docs/pictures/ai-quota-night.png)
 ![The full theme gallery](docs/pictures/ai-themes.png)
 
@@ -36,7 +46,7 @@ between rings and bars. New installations start with Mist.
 <details>
 <summary>Pinning and Web sources</summary>
 
-![Pinning an individual window, sample data](docs/pictures/ai-quota-details.png)
+![Choose a source per app](docs/pictures/ai-sync-sources.png)\n![Connect your browser](docs/pictures/ai-sync-browser.png)\n![Pinning an individual window, sample data](docs/pictures/ai-quota-details.png)
 ![Web view with all five providers, sample data](docs/pictures/ai-quota-web.png)
 
 </details>
