@@ -34,6 +34,8 @@ Alt+Tab shows
 Alt+`
 Always
 Always show clock in fullscreen
+Amber
+Amethyst
 Animation speed
 Anime
 Another copy of PixelPerch handles notifications.
@@ -59,6 +61,7 @@ Automatic
 Back
 Background
 Backup
+Bamboo
 Bars
 Battery on the dock
 Battery opens
@@ -96,6 +99,7 @@ Check remaining quota
 Checking the link…
 Checking…
 Choose files
+Citrus
 City
 Clear
 Clear all
@@ -127,6 +131,8 @@ Closed width
 Closing…
 Cloud storage
 Cloudy
+Cobalt
+Cocoa
 Color filters
 Colors
 Colours of the island
@@ -141,12 +147,14 @@ Convert
 Convert files
 Converted
 Copied, and kept in the Tools tab
+Copper
 Copy
 Copy screenshots
 Copy text, links, pictures or files and they show up here
 Copy the ICS link, then press Paste link.
 Copy the link, then press Paste link.
 Copy “Secret address in iCal format”, then press Paste link.
+Coral
 Cosmos
 Couldn't be opened
 Couldn't keep a copy of your own wallpaper, so nothing was changed
@@ -166,12 +174,14 @@ Data folder
 Data usage
 Date and time
 Date on the island's clock
+Dawn
 Day and month
 Deep sea
 Default
 Default apps
 Delete it?
 Delete settings and history too
+Denim
 Desktop PCs only
 Device Manager
 Disconnect
@@ -189,9 +199,12 @@ Drives
 Drizzle
 Drop files here
 Drop pictures, videos or documents here
+Dune
 Duplicate
+Dusk
 Dynamic Island and dock
 Ember
+Emerald
 Empty Recycle Bin
 Empty pill
 End
@@ -213,8 +226,10 @@ File shelf
 Files
 Find an app
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).
+Firefly
 Fit
 Fitted to its apps, or along the whole edge like Windows' taskbar
+Flame
 Floating
 Floating shape only
 Fog
@@ -244,6 +259,7 @@ Get LibreOffice
 Getting today's pictures…
 Ghibli
 GitHub couldn't be asked
+Glacier
 Glass
 Good afternoon, {}
 Good evening, {}
@@ -254,6 +270,7 @@ Group Policy
 Hang from the edge like the notch, or float above it
 Hanging
 Hanging joins the top edge like a laptop notch
+Haze
 Heavy rain
 Hibernate
 Hidden
@@ -273,6 +290,7 @@ How quickly the island opens and closes
 How thick the dock is
 How thick the line is over maximised windows
 IME mode
+Ice
 Icon size
 Icon zoom
 Icons by the clock
@@ -292,6 +310,7 @@ Installing. Windows asks for your permission for notifications…
 Installing…
 Into Word it needs Office or LibreOffice
 Into another format
+Iris
 Island
 Island in the music's colour
 It couldn't be put in that folder: {}
@@ -307,6 +326,7 @@ Its icon and percentage
 Its level; a click opens the volume, the wheel over it turns it
 Its settings and history are gone too.
 Its settings are kept for the next time.
+Ivory
 Jade
 Keep closed-island lyrics visible instead of shrinking to a thin line
 Keep on the shelf
@@ -315,6 +335,7 @@ Keep pill
 Keep room for the island
 Keep screen time
 Keep what you copy
+Keep your browser open for automatic updates.
 Keeps the clock pill visible even when a fullscreen app is open
 Kept in the Tools tab
 Keyboard language
@@ -332,6 +353,7 @@ LibreOffice took too long
 Light
 Light under the pointer
 Lilac
+Lime
 Line on Show desktop
 Linen
 Links
@@ -348,6 +370,7 @@ Looking for apps on this PC…
 Looking outside…
 Looking…
 Looking… Windows may ask for your location first
+Lotus
 Lower shows more of what is behind the island and the dock
 Lyrics and colours while something plays
 Lyrics on closed island
@@ -355,6 +378,7 @@ Magnifier
 Main screen
 Make it…
 Make them… (one PDF for all)
+Maple
 Matcha
 Maximised and snapped windows stop below it
 Measuring…
@@ -382,6 +406,7 @@ More accessibility settings
 More apps
 More display settings
 More files
+Moss
 Mostly clear
 Mouse
 Move
@@ -405,6 +430,7 @@ Network connections
 Network on the dock
 Network speed always shown
 Never
+New
 New note
 New notifications drop down from the island
 New notifications from your apps show up here
@@ -483,6 +509,7 @@ Only icons on the buttons
 Only open apps
 Only read: PixelPerch never changes your calendar.
 Only that screen's
+Onyx
 Opacity
 Open
 Open Google Calendar's settings with the button below.
@@ -505,6 +532,7 @@ Opens or closes the island from any app
 Opens the Search tab from any app
 Opens with a click; drop files on it to delete them
 Or copy a website's link or a program's path, then press Paste link.
+Orchid
 Other screen
 Out of date
 Over maximised windows
@@ -518,6 +546,7 @@ Paste link
 Paste on click
 Pause notch
 Paused
+Peach
 Pearl
 Permission wasn't given
 Photos
@@ -527,6 +556,7 @@ Pin lyrics
 Pin lyrics over maximised windows
 Pin to Start
 Pin to taskbar
+Pine
 Pinned
 Pinned items are always kept
 PixelPerch Settings
@@ -547,8 +577,10 @@ Player to follow
 Plum
 Point at the closed island, or click it
 Pop up when Windows' banners are off
+Poppy
 Popup time
 Popups
+Porcelain
 Power and battery
 Power plans
 Press Enter to save
@@ -591,10 +623,13 @@ Right
 Right-click an app to pin it here
 Rings
 Rose
+Ruby
 Run as administrator
+Sage
 Sakura
 Same as Windows
 Same as before
+Sapphire
 Saved as {}
 Saved just now
 Saved {} ago
@@ -608,6 +643,7 @@ Screenshot
 Screenshot key
 Screenshot taken
 Scroll over the dock to turn the volume
+Seafoam
 Search
 Search key
 Search on the dock
@@ -647,7 +683,10 @@ Side
 Sign in
 Sign out
 Sign-in options
+Silver
 Size
+Sky
+Slate
 Sleep
 Snow
 Solid when closed
@@ -771,6 +810,7 @@ Turn off an app's banners in Windows to see it only here
 Turn on PixelPerch's taskbar to choose them here.
 Turn on location for desktop apps to see networks
 Turn on the color filter shortcut in Settings once
+Twilight
 Type your town to see it here
 Typing
 Unavailable
@@ -794,6 +834,7 @@ Use PixelPerch's taskbar
 Use Web
 Use reading
 VPN
+Velvet
 Version {}
 View account
 View my benefits
@@ -862,6 +903,7 @@ Windows tool
 Windows' folder wasn't found
 Windows' picture support is missing
 Windows' search isn't running, so files are left out
+Wine
 Wired
 With Auto-hide off: maximised windows fill the screen
 With Auto-hide on

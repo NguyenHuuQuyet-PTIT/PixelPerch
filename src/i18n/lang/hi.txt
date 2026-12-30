@@ -924,3 +924,45 @@ Profile	प्रोफ़ाइल
 App profile	ऐप प्रोफ़ाइल
 Both	दोनों
 5 h + 7 d	5 घंटे + 7 दिन
+Glacier	हिमनद
+Bamboo	बाँस
+Dawn	भोर
+Lotus	कमल
+Iris	आइरिस
+Sapphire	नीलम
+Emerald	पन्ना
+Amber	अंबर
+Ruby	माणिक
+Amethyst	जमुनिया
+Sky	आकाश
+Seafoam	समुद्री झाग
+Citrus	संतरा
+Coral	मूंगा
+Orchid	ऑर्किड
+Denim	डेनिम
+Moss	काई
+Maple	मेपल
+Velvet	मखमल
+Dusk	साँझ
+Porcelain	चीनी मिट्टी
+Sage	सेज
+Dune	रेत का टीला
+Peach	आड़ू
+Haze	धुंधलका
+Slate	स्लेट
+Pine	चीड़
+Cocoa	कोको
+Wine	वाइन
+Twilight	संध्या
+Ice	बर्फ़
+Lime	नींबू
+Ivory	हाथी दाँत
+Poppy	पोस्त
+Silver	चाँदी
+Cobalt	कोबाल्ट
+Firefly	जुगनू
+Copper	ताँबा
+Flame	लपट
+Onyx	गोमेद
+New	नए
+Keep your browser open for automatic updates.	अपने आप अपडेट पाने के लिए ब्राउज़र खुला रखें।

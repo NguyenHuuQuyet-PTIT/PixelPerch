@@ -924,3 +924,45 @@ Profile	独立
 App profile	应用专用配置
 Both	全部
 5 h + 7 d	5 小时 + 7 天
+Glacier	冰川
+Bamboo	青竹
+Dawn	晨曦
+Lotus	粉荷
+Iris	鸢尾
+Sapphire	蓝宝石
+Emerald	祖母绿
+Amber	琥珀
+Ruby	红宝石
+Amethyst	紫水晶
+Sky	晴空
+Seafoam	海沫
+Citrus	柑橘
+Coral	珊瑚
+Orchid	兰花
+Denim	牛仔蓝
+Moss	青苔
+Maple	枫叶
+Velvet	丝绒
+Dusk	暮色
+Porcelain	青瓷
+Sage	鼠尾草
+Dune	沙丘
+Peach	蜜桃
+Haze	紫雾
+Slate	板岩
+Pine	松林
+Cocoa	可可
+Wine	红酒
+Twilight	晚霞
+Ice	冰雪
+Lime	青柠
+Ivory	象牙白
+Poppy	虞美人
+Silver	银辉
+Cobalt	钴蓝
+Firefly	萤火虫
+Copper	赤铜
+Flame	烈焰
+Onyx	黑玛瑙
+New	新增
+Keep your browser open for automatic updates.	请保持浏览器打开，以便自动更新用量。

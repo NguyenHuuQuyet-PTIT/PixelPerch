@@ -97,6 +97,20 @@ fn stamp(time: i64, date: bool) -> String {
         .unwrap_or_else(|| "—".into())
 }
 
+/// The short form is safe only on the same local calendar day. A reset in
+/// just a few minutes may already fall on tomorrow's date.
+fn reset_stamp(limit: &Limit, at: i64) -> String {
+    let Some(reset) = limit.reset.filter(|&reset| reset > at) else {
+        return "—".into();
+    };
+    let (Some(time), Some(base)) = (DateTime::from_timestamp(reset, 0), DateTime::from_timestamp(at, 0)) else {
+        return "—".into();
+    };
+    let local = time.with_timezone(&Local);
+    let same_day = local.date_naive() == base.with_timezone(&Local).date_naive();
+    local.format(if same_day { "%H:%M" } else { "%d/%m %H:%M" }).to_string()
+}
+
 fn pct(left: f64) -> String {
     if left > 0.0 && left < 1.0 {
         "<1%".into()
@@ -340,6 +354,9 @@ impl Dashboard {
     pub fn open(&mut self, tx: &EventSender) {
         if self.visible {
             self.start(tx, false);
+            if self.sync {
+                self.register(None, tx);
+            }
         }
     }
     pub fn close(&mut self) {
@@ -540,6 +557,9 @@ impl Dashboard {
             Choice::Source(_) => {}
             Choice::Refresh => {
                 self.start(tx, true);
+                if self.sync {
+                    self.register(None, tx);
+                }
             }
             Choice::Details(p) => {
                 self.detail = Some(p);
@@ -949,7 +969,7 @@ impl Dashboard {
         let footer = r.y + r.h - if compact { 21. } else { 39. };
         let mid = (title_y + 18. + footer) * 0.5 + if compact { 1. } else { 4. };
         let radius = ((footer - title_y - 18.) * 0.5 - 2.).clamp(14., 46.).min(r.w * 0.395);
-        if let Some((snapshot, w)) = fresh {
+        if let Some((_, w)) = fresh {
             gauge(p, cx, mid, radius, w.left, paint);
             let period = window(w);
             let size = fit(p, &period, 11.5, 600, r.w - 8.);
@@ -963,11 +983,8 @@ impl Dashboard {
                 Align::Center,
             );
             if !compact {
-                let (glyph, caption) = match w.reset {
-                    Some(reset) => ('\u{E916}', soon(reset - t)),
-                    None => ('\u{E72C}', stamp(snapshot.at, false)),
-                };
-                let size = fit(p, &caption, 11., 500, r.w - 23.);
+                let caption = reset_stamp(w, t);
+                let size = fit(p, &caption, 11., 500, r.w - 27.);
                 let tone = if w.left <= 20. { paint } else { soft };
                 let w = p
                     .text_width(
@@ -979,10 +996,10 @@ impl Dashboard {
                         },
                     )
                     .ceil()
-                    .min(r.w - 20.);
+                    .min(r.w - 26.);
                 let x = cx - (w + 14.) / 2.;
                 p.round_rect(rect(x - 5., footer + 15., w + 24., 17.), 8.5, tint(paint, 19));
-                p.icon(glyph, rect(x, footer + 15., 11., 16.), 10., tone);
+                p.icon('\u{E916}', rect(x, footer + 15., 11., 16.), 10., tone);
                 text(p, rect(x + 14., footer + 15., w + 2., 16.), &caption, size, 500, tone, Align::Left);
             }
         } else {
@@ -1077,7 +1094,7 @@ impl Dashboard {
             Align::Left,
         );
         let x = start + 88. * k;
-        if let Some((snapshot, w)) = fresh {
+        if let Some((_, w)) = fresh {
             let period = window(w);
             text(
                 p,
@@ -1088,10 +1105,7 @@ impl Dashboard {
                 soft,
                 Align::Left,
             );
-            let time = match w.reset {
-                Some(reset) => soon(reset - t),
-                None => trf("Updated {}", &[&stamp(snapshot.at, false)]),
-            };
+            let time = reset_stamp(w, t);
             let end = pin.x - 91. * k;
             let a = x + 93. * k;
             let bar = rect(a, cy - 2.5, end - 53. * k - a, 5.);
@@ -1105,15 +1119,17 @@ impl Dashboard {
                 paint,
                 Align::Center,
             );
-            text(
-                p,
-                rect(end, r.y, 88. * k, r.h),
+            let size = fit(p, &time, 11., 500, 72. * k);
+            let measured = p.text_width(
                 &time,
-                fit(p, &time, 11., 500, 88. * k),
-                500,
-                soft,
-                Align::Right,
+                &TextStyle {
+                    size,
+                    weight: 500,
+                    ..TextStyle::default()
+                },
             );
+            p.icon('\u{E916}', rect(end + (72. * k - measured).max(0.), r.y, 14. * k, r.h), 10., soft);
+            text(p, rect(end + 15. * k, r.y, 73. * k, r.h), &time, size, 500, soft, Align::Right);
         } else {
             text(
                 p,
@@ -1208,22 +1224,55 @@ impl Dashboard {
         }
     }
 
+    fn browser_status(&self, provider: Provider) -> Option<String> {
+        let (web, profile) = match self.connection {
+            LinkState::On => (0, 0),
+            LinkState::Watching { web, profile } => (web, profile),
+            _ => return None,
+        };
+        let bit = 1 << provider as usize;
+        let enabled = |feed: u8| if feed & bit == 0 { tr("Not connected") } else { tr("Connected") };
+        Some(format!(
+            "{} · {}   {}/5     |     {} · {}   {}/5",
+            tr("Web"),
+            enabled(web),
+            web.count_ones(),
+            tr("App profile"),
+            enabled(profile),
+            profile.count_ones()
+        ))
+    }
+
     fn sync_view(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>, provider: Provider) {
         let (ink, soft, accent) = (p.theme.text, p.theme.subtext, p.theme.accent);
         let mid = r.y + r.h * 0.5;
         let cx = r.x + r.w * 0.5;
         let compact = r.h < 90.;
-        let top = if compact { mid - 35. } else { mid - 42. };
+        let statuses = self.browser_status(provider);
+        let show_feeds = statuses.is_some() && !compact;
+        let top = if compact {
+            mid - 35.
+        } else if show_feeds {
+            mid - 46.
+        } else {
+            mid - 42.
+        };
         card(p, r, accent, false);
         let (title, hint) = if self.web {
             let title = match self.connection {
-                LinkState::On => tr("Browser link ready"),
+                LinkState::On | LinkState::Watching { .. } => tr("Browser link ready"),
                 LinkState::Off => tr("Connect Chrome, Edge or Brave on this PC"),
                 LinkState::Busy => tr("Checking…"),
                 LinkState::Conflict => tr("Disconnect the other copy first"),
                 LinkState::Failed => tr("Settings error"),
             };
-            (title, tr("Load the extension folder, then enable the sites you use."))
+            let hint = match self.connection {
+                LinkState::Watching { web, .. } if web & (1 << provider as usize) != 0 => {
+                    tr("Keep your browser open for automatic updates.")
+                }
+                _ => tr("Load the extension folder, then enable the sites you use."),
+            };
+            (title, hint)
         } else {
             (
                 if self.save_failed {
@@ -1236,11 +1285,27 @@ impl Dashboard {
         };
         let line = rect(r.x + 8., top, r.w - 16., 21.);
         text(p, line, title, fit(p, title, 13.5, 650, line.w), 650, ink, Align::Center);
+        let hint = if compact && matches!(self.connection, LinkState::Watching { .. }) {
+            statuses.as_deref().unwrap_or(hint)
+        } else {
+            hint
+        };
         let sub = rect(line.x, top + 21., line.w, 17.);
         text(p, sub, hint, fit(p, hint, 11.5, 450, sub.w), 450, soft, Align::Center);
-        let y = top + if compact { 40. } else { 49. };
+        let y = top
+            + if compact {
+                40.
+            } else if show_feeds {
+                43.
+            } else {
+                49.
+            };
+        if show_feeds && let Some(status) = &statuses {
+            let foot = rect(line.x, y + 27., line.w, 19.);
+            text(p, foot, status, fit(p, status, 10.5, 550, foot.w), 550, soft, Align::Center);
+        }
         if self.web {
-            let connected = self.connection == LinkState::On;
+            let connected = statuses.is_some();
             if self.connection != LinkState::Busy && self.connection != LinkState::Conflict {
                 button(
                     p,
@@ -1379,17 +1444,19 @@ impl Dashboard {
         let t = now();
         let last_update = stamp(s.at, t.saturating_sub(s.at) > 86400);
         let room = usage.x - w - more - (x + 218.);
-        if room > 34. {
-            let time = if room >= 95. {
+        if room > 36. {
+            let time = if room >= 78. {
                 trf("Updated {}", &[&last_update])
             } else {
+                p.icon('\u{E72C}', rect(x + 210., y, 12., 26.), 9., soft);
                 last_update
             };
+            let inset = if room >= 78. { 0. } else { 13. };
             text(
                 p,
-                rect(x + 211., y, room, 26.),
+                rect(x + 211. + inset, y, room - inset, 26.),
                 &time,
-                fit(p, &time, 11., 450, room),
+                fit(p, &time, 11., 450, room - inset),
                 450,
                 soft,
                 Align::Right,
@@ -1459,14 +1526,19 @@ impl Dashboard {
                 );
             } else {
                 gauge(p, cx, mid, rad, w.left, paint);
-                let countdown = w.reset.map(|v| soon(v - t)).unwrap_or_else(|| "—".into());
-                let date = w.reset.map(|v| stamp(v, true)).unwrap_or_default();
+                let countdown = w.reset.map(|v| soon(v - t)).unwrap_or_default();
+                let date = w.reset.map(|v| stamp(v, true)).unwrap_or_else(|| "—".into());
                 if item.h < 98. {
+                    let title = if countdown.is_empty() {
+                        tr("Reset").to_string()
+                    } else {
+                        format!("{} · {}", tr("Reset"), countdown)
+                    };
                     text(
                         p,
                         rect(start, mid - 19., width, 18.),
-                        &format!("{} · {}", tr("Reset"), countdown),
-                        11.5,
+                        &title,
+                        fit(p, &title, 11.5, 600, width),
                         600,
                         ink,
                         Align::Left,
@@ -1474,8 +1546,27 @@ impl Dashboard {
                     text(p, rect(start, mid, width, 17.), &date, 11., 450, soft, Align::Left);
                 } else {
                     text(p, rect(start, mid - 30., width, 16.), tr("Reset"), 11., 450, soft, Align::Left);
-                    text(p, rect(start, mid - 14., width, 25.), &countdown, 17., 650, ink, Align::Left);
-                    text(p, rect(start, mid + 12., width, 18.), &date, 11.5, 450, soft, Align::Left);
+                    text(
+                        p,
+                        rect(start, mid - 14., width, 25.),
+                        &date,
+                        fit(p, &date, 15., 650, width),
+                        650,
+                        ink,
+                        Align::Left,
+                    );
+                    if !countdown.is_empty() {
+                        p.icon('\u{E916}', rect(start, mid + 12., 12., 18.), 10., soft);
+                        text(
+                            p,
+                            rect(start + 15., mid + 12., width - 15., 18.),
+                            &countdown,
+                            11.5,
+                            500,
+                            soft,
+                            Align::Left,
+                        );
+                    }
                 }
             }
         }
@@ -1623,6 +1714,38 @@ mod tests {
             reset: Some(reset),
             label: String::new(),
         }
+    }
+
+    #[test]
+    fn a_registered_browser_is_distinct_from_each_enabled_service_and_destination() {
+        let mut d = Dashboard::default();
+        let id = Provider::Gemini;
+        assert!(d.browser_status(id).is_none());
+        d.connection = LinkState::On;
+        assert_eq!(d.browser_status(id).unwrap().matches("0/5").count(), 2);
+        d.connection = LinkState::Watching {
+            web: (1 << id as usize) | 1,
+            profile: 1,
+        };
+        let status = d.browser_status(id).unwrap();
+        assert!(status.contains(&format!("{}   2/5", tr("Connected"))));
+        assert!(status.contains(&format!("{}   1/5", tr("Not connected"))));
+        assert_eq!(d.browser_status(Provider::Codex).unwrap().matches(tr("Connected")).count(), 2);
+    }
+
+    #[test]
+    fn reset_clock_shows_each_period_in_local_time_and_never_substitutes_sample_age() {
+        use chrono::TimeZone;
+        let at = Local.with_ymd_and_hms(2026, 12, 31, 23, 5, 0).earliest().unwrap().timestamp();
+        let mut hourly = sample(300, 44., at + 600);
+        let weekly = sample(10080, 15., at + 3600);
+        assert_eq!(reset_stamp(&hourly, at), "23:15");
+        assert_eq!(reset_stamp(&weekly, at), "01/01 00:05");
+        assert_eq!(reset_stamp(&hourly, at + 600), "—");
+        hourly.reset = None;
+        assert_eq!(reset_stamp(&hourly, at), "—");
+        hourly.reset = Some(i64::MAX);
+        assert_eq!(reset_stamp(&hourly, at), "—");
     }
 
     #[test]
@@ -1997,7 +2120,7 @@ mod tests {
                     short,
                     Limit {
                         label: if i == 2 { "Claude/GPT".into() } else { String::new() },
-                        ..sample(10080, [31., 58., 76.][i], t + 135000)
+                        ..sample(10080, [31., 58., 76.][i], t + [135000, 275000, 358600][i])
                     },
                 ],
             }));
@@ -2015,9 +2138,11 @@ mod tests {
         for (name, detail) in [
             ("quota", None),
             ("quota-both", None),
+            ("quota-both-dark", None),
             ("quota-details", Some(Provider::Codex)),
             ("quota-web", None),
             ("sync-browser", Some(Provider::Claude)),
+            ("sync-connected", Some(Provider::Claude)),
             ("sync-sources", Some(Provider::Gemini)),
             ("sync-shared", Some(Provider::Grok)),
             ("quota-bars", None),
@@ -2026,13 +2151,18 @@ mod tests {
             ("quota-preview", Some(Provider::Grok)),
             ("quota-missing", None),
         ] {
-            d.web = matches!(name, "quota-web" | "sync-browser");
-            d.both = name == "quota-both";
+            d.web = matches!(name, "quota-web" | "sync-browser" | "sync-connected");
+            d.both = name.starts_with("quota-both");
             d.detail = detail;
-            d.sync = matches!(name, "sync-browser" | "sync-sources");
+            d.sync = matches!(name, "sync-browser" | "sync-sources" | "sync-connected");
+            d.connection = if name == "sync-connected" {
+                LinkState::Watching { web: 31, profile: 0 }
+            } else {
+                LinkState::Off
+            };
             d.modes[Provider::Grok as usize] = if name == "sync-shared" { Mode::Shared } else { Mode::Local };
             d.modes[Provider::Gemini as usize] = if name == "sync-sources" { Mode::Visible } else { Mode::Local };
-            let night = name == "quota-night";
+            let night = matches!(name, "quota-night" | "quota-both-dark");
             let theme = &cfg.themes[if night { "aurora" } else { "mist" }];
             d.layout = if name == "quota-bars" {
                 QuotaLayout::Bars

@@ -93,6 +93,7 @@ fn pane(uia: &IUIAutomation, root: &IUIAutomationElement) -> windows::core::Resu
         for name in [
             "Usage",
             "Usage limits",
+            "Usage and limits",
             "Models & usage",
             "Plan usage",
             "Plan usage limits",
@@ -100,6 +101,7 @@ fn pane(uia: &IUIAutomation, root: &IUIAutomationElement) -> windows::core::Resu
             "Hạn mức sử dụng",
             "Giới hạn sử dụng",
             "Mức sử dụng",
+            "Mức sử dụng và giới hạn",
             "Mức dùng",
             "Hạn mức mô hình",
         ] {

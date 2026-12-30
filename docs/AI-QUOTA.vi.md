@@ -1,12 +1,14 @@
-# Hạn mức AI trong PixelPerch 1.6.0
+# Hạn mức AI trong PixelPerch 1.7.0
 
 Chọn **AI → Hạn mức AI → Cả hai** để so sánh số còn lại của kỳ 5 giờ và kỳ 7 ngày. Ảnh trong hướng dẫn dùng dữ liệu minh họa.
 
 ![So sánh hai kỳ của năm dịch vụ](pictures/ai-quota-both.png)
 
+[Tải PixelPerch AI mới nhất cho x64 hoặc ARM64](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest)
+
 ## Kết nối Web một lần
 
-1. Chạy bản 1.6.0. Trong **AI → Hạn mức AI → Web**, bấm thẻ bất kỳ rồi chọn **Đồng bộ → Kết nối**. Bước này đăng ký PixelPerch với trình duyệt cho người dùng Windows hiện tại.
+1. Chạy bản 1.7.0. Trong **AI → Hạn mức AI → Web**, bấm thẻ bất kỳ rồi chọn **Đồng bộ → Kết nối**. Bước này đăng ký PixelPerch với trình duyệt cho người dùng Windows hiện tại.
 2. Bấm **Thư mục tiện ích**. Trong Chrome, Edge hoặc Brave, mở `chrome://extensions`, `edge://extensions` hoặc `brave://extensions`. Bật **Chế độ dành cho nhà phát triển**. Chọn **Tải tiện ích đã giải nén** (Load unpacked) rồi chọn đúng thư mục `extensions\ai-quota` có tệp `manifest.json`, bên cạnh bản đang chạy.
 3. Đăng nhập các dịch vụ muốn theo dõi trong **cùng hồ sơ trình duyệt**. Mở tiện ích **PixelPerch · AI quota**. Giữ đích **Web**, bấm **Bật cả 5** hoặc bật từng công tắc. Chấp nhận quyền cho những trang bạn chọn. Khi có dòng **Đã kết nối** và thời gian cạnh từng tên, quay lại PixelPerch.
 4. Giữ một cửa sổ trình duyệt thường mở. Bạn có thể đóng các tab AI và cửa sổ tiện ích. Lần sau chỉ cần mở Hạn mức AI hoặc ghim một kỳ. Bấm **Làm mới** trong chi tiết để yêu cầu riêng dịch vụ đó.
@@ -15,7 +17,13 @@ Chọn **AI → Hạn mức AI → Cả hai** để so sánh số còn lại c�
 
 ![Các công tắc trong tiện ích, minh họa sau khi kết nối](pictures/ai-extension.png)
 
-**Nâng cấp từ tiện ích cũ.** Nếu đã đăng ký Web bằng script của 1.5.0, ngắt kết nối cũ bằng lệnh ở cuối trang trong thư mục bản cũ. Gỡ tiện ích cũ, rồi tải bản mới. Tiện ích 1.3.0 có ID cố định `gjenobddmemaobobkeahbnbcnkiobhgd`. Lần đầu kết nối từ giao diện không cần nhập ID hoặc chạy PowerShell. Khi thay thư mục bản ZIP, ngắt bản cũ trước, sau đó kết nối bản mới và tải lại tiện ích từ đúng thư mục.
+Mở lại **Đồng bộ** để kiểm tra từng nguồn. **5/5** nghĩa là tiện ích đang lắng nghe yêu cầu cho cả năm dịch vụ ở đích đó. **0/5** nghĩa là chưa có kênh đang hoạt động. Một dịch vụ có thể đã kết nối nhưng vẫn cần đăng nhập hoặc trang chưa hiển thị số phần trăm. Nếu chỉ dùng Web, bạn có thể để **Hồ sơ app** ở 0/5.
+
+![Ví dụ về kết nối với trình duyệt](pictures/ai-sync-connected.png)
+
+**Nâng cấp từ 1.6.0.** Nếu vẫn dùng cùng thư mục, hãy nạp lại tiện ích ở trang quản lý tiện ích của trình duyệt sau khi cập nhật. Phiên bản tiện ích mới là 1.4.0. Kiểm tra lại các công tắc trên từng hồ sơ.
+
+**Nâng cấp từ tiện ích cũ.** Nếu đã đăng ký Web bằng script của 1.5.0, ngắt kết nối cũ bằng lệnh ở cuối trang trong thư mục bản cũ. Gỡ tiện ích cũ, rồi tải bản mới. Từ 1.3.0, tiện ích có ID cố định `gjenobddmemaobobkeahbnbcnkiobhgd`. Lần đầu kết nối từ giao diện không cần nhập ID hoặc chạy PowerShell. Khi thay thư mục bản ZIP, ngắt bản cũ trước, sau đó kết nối bản mới và tải lại tiện ích từ đúng thư mục.
 
 ## Chọn tài khoản cho Ứng dụng
 
@@ -47,9 +55,9 @@ Vào **Ứng dụng → thẻ dịch vụ → Đồng bộ**. PixelPerch ghi nh�
 ![Vòng đo với thời gian đặt lại và cảnh báo khi còn ít](pictures/ai-quota.png)
 
 - **Còn lại** là phần bạn vẫn dùng được. Đã dùng 72% nghĩa là còn 28%. Mức còn từ 20% trở xuống được tô đỏ. Mỗi kỳ có giới hạn riêng.
-- **Cả hai** giữ đúng cột 5 giờ và 7 ngày. Dấu **—** là kỳ không có số hợp lệ. **0%** là hết thật. Cột cuối cho biết giờ cập nhật trên máy.
+- **Cả hai** giữ đúng cột 5 giờ và 7 ngày. Dấu **—** là kỳ không có số hợp lệ. **0%** là hết thật. Đồng hồ bên cạnh mỗi phần trăm cho biết giờ đặt lại của riêng kỳ đó theo giờ Windows. Nếu khác ngày hôm nay, bảng ghi thêm ngày/tháng. Ví dụ **02/01 08:30** là 8 giờ 30 ngày 2 tháng 1.
 - **5 giờ** hoặc **7 ngày** ưu tiên kỳ bạn chọn. Nếu chỉ có một kỳ, đọc nhãn ngay dưới vòng. Với nhiều nhóm cùng kỳ, bảng chọn nhóm còn ít nhất và ghi tên. Bấm thẻ để xem chi tiết từng nhóm, nút **1/2 ›** để sang trang tiếp, **← Tổng quan** để về danh sách và **Trợ lý** để mở trình khởi chạy cũ.
-- Đồng hồ đếm tới lần đặt lại nếu có giờ rõ ràng. Nếu chỉ có giờ đọc, biểu tượng làm mới đứng cạnh giờ đó. Bản ghi hết hiệu lực khi tới giờ đặt lại hoặc quá 15 phút. Nếu trang chỉ ghi ngày giờ mơ hồ, PixelPerch để trống phần đếm ngược.
+- **Cập nhật** trong chi tiết là lúc PixelPerch nhận số liệu, giúp bạn biết số còn mới không. Mỗi kỳ có giờ đặt lại và đếm ngược riêng nếu nguồn cung cấp. Khi thiếu mốc rõ ràng, đồng hồ hiện **—** dù vẫn có thể còn số phần trăm. Bản ghi hết hiệu lực khi tới giờ đặt lại hoặc quá 15 phút.
 - Khi bật mở bằng chuột, rê ra để thu gọn rồi rê lại để tiếp tục đúng chỗ. **Ghim** đưa một kỳ lên thanh thu gọn trong phiên này. Bấm lại hình ghim hoặc chọn **Trợ lý → Đã ghim … ×** để bỏ. Đổi nguồn của thẻ Ứng dụng sẽ bỏ ghim cũ cho thẻ đó.
 
 ![Chi tiết và nút ghim](pictures/ai-quota-details.png)
@@ -60,7 +68,7 @@ Nếu bạn chuyển sang tab tạm, ghim, chuyển cửa sổ hoặc nhóm tab 
 
 ## Đổi giao diện
 
-Mở **Cài đặt → Giao diện**. Rê chuột trên từng mẫu để xem trước thanh thu gọn và bảng mở rộng. Nhấp vào mẫu để áp dụng. Bộ lọc **Tất cả / Sáng / Tối** giúp tìm nhanh một trong 35 chủ đề. Bản cài mới chọn **Sương mai**. Các màu bạn đã tự đặt trong tệp cấu hình vẫn được ưu tiên.
+Mở **Cài đặt → Giao diện**. Rê chuột trên từng mẫu để xem trước thanh thu gọn và bảng mở rộng. Nhấp vào mẫu để áp dụng. Có **75 chủ đề** tích hợp. Bộ lọc **Mới** gom 40 mẫu vừa thêm, gồm 20 sáng và 20 tối. Dùng **Tất cả**, **Sáng** hoặc **Tối** để duyệt theo màu. Dùng mũi tên để chuyển trang. Bản cài mới chọn **Sương mai**. Các màu bạn đã tự đặt trong tệp cấu hình vẫn được ưu tiên.
 
 Cuộn qua bộ chủ đề để chỉnh riêng **Hạn mức AI**. Chọn **Sáng**, **Tự động** theo chủ đề đang dùng hoặc **Tối**. Ngay bên dưới, **Kiểu hiển thị hạn mức** cho phép chọn mặc định **Vòng tròn**, **Thanh ngang** hoặc **5 giờ + 7 ngày**.
 
@@ -68,7 +76,9 @@ Cuộn qua bộ chủ đề để chỉnh riêng **Hạn mức AI**. Chọn **S�
 
 ![Chế độ Tự động với chủ đề Cực quang](pictures/ai-quota-night.png)
 
-[Xem cả 35 chủ đề](pictures/ai-themes.png)
+![Trang đầu bộ chủ đề](pictures/ai-themes.png)
+
+![Một trang trong bộ lọc Mới](pictures/ai-themes-dark.png)
 
 ## Dùng bản cài đặt
 

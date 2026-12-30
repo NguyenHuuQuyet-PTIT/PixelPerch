@@ -2,6 +2,44 @@
 
 What changed in each version of PixelPerch, newest first: the notes of each release on GitHub. The app shows them in Settings, Data & about, What's new.
 
+The setup and portable links in every entry download the [latest PixelPerch AI release](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest). Notes through 1.4.2 describe the [original PixelPerch project](https://github.com/Rover1218/PixelPerch).
+
+# 1.7.0 (2026-12-30)
+
+**PixelPerch AI 1.7.0** đưa giờ đặt lại ngay cạnh phần trăm còn lại của từng kỳ. Bộ sưu tập trong **Cài đặt → Giao diện** có 75 chủ đề, gồm 40 mẫu mới chia đều cho nền sáng và nền tối.
+
+## Which file do I need?
+
+| Máy Windows | Bản cài đặt | Bản chạy trực tiếp |
+|---|---|---|
+| Intel hoặc AMD x64 | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) |
+| ARM64, gồm Snapdragon | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip) |
+
+- Windows 10 phiên bản 2004 trở lên hoặc Windows 11. Nếu dùng bản ZIP, giải nén toàn bộ vào thư mục mới rồi chạy `pixelperch.exe`.
+- Thoát bản gốc trước khi mở PixelPerch AI. Trình cài tạo thư mục và lối tắt riêng. Hai bản dùng chung cơ chế nhận thông báo của Windows. Nếu bản gốc đang giữ quyền này, bản AI sẽ giữ nguyên đăng ký của bản gốc.
+- Các tệp `update.json` và `update-arm64.json` dành cho trình cập nhật. Bản fork dùng khóa ký cập nhật riêng. Các tệp EXE chưa được ký Authenticode.
+
+![Bảng hạn mức với giờ đặt lại của từng kỳ, số liệu minh họa](https://raw.githubusercontent.com/NguyenHuuQuyet-PTIT/PixelPerch/v1.7.0/docs/pictures/ai-quota-both.png)
+
+## Xem giờ đặt lại
+
+- Vào **AI → Hạn mức AI → Cả hai**. Mỗi dịch vụ có thể có hai mốc riêng cho 5 giờ và 7 ngày. Bảng hiển thị giờ địa phương, thêm ngày/tháng nếu khác hôm nay. Bấm vào dịch vụ để xem đếm ngược, giờ nhận số liệu và ghim kỳ bạn cần.
+- Dấu **—** nghĩa là nguồn chưa cung cấp số liệu hoặc thời điểm đủ rõ. **0%** nghĩa là đã hết. Bộ đọc nhận thêm các nhãn đếm ngược tiếng Việt và tiếng Anh, mốc có múi giờ và nhãn tách dòng.
+
+## Kết nối tự động
+
+1. Tại **Web**, chọn một dịch vụ rồi chọn **Đồng bộ → Kết nối → Thư mục tiện ích**. Tải tiện ích đã giải nén trong Chrome, Edge hoặc Brave. Nếu nâng từ 1.6.0 trong cùng thư mục, nạp lại tiện ích để dùng phiên bản 1.4.0.
+2. Đăng nhập, chọn **Bật cả 5** hoặc từng dịch vụ rồi cấp quyền. Giữ trình duyệt mở. **Đồng bộ** hiển thị số dịch vụ đang kết nối cho Web và Hồ sơ app. Bạn vẫn cần trang có số liệu hợp lệ. Tiện ích mở tab nền tạm khi cần cập nhật.
+3. Bên **Ứng dụng**, Codex và Antigravity có thể đọc từ công cụ đã đăng nhập. Claude cần bản ghi phù hợp hoặc kết nối Claude Code. Với Gemini Apps và Grok, có thể bật **Tự đọc app** khi bảng hạn mức Windows hiện rõ, chọn **Dùng Web** nếu dùng chung tài khoản và hạn mức, hoặc kết nối **Hồ sơ app** riêng. Grok chỉ đọc tổng hạn mức tuần.
+
+[Xem hướng dẫn có ảnh và cách ngắt kết nối](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/blob/main/docs/AI-QUOTA.vi.md)
+
+## Chọn giao diện
+
+Chọn **Mới** rồi dùng mũi tên để duyệt từng trang, rê chuột để xem trước. Bạn có thể đặt màu riêng cho bảng hạn mức, chọn dạng vòng tròn, thanh ngang hoặc bảng hai kỳ.
+
+![Bộ lọc giao diện mới](https://raw.githubusercontent.com/NguyenHuuQuyet-PTIT/PixelPerch/v1.7.0/docs/pictures/ai-themes-dark.png)
+
 # 1.6.0 (2026-12-30)
 
 **PixelPerch AI 1.6.0** thêm đồng bộ tự động cho GPT · Codex, Claude, Antigravity, Gemini Apps và Grok. Chọn **Cả hai** để xem hạn mức còn lại trong 5 giờ và 7 ngày trên cùng một bảng. Bản này giữ 35 chủ đề và trình khởi chạy AI của bản trước.
@@ -10,8 +48,8 @@ What changed in each version of PixelPerch, newest first: the notes of each rele
 
 | Máy Windows | Bản cài đặt | Bản chạy trực tiếp |
 |---|---|---|
-| Intel hoặc AMD x64 | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/download/v1.6.0/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/download/v1.6.0/PixelPerch-portable-x64.zip) |
-| ARM64, gồm Snapdragon | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/download/v1.6.0/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/download/v1.6.0/PixelPerch-portable-arm64.zip) |
+| Intel hoặc AMD x64 | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) |
+| ARM64, gồm Snapdragon | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip) |
 
 - Windows 10 phiên bản 2004 trở lên hoặc Windows 11. Nếu dùng bản ZIP, giải nén toàn bộ vào thư mục mới rồi chạy `pixelperch.exe`.
 - Thoát bản gốc trước khi mở PixelPerch AI. Trình cài tạo thư mục và lối tắt riêng. Hai bản dùng chung cơ chế nhận thông báo của Windows. Nếu bản gốc đang giữ quyền này, bản AI sẽ giữ nguyên đăng ký của bản gốc.
@@ -43,8 +81,8 @@ What changed in each version of PixelPerch, newest first: the notes of each rele
 
 | Máy Windows | Bản cài đặt | Bản chạy trực tiếp |
 |---|---|---|
-| Intel hoặc AMD x64 | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/download/v1.5.0/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/download/v1.5.0/PixelPerch-portable-x64.zip) |
-| ARM64, gồm Snapdragon | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/download/v1.5.0/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/download/v1.5.0/PixelPerch-portable-arm64.zip) |
+| Intel hoặc AMD x64 | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) |
+| ARM64, gồm Snapdragon | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip) |
 
 - Windows 10 phiên bản 2004 trở lên hoặc Windows 11. Nếu dùng bản ZIP, giải nén toàn bộ vào thư mục mới rồi chạy `pixelperch.exe`.
 - Thoát bản gốc trước khi mở PixelPerch AI. Trình cài tạo thư mục và lối tắt riêng. Hai bản dùng chung cơ chế nhận thông báo của Windows. Nếu bản gốc đang giữ quyền này, bản AI sẽ giữ nguyên đăng ký của bản gốc.
@@ -78,8 +116,8 @@ What changed in each version of PixelPerch, newest first: the notes of each rele
 ## Which file do I need?
 | Your PC | Setup (recommended) | Portable, without installing |
 |---|---|---|
-| **Windows 11 or 10**, Intel or AMD (most PCs) | [PixelPerch-Setup.exe](https://github.com/Rover1218/PixelPerch/releases/download/v1.4.2/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/Rover1218/PixelPerch/releases/download/v1.4.2/PixelPerch-portable-x64.zip) |
-| **Windows on ARM** (Snapdragon) | [PixelPerch-Setup-arm64.exe](https://github.com/Rover1218/PixelPerch/releases/download/v1.4.2/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/Rover1218/PixelPerch/releases/download/v1.4.2/PixelPerch-portable-arm64.zip) |
+| **Windows 11 or 10**, Intel or AMD (most PCs) | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) |
+| **Windows on ARM** (Snapdragon) | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip) |
 
 - **Not sure?** Take `PixelPerch-Setup.exe`. Your processor is named in Windows Settings, System, About.
 - **Already have PixelPerch?** You don't need to download anything: click **Update** when it shows in the island.
@@ -118,8 +156,8 @@ What changed in each version of PixelPerch, newest first: the notes of each rele
 ## Which file do I need?
 | Your PC | Setup (recommended) | Portable, without installing |
 |---|---|---|
-| **Windows 11 or 10**, Intel or AMD (most PCs) | [PixelPerch-Setup.exe](https://github.com/Rover1218/PixelPerch/releases/download/v1.4.1/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/Rover1218/PixelPerch/releases/download/v1.4.1/PixelPerch-portable-x64.zip) |
-| **Windows on ARM** (Snapdragon) | [PixelPerch-Setup-arm64.exe](https://github.com/Rover1218/PixelPerch/releases/download/v1.4.1/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/Rover1218/PixelPerch/releases/download/v1.4.1/PixelPerch-portable-arm64.zip) |
+| **Windows 11 or 10**, Intel or AMD (most PCs) | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) |
+| **Windows on ARM** (Snapdragon) | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip) |
 
 - **Not sure?** Take `PixelPerch-Setup.exe`. Your processor is named in Windows Settings, System, About.
 - **Already have PixelPerch?** You don't need to download anything: click **Update** when it shows in the island.
@@ -200,8 +238,8 @@ What changed in each version of PixelPerch, newest first: the notes of each rele
 ## Which file do I need?
 | Your PC | Setup (recommended) | Portable, without installing |
 |---|---|---|
-| **Windows 11 or 10**, Intel or AMD (most PCs) | [PixelPerch-Setup.exe](https://github.com/Rover1218/PixelPerch/releases/download/v1.4.0/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/Rover1218/PixelPerch/releases/download/v1.4.0/PixelPerch-portable-x64.zip) |
-| **Windows on ARM** (Snapdragon) | [PixelPerch-Setup-arm64.exe](https://github.com/Rover1218/PixelPerch/releases/download/v1.4.0/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/Rover1218/PixelPerch/releases/download/v1.4.0/PixelPerch-portable-arm64.zip) |
+| **Windows 11 or 10**, Intel or AMD (most PCs) | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) |
+| **Windows on ARM** (Snapdragon) | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip) |
 
 - **Not sure?** Take `PixelPerch-Setup.exe`. Your processor is named in Windows Settings, System, About.
 - **Already have PixelPerch?** You don't need to download anything: click **Update** when it shows in the island.
@@ -508,7 +546,7 @@ Fixes for the dock:
 
 The same app as 1.1.3 with a new version number. Nothing else has changed.
 
-Coming from 1.1.2 or older? You also get the fixes of [1.1.3](https://github.com/Rover1218/PixelPerch/releases/tag/v1.1.3): the Bluetooth, Wi-Fi and night light switches in Quick Controls, and notifications that are no longer read once their tab is off.
+Coming from 1.1.2 or older? You also get the fixes of [1.1.3](#113-2026-12-08): the Bluetooth, Wi-Fi and night light switches in Quick Controls, and notifications that are no longer read once their tab is off.
 
 **New here?** Download `PixelPerch-Setup.exe` below and open it. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**. **Already have it?** Click **Update** in the island.
 

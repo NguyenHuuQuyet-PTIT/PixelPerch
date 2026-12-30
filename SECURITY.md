@@ -2,10 +2,10 @@
 
 ## Supported versions
 
-Only the latest version of PixelPerch gets fixes, on GitHub and in the
-Microsoft Store. Installed copies update themselves, so please check that a
-problem is still there in the
-[latest release](https://github.com/Rover1218/PixelPerch/releases/latest).
+For **PixelPerch AI**, check whether the problem still occurs in the
+[latest release of this fork](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest). The original PixelPerch project
+distributes separate builds on GitHub and in the Microsoft Store. The
+reporting instructions below refer to that upstream project.
 
 ## Reporting a problem
 

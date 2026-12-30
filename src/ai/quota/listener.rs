@@ -40,6 +40,21 @@ pub(super) fn request(provider: Provider, feed: Feed, force: bool) -> bool {
     std::env::current_exe().is_ok_and(|exe| notify(&event(&channel(&exe, feed), provider, force)))
 }
 
+/// Look for a live browser subscription without waking it, opening a site or
+/// treating yesterday's cached report as evidence of an active connection.
+pub(super) fn subscriptions(exe: &Path, feed: Feed) -> u8 {
+    let base = channel(exe, feed);
+    let mut mask = 0;
+    for provider in PROVIDERS {
+        let name = HSTRING::from(event(&base, provider, false));
+        if let Ok(raw) = unsafe { OpenEventW(EVENT_MODIFY_STATE, false, &name) } {
+            let _owner = unsafe { OwnedHandle::from_raw_handle(raw.0) };
+            mask |= 1 << provider as usize;
+        }
+    }
+    mask
+}
+
 fn updated(exe: &Path, provider: Provider, feed: Feed) -> String {
     format!("{}.{}.updated", channel(exe, feed), provider.name())
 }
@@ -283,6 +298,10 @@ mod tests {
         assert_eq!(w.recv_timeout(wait).unwrap()["ready"], true);
         let (mut app, a) = start("profile");
         assert_eq!(a.recv_timeout(wait).unwrap()["ready"], true);
+        let expected = (1 << Provider::Gemini as usize) | (1 << Provider::Claude as usize);
+        assert_eq!(subscriptions(&path, Feed::Web), expected);
+        assert_eq!(subscriptions(&path, Feed::Profile), expected);
+        assert!(w.try_recv().is_err() && a.try_recv().is_err());
         let (mut conflict, c) = start("web");
         assert_eq!(c.recv_timeout(wait).unwrap()["ready"], false);
         exit(&mut conflict);
@@ -297,11 +316,14 @@ mod tests {
         );
         drop(web.stdin.take());
         exit(&mut web);
+        assert_eq!(subscriptions(&path, Feed::Web), 0);
+        assert_eq!(subscriptions(&path, Feed::Profile), expected);
         assert!(!ask(Feed::Web, Provider::Claude, false));
         assert!(ask(Feed::Profile, Provider::Claude, false));
         assert_eq!(a.recv_timeout(wait).unwrap()["provider"], "claude");
         stop(&path);
         exit(&mut app);
+        assert_eq!(subscriptions(&path, Feed::Profile), 0);
         assert!(!ask(Feed::Profile, Provider::Gemini, true));
     }
 }

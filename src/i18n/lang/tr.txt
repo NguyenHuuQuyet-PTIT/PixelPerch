@@ -924,3 +924,45 @@ Profile	Profil
 App profile	Uygulama profili
 Both	İkisi
 5 h + 7 d	5 sa. + 7 gün
+Glacier	Buzul
+Bamboo	Bambu
+Dawn	Şafak
+Lotus	Lotus
+Iris	Süsen
+Sapphire	Safir
+Emerald	Zümrüt
+Amber	Kehribar
+Ruby	Yakut
+Amethyst	Ametist
+Sky	Gökyüzü
+Seafoam	Deniz köpüğü
+Citrus	Narenciye
+Coral	Mercan
+Orchid	Orkide
+Denim	Kot
+Moss	Yosun
+Maple	Akçaağaç
+Velvet	Kadife
+Dusk	Alacakaranlık
+Porcelain	Porselen
+Sage	Adaçayı
+Dune	Kumul
+Peach	Şeftali
+Haze	Pus
+Slate	Kayrak
+Pine	Çam
+Cocoa	Kakao
+Wine	Şarap
+Twilight	Akşam
+Ice	Buz
+Lime	Misket limonu
+Ivory	Fildişi
+Poppy	Gelincik
+Silver	Gümüş
+Cobalt	Kobalt
+Firefly	Ateş böceği
+Copper	Bakır
+Flame	Alev
+Onyx	Oniks
+New	Yeni
+Keep your browser open for automatic updates.	Otomatik güncellemeler için tarayıcınızı açık tutun.

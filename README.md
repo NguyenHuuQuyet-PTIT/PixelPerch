@@ -1,6 +1,6 @@
 # PixelPerch AI for Windows
 
-[**Download for Intel or AMD x64**](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) · [**Windows ARM64**](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) · [**All releases**](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases)
+[**Download for Intel or AMD x64**](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) · [**Windows ARM64**](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) · [**Latest release**](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest)
 
 Prefer a portable copy? Download the [x64 ZIP](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) or [ARM64 ZIP](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip).
 
@@ -10,8 +10,10 @@ to the collapsed island. Choose **← Overview** to see all five providers,
 or **Assistants** to use the original launcher.
 
 Choose **Both** to compare the 5-hour and weekly allowances side by side.
-Click the pin beside either period. A dash means the service has no current
-reading for that period. Only a reported zero is shown as **0%**.
+Each period shows the remaining percentage and its next reset in local time.
+Later dates include the day and month. A dash means the reading or reset
+time is unavailable. Only a reported zero is shown as **0%**. Pin either
+period, or open a service for its countdown and last update time.
 
 For automatic Web readings choose **Web → a service → Sync → Connect**.
 Load the included extension in Chrome, Edge or Brave, enable the sites you
@@ -31,22 +33,27 @@ profile. Each card labels its source. This does not read data from a phone.
 ![Quota dashboard with illustrative readings](docs/pictures/ai-quota.png)
 
 <details>
-<summary>35 themes and three quota layouts</summary>
+<summary>75 themes and three quota layouts</summary>
 
-Choose **Settings → Appearance** to preview 24 new themes and the 11 classic
-themes. Filter by light or dark, pick a separate quota palette, and switch
+Choose **Settings → Appearance → New** to preview 40 new themes alongside
+the existing 35. Filter by light or dark, pick a separate quota palette, and switch
 between rings, bars and a two-period table. New installations start with Mist.
 
-![Both periods with sample data](docs/pictures/ai-quota-both.png)\n![Bar layout with sample data](docs/pictures/ai-quota-bars.png)
+![Both periods with sample data](docs/pictures/ai-quota-both.png)
+![Bar layout with sample data](docs/pictures/ai-quota-bars.png)
 ![Automatic palette with the Aurora theme](docs/pictures/ai-quota-night.png)
-![The full theme gallery](docs/pictures/ai-themes.png)
+![First page of the theme gallery](docs/pictures/ai-themes.png)
+![Browsing new themes](docs/pictures/ai-themes-dark.png)
 
 </details>
 
 <details>
 <summary>Pinning and Web sources</summary>
 
-![Choose a source per app](docs/pictures/ai-sync-sources.png)\n![Connect your browser](docs/pictures/ai-sync-browser.png)\n![Pinning an individual window, sample data](docs/pictures/ai-quota-details.png)
+![Choose a source per app](docs/pictures/ai-sync-sources.png)
+![Connect your browser](docs/pictures/ai-sync-browser.png)
+![Active Web and App profile connections, sample data](docs/pictures/ai-sync-connected.png)
+![Pinning an individual window, sample data](docs/pictures/ai-quota-details.png)
 ![Web view with all five providers, sample data](docs/pictures/ai-quota-web.png)
 
 </details>
@@ -68,12 +75,16 @@ python scripts/package-ai.py
 
 Extract `dist/PixelPerch-portable-x64.zip` to its own writable folder.
 Exit any running copy first. The portable configuration uses Vietnamese
-and leaves updates and startup at sign-in disabled. The upstream downloads
-and Store links in the original README below do not include this feature.
+and leaves updates and startup at sign-in disabled.
 
 ---
 
-## Original PixelPerch project by Rover1218
+## Features from [PixelPerch by Rover1218](https://github.com/Rover1218/PixelPerch)
+
+The following guide covers features inherited from the original project.
+Download buttons here point to the latest **PixelPerch AI** build.
+The original Microsoft Store edition has its own update channel and does
+not include this fork’s quota dashboard.
 
 <div align="center">
 
@@ -83,14 +94,14 @@ and Store links in the original README below do not include this feature.
 
 **A Dynamic Island, a glass dock, and its own Start, Search and Alt+Tab for Windows 11 and 10.<br>One 3 MB file, written in Rust.**
 
-[![Latest release](https://img.shields.io/github/v/release/Rover1218/PixelPerch)](https://github.com/Rover1218/PixelPerch/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/NguyenHuuQuyet-PTIT/PixelPerch)](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Rover1218/PixelPerch?style=flat&color=EAB308)](https://github.com/Rover1218/PixelPerch/stargazers)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 ![Windows 11 and 10, x64 and ARM64](https://img.shields.io/badge/Windows-11%20%7C%2010%20%C2%B7%20x64%20%7C%20ARM64-0078D4)
 [![Discord](https://img.shields.io/badge/Discord-join%20us-5865F2?logo=discord&logoColor=white)](https://discord.gg/wv94T8DtTW)
 [![CodeRabbit reviews](https://img.shields.io/coderabbit/prs/github/Rover1218/PixelPerch?label=CodeRabbit%20reviews&color=FF570A)](https://www.coderabbit.ai)
 
-### [⬇ Download](https://github.com/Rover1218/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) · [Microsoft Store](https://apps.microsoft.com/detail/9P2959VB9726) · [What's new](https://github.com/Rover1218/PixelPerch/releases/latest)
+### [⬇ PixelPerch AI x64](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) · [ARM64](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) · [What's new](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest)
 
 ![Start opens from the dock, Search finds an app as it is typed, live windows glide past with Alt+Tab, and the island opens with music and a reminder](docs/pictures/film.webp)
 
@@ -123,20 +134,7 @@ New in 1.4.2: **[Start, Search and Alt+Tab](#its-own-start-search-and-alttab)**.
 
 <a href="https://discord.gg/wv94T8DtTW"><img src="docs/pictures/discord.png" alt="Join our Discord: get help, show your desktop, and build PixelPerch with us"></a>
 
-> **Free here on GitHub, forever.** The Microsoft Store version costs a one-time
-> **1.99 USD**. It is the same app with the same features and the same updates.
-> The price is for the convenience: Microsoft checks and signs it, so Windows
-> shows no warning, and the Store updates it for you.
->
-> **The only official downloads are here on GitHub and in the Microsoft Store.**
-> Other websites aren't ours.
->
-> **On an older version?** Please update to 1.4.2. Versions before 1.4.1 have two
-> security problems that are fixed since.
->
-> **Updates come about once a week.** Issues and pull requests are looked at every
-> 7 days. The [latest release](https://github.com/Rover1218/PixelPerch/releases/latest)
-> is always the main, stable one.
+> For the current Windows builds and release notes, see the [latest PixelPerch AI release](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest).
 
 ## Contents
 
@@ -148,14 +146,13 @@ New in 1.4.2: **[Start, Search and Alt+Tab](#its-own-start-search-and-alttab)**.
 
 ## Install
 
-There are two ways. Pick one, not both: only one copy runs at a time, and each
-has its own settings.
+Choose the installer or portable ZIP for your processor. Exit other copies
+before starting PixelPerch AI. Windows 10 requires version 2004 or later.
 
-| Your PC | What to take |
-|---|---|
-| Windows 11 | the Microsoft Store, or [PixelPerch-Setup.exe](https://github.com/Rover1218/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) |
-| Windows 11 on ARM (Snapdragon) | [PixelPerch-Setup-arm64.exe](https://github.com/Rover1218/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) |
-| Windows 10, version 2004 or later | the same two: the Microsoft Store, or [PixelPerch-Setup.exe](https://github.com/Rover1218/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) |
+| Windows 10 or 11 | Installer | Portable |
+|---|---|---|
+| Intel or AMD x64 | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) |
+| ARM64 (Snapdragon) | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip) |
 
 <details>
 <summary><b>What is different on Windows 10 and ARM64?</b></summary>
@@ -170,20 +167,11 @@ has its own settings.
 
 </details>
 
-### From the Microsoft Store (1.99 USD)
+### With the setup file
 
-Open [PixelPerch in the Microsoft Store](https://apps.microsoft.com/detail/9P2959VB9726)
-and click **Get** or **Install**. Windows shows no warning, and the Store keeps
-it up to date.
-
-### With the setup file (free)
-
-1. Download
-   [PixelPerch-Setup.exe](https://github.com/Rover1218/PixelPerch/releases/latest/download/PixelPerch-Setup.exe)
-   (on ARM: [PixelPerch-Setup-arm64.exe](https://github.com/Rover1218/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe))
-   and open it.
-2. Windows may say "Windows protected your PC", because the file isn't signed
-   with a paid certificate. Click **More info**, then **Run anyway**.
+1. Download the installer for your processor from the table above.
+2. Open it. Windows may display a warning because the installer is not
+   Authenticode signed.
 3. Choose a folder if you want another one, and click **Install**.
 4. Windows asks for permission once. Say **Yes** if you want notifications in
    the island. With **No**, everything else still works, and you can allow it
@@ -214,11 +202,10 @@ altogether, as it does with most small unsigned apps.
 
 ### Portable, without installing
 
-Download
-[PixelPerch-portable-x64.zip](https://github.com/Rover1218/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip)
-(on ARM: [PixelPerch-portable-arm64.zip](https://github.com/Rover1218/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip)),
-unzip it anywhere and open `pixelperch.exe` inside. It is the same app: its
-settings stay in a `data` folder beside it, and updates replace it where it is.
+Extract the whole ZIP from the table above into a new writable folder,
+then open `pixelperch.exe` inside. Keep the companion files with the app.
+Settings stay in `data` alongside it. The portable copy starts with
+automatic update checks disabled.
 
 ## The island
 
@@ -412,34 +399,27 @@ open it.
 
 ## Updates
 
-A new version comes about once a week, when there is something to fix or add.
-It is the same for both; the Store's can be a few days later, because
-Microsoft checks each one first.
-
-**From the Microsoft Store:** the Store updates it.
-
-**With the setup file:** PixelPerch looks for a new version here on GitHub
-every hour. When there is one, an **Update** button shows in the island.
-One click puts it in place, and your settings stay. Nothing is installed without that click, and only
-updates signed with this project's own key are accepted.
-
-To look right now: **Settings, Data & about**. To switch it off: **Settings,
-General**.
+PixelPerch AI checks the [latest GitHub release](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest) for your
+processor every hour when automatic checks are on. If a newer signed
+update is ready, click **Update** in the island to install it and keep
+your settings. Use **Settings → Data & about** to check now or
+**Settings → General** to change automatic checks.
 
 ## Uninstall
 
-**Windows Settings, Apps, Installed apps, PixelPerch, Uninstall.** You can keep
-your settings and history, or delete them too. The copy from the Store always
-takes them with it, screenshots too, so copy the ones you want to keep first.
+Open **Windows Settings → Apps → Installed apps → PixelPerch AI → Uninstall**.
+You can keep your settings and history or delete them too.
 
 ## What goes online
 
-Only this. There is no account and no tracking, and nothing about you or your
-files is sent.
+PixelPerch has no account of its own. Optional quota integrations use the
+accounts you’ve signed in to with each service.
 
 | Service | When | What it gets |
 |---|---|---|
-| GitHub | only with the setup file's copy: every hour, with "Look for updates" on | a request for the newest version |
+| GitHub | on a manual check or every hour when automatic checks are enabled | the request for the latest update for your processor |
+| OpenAI and Google | when checking signed-in Codex or Antigravity limits | a usage request from the installed tool |
+| AI sites you enable | when enabling a site, refreshing, opening the quota view or tracking a pin | a normal signed-in visit in your browser to read available limits |
 | Open-Meteo | in the Widgets tab, once you typed a place | that place |
 | Wallhaven, Picsum, Bing | in the Wallpapers tab, and once a day with "Daily" on | the section you look at |
 | LRCLIB | while music plays, with "Synced lyrics" on (off at first) | the song's title and artist |
@@ -459,8 +439,7 @@ screen time for longer now than the backup says, that stays. Keep the file safe:
 anyone who has it can read the notes in it.
 
 Everything is in the `data` folder next to `pixelperch.exe`. Unless you chose
-another folder, that is `%LOCALAPPDATA%\Programs\PixelPerch\data`. The copy from
-the Store has a folder of its own, which **Settings, Data & about** opens.
+another folder, the installer uses `%LOCALAPPDATA%\Programs\PixelPerch AI\data`.
 
 | What | Where |
 |---|---|
@@ -514,7 +493,7 @@ you did, what happened, and your Windows version.
 You need [Rust](https://rustup.rs) with the Visual Studio C++ build tools.
 
 ```powershell
-git clone https://github.com/Rover1218/PixelPerch
+git clone https://github.com/NguyenHuuQuyet-PTIT/PixelPerch
 cd PixelPerch
 cargo test
 cargo build --release

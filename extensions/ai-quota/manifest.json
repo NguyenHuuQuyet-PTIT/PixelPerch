@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PixelPerch · AI quota",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAk37Siz+dSOm1xaXy2GD/v8/GfeVbCU4oTKxrC/JiqSjRbi0D9lYcneI1duIkdpp3s+g0ZAjsHgS4uueBqdbfy7t55nyhxVUZ0M3xmXTUpr0RfP1kgwgsb1FFzxgMgyB+XYaxywKnDSXeKCPWzm2v1CwUc1W/GLTTim/1NryLLRzl/pNsxLeFTthL081Hba7sevr5OqQboB06h451loGYUuyn0nTxSoi6ZJQiHUvBTEja+FXZ9in6URnY6adzNmdIjsIkIPpgMm6P873QlDjw4V2HprVLk5A1t9Hpw/Qxy0XhunxdaiiwRhnhHPcE+dwco3TJCe17k6PAd1OBdvGIHQIDAQAB",
   "description": "Sync AI usage limits with PixelPerch on this PC. Each provider is optional.",
   "permissions": ["activeTab", "scripting", "nativeMessaging", "storage", "alarms"],

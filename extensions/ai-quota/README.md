@@ -1,6 +1,6 @@
 # PixelPerch · AI quota
 
-Optional Manifest V3 companion for PixelPerch AI 1.6.0 on Windows. Supports
+Optional Manifest V3 companion for [PixelPerch AI](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest) 1.7.0 on Windows. Supports
 ChatGPT / Codex, Claude, Antigravity, Gemini Apps and the Grok weekly total.
 The interface follows the browser language (Vietnamese or English).
 [Hướng dẫn có ảnh](../../docs/AI-QUOTA.vi.md)

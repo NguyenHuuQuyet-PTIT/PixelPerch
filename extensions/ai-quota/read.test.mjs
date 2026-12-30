@@ -91,7 +91,7 @@ test('Claude session and all-model weekly limits exclude other models and credit
   assert.equal(read(claude, 'Weekly limits\nFable only\n50% used'), null);
 });
 
-test('Codex preserves split left labels, absolute resets are left unknown', () => {
+test('Codex preserves split left labels and avoids guessing bare clock resets', () => {
   const text = 'Balance\n5‑hour usage limit\n72%\nleft\nResets 1:30 PM\nWeekly usage limit\n99.95% remaining\nCode review\n22% used';
   assert.deepEqual(read(codex, text), { provider: 'codex', limits: [
     { minutes: 300, left: 72, label: '' }, { minutes: 10080, left: 99.95, label: '' },
@@ -173,6 +173,66 @@ test('Vietnamese labels, decimal comma, non-breaking spaces and explicit countdo
     { minutes: 300, left: 67.8, reset: now + 125 * 60, label: '' }, { minutes: 10080, left: 60, label: '' },
   ]);
   assert.equal(read(codex, 'Giới hạn sử dụng trong 5 giờ\n42% còn lại').limits[0].left, 42);
+});
+
+test('explicit reset offsets and seconds are interpreted identically across all five sites', () => {
+  // 2026-12-29 14:00 UTC. Use a matching on-screen period and percentage.
+  const pairs = [
+    [codex, '5h: 83% left • Resets at 2026-12-29T16:30:00.000Z', 9000],
+    [claude, 'Current session\nResets Dec 29, 2026 at 4:30 PM UTC\n17% used', 9000],
+    [agy, 'Gemini Models\n5-hour limit\n83% remaining\nReset: 2026-12-29 22:15 +05:45', 9000],
+    [gemini, '5 giờ\nCòn lại 83%\nĐặt lại lúc 23:30 ngày 29/12/2026 GMT+7', 9000],
+    [gemini, '5 giờ\nCòn lại 83%\nĐặt lại vào ngày 29/12/2026 lúc 23:30 UTC+07:00', 9000],
+    [grok, 'Weekly SuperGrok Limit\n17% of total Resets December 29, 2026 at 11:30 am UTC-5', 9000],
+    [codex, '5h • 83% left · Next reset in 01:04:20', 3860],
+    [claude, 'Current session\nResets in 33 seconds\n17% used', 33],
+    [claude, 'Current session\nResets in\n2 hours and 30 minutes\n17% used', 9000],
+    [gemini, '5 giờ\nCòn lại 83%\nĐặt lại sau\n2 giờ, 30 phút', 9000],
+    [gemini, '5 giờ\nCòn lại 83% · Sẽ đặt lại sau 1 giờ 4 phút 20 giây', 3860],
+    [grok, 'Weekly SuperGrok Limit: 17% used, resets in 1d3h5m7s', 97507],
+  ];
+  for (const [url, text, delta] of pairs) {
+    const row = read(url, text, [panel(text, 'Usage limits')])?.limits[0];
+    assert.equal(row?.left, 83, text);
+    assert.equal(row?.reset, now + delta, text);
+  }
+});
+
+test('use a unique visible time element only when tied to the reset label', () => {
+  const text = '5h\n83% left\nResets at 4:30 PM';
+  const time = (clock, date, show = true) => ({
+    innerText: clock, checkVisibility: () => show,
+    getAttribute: k => k === 'datetime' ? date : null,
+  });
+  const withTimes = (...times) => {
+    const scope = panel(text);
+    scope.querySelectorAll = selector => selector === 'time[datetime]' ? times : [];
+    return read(codex, text, [scope]).limits[0].reset;
+  };
+  const valid = time('4:30 PM', '2026-12-29T16:30:00Z');
+  assert.equal(withTimes(valid), now + 9000);
+  assert.equal(withTimes(time('Resets at 4:30 PM', '2026-12-29T16:30:00Z')), now + 9000);
+  assert.equal(withTimes(time('4:30 PM', '2026-12-29T16:30:00Z', false)), undefined);
+  assert.equal(withTimes(time('Updated', '2026-12-29T16:30:00Z')), undefined);
+  assert.equal(withTimes(valid, time('4:30 PM', '2026-12-29T16:45:00Z')), undefined);
+  assert.equal(withTimes(time('4:30 PM', '2026-12-29T16:30:00')), undefined);
+});
+
+test('do not invent a date or zone, use an out-of-period time or normalize invalid clocks', () => {
+  for (const body of [
+    'tomorrow at 9 AM', '14:30 UTC', '12/29/2026 14:30 UTC', 'Dec 29, 2026 4:30 PM',
+    '2026-12-29T15:00', '2026-12-29T15:00:00+14:01', '2026-12-29T13:59:59Z',
+    '2026-12-29T19:00:01Z', '2026-12-29 14:60 UTC', '2026-12-29 14:30 UTC+0:60',
+    'in 4 hours', 'in 4h 60m', 'in 00:05', 'in 00:65:00', 'in 1m 60s', 'in 0s',
+  ]) {
+    const value = read(codex, '5h\n83% left\nResets ' + body).limits[0];
+    assert.deepEqual(value, { minutes: 300, label: '', left: 83 }, body);
+  }
+  const malformed = '5h\n83% left\nResets 2026-11-59T14:30Z';
+  assert.equal(read(codex, malformed).limits[0].reset, undefined);
+  assert.equal(read(codex, '5h\n83% left\nResets in 1h 0m\nResets at 2026-12-29T16:30:00Z'), null);
+  assert.equal(read(codex, '5h\n83% left · Resets in 1h 0m 2% left'), null);
+  assert.equal(read(grok, 'Weekly SuperGrok Limit: 17% used\nResets in 10m\nResets in 20m'), null);
 });
 
 test('Antigravity keeps each named group separate, with no raw text copied', () => {

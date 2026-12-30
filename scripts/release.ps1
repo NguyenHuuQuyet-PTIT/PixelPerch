@@ -6,8 +6,8 @@
 #
 # Needs the private key made by make-keys.ps1, and for -Publish the GitHub
 # CLI (gh), signed in. Installed copies find the release within an hour.
-# Since 1.4.0 always with -Arm64: ARM copies look for update-arm64.json in the
-# newest release, and find no update in one without it.
+# Publishing always includes both architectures, so every latest download
+# link and both update feeds work. Use -Arm64 for local builds of both too.
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
     [string]$Notes = '',
@@ -60,7 +60,7 @@ try {
     Step 'Build' { Build-Small x86_64-pc-windows-msvc }
     # x64's files have the names they always had: installed copies fetch those.
     $kinds = @(@{ Name = 'x64'; End = ''; Exe = 'target\x86_64-pc-windows-msvc\release\pixelperch.exe' })
-    if ($Arm64) {
+    if ($Arm64 -or $Publish) {
         Step 'Build for ARM64' { Build-Small aarch64-pc-windows-msvc }
         $kinds += @{ Name = 'arm64'; End = '-arm64'; Exe = 'target\aarch64-pc-windows-msvc\release\pixelperch.exe' }
     }
@@ -83,13 +83,14 @@ try {
     Write-Host "Ready: $($files -join ', ')"
 
     if (-not $Publish) { return }
+    $text = Join-Path $dist 'notes.md'
+    [IO.File]::WriteAllText($text, $(if ($Notes) { $Notes } else { "PixelPerch $Version" }))
+    Step 'Release links' { python scripts\check-release-links.py --notes $text --assets @files }
     if (git status --porcelain) {
         Step 'Commit' { git commit -q -m "chore: release $Version" -- Cargo.toml Cargo.lock CHANGELOG.md }
     }
     Step 'Tag' { git tag "v$Version" }
     Step 'Push' { git push origin HEAD "v$Version" }
     # All files at once: "latest" must never have one without the others.
-    $text = Join-Path $dist 'notes.md'
-    [IO.File]::WriteAllText($text, $(if ($Notes) { $Notes } else { "PixelPerch $Version" }))
     Step 'Release' { & $Gh release create "v$Version" @files --repo NguyenHuuQuyet-PTIT/PixelPerch --title "PixelPerch AI $Version" --notes-file $text --latest }
 } finally { Pop-Location }

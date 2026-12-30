@@ -26,7 +26,7 @@ You need Windows 11 or 10, [Rust](https://rustup.rs) and the Visual Studio C++ b
 tools.
 
 ```powershell
-git clone https://github.com/Rover1218/PixelPerch
+git clone https://github.com/NguyenHuuQuyet-PTIT/PixelPerch
 cd PixelPerch
 cargo test
 cargo build --release

@@ -343,7 +343,7 @@ fn wallpaper_theme() -> Theme {
 }
 
 /// Stable identifiers keep existing preferences and user overrides intact.
-pub const GALLERY: [&str; 24] = [
+pub const GALLERY: [&str; 64] = [
     "mist",
     "mint",
     "sakura",
@@ -368,7 +368,50 @@ pub const GALLERY: [&str; 24] = [
     "carbon",
     "linen",
     "neon",
+    "glacier",
+    "bamboo",
+    "dawn",
+    "lotus",
+    "iris",
+    "sapphire",
+    "emerald",
+    "amber",
+    "ruby",
+    "amethyst",
+    "sky",
+    "seafoam",
+    "citrus",
+    "coral",
+    "orchid",
+    "denim",
+    "moss",
+    "maple",
+    "velvet",
+    "dusk",
+    "porcelain",
+    "sage",
+    "dune",
+    "peach",
+    "haze",
+    "slate",
+    "pine",
+    "cocoa",
+    "wine",
+    "twilight",
+    "ice",
+    "lime",
+    "ivory",
+    "poppy",
+    "silver",
+    "cobalt",
+    "firefly",
+    "copper",
+    "flame",
+    "onyx",
 ];
+
+/// First entry of the latest collection in the gallery.
+pub const NEW_THEMES_START: usize = 24;
 
 fn builtin_themes() -> [(&'static str, Theme); 11 + GALLERY.len()] {
     let palette = |tint: u32, text: u32, subtext: u32, accent: u32| {
@@ -437,6 +480,46 @@ fn builtin_themes() -> [(&'static str, Theme); 11 + GALLERY.len()] {
         (GALLERY[21], contrast(0x08090E, 0xFFFFFF, 0xD9E6EB, 0xF5DA60)), // Carbon
         (GALLERY[22], contrast(0xFFFAF1, 0x351B22, 0x603540, 0x971A36)), // Linen
         (GALLERY[23], contrast(0x140D23, 0xFCF7FF, 0xE9D7FF, 0x6EFF83)), // Neon
+        (GALLERY[24], palette(0xD4F0FF, 0x102942, 0x345570, 0x0053AC)), // Glacier
+        (GALLERY[25], palette(0xDBF3CB, 0x172E19, 0x355739, 0x315E28)), // Bamboo
+        (GALLERY[26], palette(0xFFE5C2, 0x3F2129, 0x78453B, 0xA1325A)), // Dawn
+        (GALLERY[27], palette(0xFADCEA, 0x431838, 0x73405B, 0x973783)), // Lotus
+        (GALLERY[28], palette(0xE1DFFF, 0x1F2151, 0x4A467E, 0x493ED2)), // Iris
+        (GALLERY[29], palette(0x112759, 0xE5F4FF, 0xAFCDFF, 0x58D9FF)), // Sapphire
+        (GALLERY[30], palette(0x06392D, 0xEDFFF2, 0xA8EACA, 0x59FFB7)), // Emerald
+        (GALLERY[31], palette(0x422605, 0xFFF8DF, 0xF5D7A4, 0xFFC952)), // Amber
+        (GALLERY[32], palette(0x470F27, 0xFFF0F2, 0xFAC2D3, 0xFF678B)), // Ruby
+        (GALLERY[33], palette(0x331855, 0xF9F0FF, 0xD7BCFF, 0xC594FF)), // Amethyst
+        (GALLERY[34], palette(0xD0E6FF, 0x142C50, 0x3B5379, 0x1454CF)), // Sky
+        (GALLERY[35], palette(0xCFF7F4, 0x0C363B, 0x28575C, 0x046A7A)), // Seafoam
+        (GALLERY[36], palette(0xFFF7BC, 0x35300A, 0x625220, 0x717206)), // Citrus
+        (GALLERY[37], palette(0xFFDCD5, 0x421922, 0x77383E, 0xC43D26)), // Coral
+        (GALLERY[38], palette(0xF7DEFF, 0x40154B, 0x71427F, 0xA11BBD)), // Orchid
+        (GALLERY[39], palette(0x173150, 0xE8F3FF, 0xB3D4F2, 0xFFD898)), // Denim
+        (GALLERY[40], palette(0x253916, 0xF1FFDC, 0xD0E8A8, 0xD7FA67)), // Moss
+        (GALLERY[41], palette(0x4A2112, 0xFFF4DA, 0xF9CCAF, 0xFFAD40)), // Maple
+        (GALLERY[42], palette(0x3C1225, 0xFFEAE1, 0xE8B7BC, 0xFFC385)), // Velvet
+        (GALLERY[43], palette(0x302043, 0xFFF3F0, 0xE7CCD9, 0xFF9385)), // Dusk
+        (GALLERY[44], palette(0xEBF6F1, 0x102C43, 0x36546F, 0x224897)), // Porcelain
+        (GALLERY[45], palette(0xDBE8DD, 0x1D3126, 0x405B53, 0x505F2A)), // Sage
+        (GALLERY[46], palette(0xF4E6CB, 0x3D291C, 0x6C4C3B, 0x8D4C21)), // Dune
+        (GALLERY[47], palette(0xFFDFC9, 0x45262A, 0x6B484A, 0x9F385F)), // Peach
+        (GALLERY[48], palette(0xE9E1ED, 0x2C2440, 0x554967, 0x5D428F)), // Haze
+        (GALLERY[49], palette(0x293440, 0xF4F6FF, 0xC9D3DF, 0x9CBBED)), // Slate
+        (GALLERY[50], palette(0x142F2D, 0xEBF4ED, 0xB7CEC7, 0xEFCDA2)), // Pine
+        (GALLERY[51], palette(0x382220, 0xFFF2E7, 0xDEC1B9, 0xF5A7AC)), // Cocoa
+        (GALLERY[52], palette(0x361A2A, 0xFBEDF8, 0xEBCBDD, 0xF5A3F0)), // Wine
+        (GALLERY[53], palette(0x2B2846, 0xF4F1FF, 0xC5C0E8, 0x81F0E4)), // Twilight
+        (GALLERY[54], contrast(0xF0FDFF, 0x001734, 0x143E51, 0x0348B7)), // Ice
+        (GALLERY[55], contrast(0xF2FFE0, 0x0C220F, 0x1F422B, 0x286401)), // Lime
+        (GALLERY[56], contrast(0xFFFEF2, 0x21211D, 0x524930, 0x805608)), // Ivory
+        (GALLERY[57], contrast(0xFFF4F2, 0x380E1C, 0x68192D, 0xC2112B)), // Poppy
+        (GALLERY[58], contrast(0xE9EDF1, 0x121B28, 0x37425C, 0x2E3E66)), // Silver
+        (GALLERY[59], contrast(0x050F30, 0xF1F5FF, 0xC2D2FF, 0x6196FF)), // Cobalt
+        (GALLERY[60], contrast(0x0B1308, 0xF4FFE7, 0xE5FACD, 0xD0FF3F)), // Firefly
+        (GALLERY[61], contrast(0x1A100C, 0xFFF7ED, 0xFBD5B9, 0xFF9F58)), // Copper
+        (GALLERY[62], contrast(0x1D090A, 0xFFFFF7, 0xFFC9C3, 0xFF5656)), // Flame
+        (GALLERY[63], contrast(0x060609, 0xF6F7FF, 0xDADAF4, 0xE4DBFF)), // Onyx
     ]
 }
 
@@ -1172,8 +1255,13 @@ impl Config {
         // live wallpaper and custom palettes from the current config instead.
         static NAMES: std::sync::LazyLock<[&str; 11 + GALLERY.len()]> =
             std::sync::LazyLock::new(|| builtin_themes().map(|(n, _)| n));
-        let own = self.themes.keys().map(String::as_str).filter(|n| !NAMES.contains(n));
-        NAMES.iter().copied().chain(own).collect()
+        let mut names = NAMES.to_vec();
+        // add_builtin_themes guarantees every built-in is present. Skip
+        // scanning the map on each hover unless there are extra palettes.
+        if self.themes.len() > NAMES.len() {
+            names.extend(self.themes.keys().map(String::as_str).filter(|n| !NAMES.contains(n)));
+        }
+        names
     }
 
     /// Adds the tabs that are newer than the user's list of them.
@@ -1543,7 +1631,7 @@ speed = \"quick\"
         let c = parse("theme = \"mint\"\n[ai]\nquota_appearance = \"auto\"\nquota_layout = \"bars\"\n[themes.mint]\ntint = \"#123456\"").unwrap();
         assert_eq!(c.active_theme().tint, Rgba(0x12, 0x34, 0x56, 255));
         assert_eq!((c.ai.quota_appearance, c.ai.quota_layout), (QuotaAppearance::Auto, QuotaLayout::Bars));
-        assert_eq!(c.themes.len(), 35);
+        assert_eq!(c.themes.len(), 75);
         assert_eq!(Config::default().ai.quota_appearance, QuotaAppearance::Light);
         let mut names = c.theme_names();
         names.sort_unstable();

@@ -18,10 +18,10 @@ impl Dashboard {
         let gap = if compact { 1. } else { 3. };
         let head = if compact { 15. } else { 20. };
         let step = (r.h - head + gap) / PROVIDERS.len() as f32;
-        let who = (r.w * 0.25).clamp(115., 151.);
-        let when = (r.w * 0.132).clamp(57., 93.);
-        let cell = (r.w - who - when) * 0.5;
-        let clock = r.x + r.w - when;
+        let who = (r.w * 0.235).clamp(104., 150.);
+        let cell = (r.w - who) * 0.5;
+        let when = (cell * 0.365).clamp(63., 89.);
+        let clock = cell - 26. - when;
         let header = |p: &mut Painter, x: f32, width: f32, label: &str, align| {
             text(
                 p,
@@ -34,9 +34,13 @@ impl Dashboard {
             );
         };
         header(p, r.x + 10., who - 15., tr("Remaining"), Align::Left);
-        header(p, r.x + who, cell, tr("5 h"), Align::Center);
-        header(p, r.x + who + cell, cell, tr("7 d"), Align::Center);
-        header(p, clock + 1., when - 4., tr("Updated"), Align::Center);
+        for (j, period) in [tr("5 h"), tr("7 d")].into_iter().enumerate() {
+            let x = r.x + who + j as f32 * cell;
+            header(p, x + 4., clock - 4., period, Align::Center);
+            let glyph = x + clock + (when - 56.) / 2.;
+            p.icon('\u{E916}', rect(glyph, r.y - 1., 12., head), 9.5, soft);
+            header(p, glyph + 14., 45., tr("Reset"), Align::Left);
+        }
         for (i, provider) in PROVIDERS.into_iter().enumerate() {
             let row = rect(r.x, r.y + head + i as f32 * step, r.w, step - gap);
             let y = row.y;
@@ -64,16 +68,16 @@ impl Dashboard {
                 ink,
                 Align::Left,
             );
-            let Some(s) = snapshot.filter(|_| windows.iter().any(Option::is_some)) else {
+            if windows.iter().all(Option::is_none) {
                 let label = if snapshot.is_some_and(|s| s.limits.iter().any(|w| !s.expired(w, at))) {
                     tr("Open usage")
                 } else {
                     self.status(provider)
                 };
                 text(p, rect(row.x + who, y, cell * 2., h), label, 11., 500, soft, Align::Center);
-                p.icon('\u{E76C}', rect(clock, y, when, h), 10., soft);
+                p.icon('\u{E76C}', rect(r.x + r.w - 26., y, 24., h), 10., soft);
                 continue;
-            };
+            }
             for (j, window) in windows.into_iter().enumerate() {
                 let x = row.x + who + j as f32 * cell;
                 if j == 1 {
@@ -84,8 +88,8 @@ impl Dashboard {
                     continue;
                 };
                 let hue = color(provider, limit.left, ink.0 < 128);
-                let pin = rect(x + cell - 27., y, 24., h);
-                let bar = rect(x + 9., cy - 2.5, cell - 80., 5.);
+                let pin = rect(x + cell - 25., y, 24., h);
+                let bar = rect(x + 6., cy - 2.5, clock - 47., 5.);
                 if limit.label.is_empty() {
                     meter(p, bar, hue, limit.left);
                 } else {
@@ -106,14 +110,32 @@ impl Dashboard {
                     }
                 }
                 let selected = self.is_pinned(provider, limit);
-                text(p, rect(pin.x - 42., y, 41., h), &pct(limit.left), 12., 700, hue, Align::Center);
+                let percent = pct(limit.left);
+                text(
+                    p,
+                    rect(x + clock - 40., y, 39., h),
+                    &percent,
+                    fit(p, &percent, 12., 700, 38.),
+                    700,
+                    hue,
+                    Align::Center,
+                );
+                let reset = reset_stamp(limit, at);
+                text(
+                    p,
+                    rect(x + clock, y, when, h),
+                    &reset,
+                    fit(p, &reset, 11., 550, when - 2.),
+                    550,
+                    soft,
+                    Align::Center,
+                );
                 if selected && h >= 19. {
                     p.circle(pin.x + pin.w / 2., cy, 9., tint(hue, 32));
                 }
                 pin_icon(p, pin, hue, selected);
                 hit(hits, pin, Choice::Pin(provider, index));
             }
-            text(p, rect(clock, y, when - 3., h), &stamp(s.at, false), 11., 500, soft, Align::Center);
         }
     }
 }

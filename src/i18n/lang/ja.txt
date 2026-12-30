@@ -924,3 +924,45 @@ Profile	別設定
 App profile	アプリ用プロファイル
 Both	両方
 5 h + 7 d	5 時間 + 7 日
+Glacier	氷河
+Bamboo	竹
+Dawn	夜明け
+Lotus	蓮
+Iris	アイリス
+Sapphire	サファイア
+Emerald	エメラルド
+Amber	琥珀
+Ruby	ルビー
+Amethyst	アメシスト
+Sky	空
+Seafoam	海の泡
+Citrus	シトラス
+Coral	珊瑚
+Orchid	蘭
+Denim	デニム
+Moss	苔
+Maple	紅葉
+Velvet	ベルベット
+Dusk	夕暮れ
+Porcelain	磁器
+Sage	セージ
+Dune	砂丘
+Peach	桃
+Haze	霞
+Slate	粘板岩
+Pine	松
+Cocoa	ココア
+Wine	ワイン
+Twilight	宵
+Ice	氷
+Lime	ライム
+Ivory	アイボリー
+Poppy	ポピー
+Silver	シルバー
+Cobalt	コバルト
+Firefly	蛍
+Copper	銅
+Flame	炎
+Onyx	オニキス
+New	新着
+Keep your browser open for automatic updates.	自動更新するにはブラウザーを開いたままにしてください。

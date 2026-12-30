@@ -1,7 +1,7 @@
 # How PixelPerch is run
 
 PixelPerch is a small project with one maintainer and many contributors. This
-page says who decides what, and how.
+page describes how the original project is run. PixelPerch AI is a separate fork.
 
 ## Who does what
 
@@ -45,8 +45,8 @@ Files that sign or pack a release are changed only by the maintainer.
 - Installed copies from GitHub accept an update only when it is signed with
   PixelPerch's own key. Only the maintainer holds that key, and it is never in
   this repository.
-- Every release lists its changes on the
-  [releases page](https://github.com/Rover1218/PixelPerch/releases).
+- This fork lists its changes in [the changelog](CHANGELOG.md). Its
+  [latest PixelPerch AI release](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest) has the Windows downloads.
 
 ## Security
 

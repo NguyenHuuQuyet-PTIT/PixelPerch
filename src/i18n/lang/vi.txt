@@ -924,3 +924,45 @@ Profile	Hồ sơ
 App profile	Hồ sơ app
 Both	Cả hai
 5 h + 7 d	5 giờ + 7 ngày
+Glacier	Băng hà
+Bamboo	Tre xanh
+Dawn	Bình minh
+Lotus	Hồng sen
+Iris	Diên vĩ
+Sapphire	Lam ngọc
+Emerald	Lục bảo
+Amber	Hổ phách
+Ruby	Hồng ngọc
+Amethyst	Thạch anh tím
+Sky	Trời xanh
+Seafoam	Bọt biển
+Citrus	Cam chanh
+Coral	San hô
+Orchid	Phong lan
+Denim	Chàm
+Moss	Rêu
+Maple	Lá phong
+Velvet	Nhung
+Dusk	Chạng vạng
+Porcelain	Sứ xanh
+Sage	Xô thơm
+Dune	Đồi cát
+Peach	Đào chín
+Haze	Sương tím
+Slate	Đá phiến
+Pine	Rừng thông
+Cocoa	Ca cao
+Wine	Rượu vang
+Twilight	Chiều tím
+Ice	Băng tuyết
+Lime	Chanh xanh
+Ivory	Ngà voi
+Poppy	Anh túc
+Silver	Ánh bạc
+Cobalt	Cô ban
+Firefly	Đom đóm
+Copper	Ánh đồng
+Flame	Lửa đỏ
+Onyx	Mã não
+New	Mới
+Keep your browser open for automatic updates.	Giữ trình duyệt mở để tự động cập nhật hạn mức.

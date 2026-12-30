@@ -247,6 +247,7 @@ companions!(
     "docs/pictures/ai-quota-both.png", "docs/pictures/ai-sync-browser.png",
     "docs/pictures/ai-sync-sources.png", "docs/pictures/ai-extension.png",
     "docs/pictures/ai-themes.png",
+    "docs/pictures/ai-themes-dark.png", "docs/pictures/ai-sync-connected.png",
     "LICENSE", "res/brands/LICENSE.txt", "PRIVACY.md",
 );
 

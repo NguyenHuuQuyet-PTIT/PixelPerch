@@ -924,3 +924,45 @@ Profile	프로필
 App profile	앱 프로필
 Both	모두
 5 h + 7 d	5시간 + 7일
+Glacier	빙하
+Bamboo	대나무
+Dawn	새벽
+Lotus	연꽃
+Iris	붓꽃
+Sapphire	사파이어
+Emerald	에메랄드
+Amber	호박
+Ruby	루비
+Amethyst	자수정
+Sky	하늘
+Seafoam	바다 거품
+Citrus	시트러스
+Coral	산호
+Orchid	난초
+Denim	데님
+Moss	이끼
+Maple	단풍
+Velvet	벨벳
+Dusk	황혼
+Porcelain	도자기
+Sage	세이지
+Dune	모래 언덕
+Peach	복숭아
+Haze	아지랑이
+Slate	점판암
+Pine	소나무
+Cocoa	코코아
+Wine	와인
+Twilight	저녁놀
+Ice	얼음
+Lime	라임
+Ivory	아이보리
+Poppy	양귀비
+Silver	은빛
+Cobalt	코발트
+Firefly	반딧불
+Copper	구리
+Flame	불꽃
+Onyx	오닉스
+New	신규
+Keep your browser open for automatic updates.	자동으로 업데이트하려면 브라우저를 열어 두세요.

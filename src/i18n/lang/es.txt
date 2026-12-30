@@ -924,3 +924,45 @@ Profile	Perfil
 App profile	Perfil de app
 Both	Ambos
 5 h + 7 d	5 h + 7 d
+Glacier	Glaciar
+Bamboo	Bambú
+Dawn	Alba
+Lotus	Loto
+Iris	Iris
+Sapphire	Zafiro
+Emerald	Esmeralda
+Amber	Ámbar
+Ruby	Rubí
+Amethyst	Amatista
+Sky	Cielo
+Seafoam	Espuma
+Citrus	Cítrico
+Coral	Coral
+Orchid	Orquídea
+Denim	Mezclilla
+Moss	Musgo
+Maple	Arce
+Velvet	Terciopelo
+Dusk	Ocaso
+Porcelain	Porcelana
+Sage	Salvia
+Dune	Duna
+Peach	Melocotón
+Haze	Bruma
+Slate	Pizarra
+Pine	Pino
+Cocoa	Cacao
+Wine	Vino
+Twilight	Anochecer
+Ice	Hielo
+Lime	Lima
+Ivory	Marfil
+Poppy	Amapola
+Silver	Plata
+Cobalt	Cobalto
+Firefly	Luciérnaga
+Copper	Cobre
+Flame	Llama
+Onyx	Ónix
+New	Nuevos
+Keep your browser open for automatic updates.	Mantén el navegador abierto para actualizar los datos automáticamente.

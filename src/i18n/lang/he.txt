@@ -925,3 +925,45 @@ Profile	פרופיל
 App profile	פרופיל יישום
 Both	שניהם
 5 h + 7 d	5 שעות + 7 ימים
+Glacier	קרחון
+Bamboo	במבוק
+Dawn	שחר
+Lotus	לוטוס
+Iris	איריס
+Sapphire	ספיר
+Emerald	אזמרגד
+Amber	ענבר
+Ruby	אודם
+Amethyst	אחלמה
+Sky	שמיים
+Seafoam	קצף ים
+Citrus	הדרים
+Coral	אלמוג
+Orchid	סחלב
+Denim	ג׳ינס
+Moss	טחב
+Maple	אדר
+Velvet	קטיפה
+Dusk	דמדומים
+Porcelain	חרסינה
+Sage	מרווה
+Dune	דיונה
+Peach	אפרסק
+Haze	אובך
+Slate	צפחה
+Pine	אורן
+Cocoa	קקאו
+Wine	יין
+Twilight	בין ערביים
+Ice	קרח
+Lime	ליים
+Ivory	שנהב
+Poppy	פרג
+Silver	כסף
+Cobalt	קובלט
+Firefly	גחלילית
+Copper	נחושת
+Flame	להבה
+Onyx	אוניקס
+New	חדש
+Keep your browser open for automatic updates.	יש להשאיר את הדפדפן פתוח לעדכונים אוטומטיים.

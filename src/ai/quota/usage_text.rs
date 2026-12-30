@@ -1,6 +1,7 @@
 //! Strict parser for the visible text of an app's Usage pane. Only typed
 //! readings survive. Unknown totals, windows and directions fail closed.
 use super::{Limit, Provider, Snapshot, bridge};
+use chrono::{NaiveDate, NaiveTime};
 
 const WEEK: u32 = 7 * 24 * 60;
 const SESSION: u32 = 5 * 60;
@@ -45,6 +46,8 @@ const GROK: &[&str] = &[
     "weekly supergrok lite limit",
     "weekly supergrok limit",
     "weekly grok limit",
+    "weekly pool",
+    "included weekly usage",
     "hạn mức supergrok hàng tuần",
     "hạn mức supergrok hằng tuần",
     "giới hạn supergrok hàng tuần",
@@ -54,10 +57,10 @@ const GROK: &[&str] = &[
 fn tail<'a>(line: &'a str, headings: &[&str]) -> Option<&'a str> {
     headings.iter().find_map(|heading| {
         let rest = line.strip_prefix(heading)?;
-        if !rest.is_empty() && !rest.starts_with([' ', ':', '·']) {
+        if !rest.is_empty() && !rest.starts_with([' ', ':', '·', '•']) {
             return None;
         }
-        let value = rest.trim_start_matches([' ', ':', '·']);
+        let value = rest.trim_start_matches([' ', ':', '·', '•']);
         (value.is_empty() || value.contains('%')).then_some(value)
     })
 }
@@ -95,7 +98,6 @@ fn direction(tag: &str, grok: bool) -> Option<bool> {
 }
 
 fn remaining(value: &str, grok: bool) -> Option<f64> {
-    let value = if grok { value.split(" resets ").next()? } else { value };
     let (front, tag) = value.split_once('%')?;
     let n = front.find(|c: char| c.is_ascii_digit())?;
     let (prefix, digits) = front.split_at(n);
@@ -116,12 +118,21 @@ fn remaining(value: &str, grok: bool) -> Option<f64> {
     Some(if used { ((100. - amount) * 100.).round() / 100. } else { amount })
 }
 
-// Only a complete relative time with minute precision can be converted
-// without guessing a calendar date, user's time zone, or reset frequency.
-fn countdown(line: &str, window: u32, at: i64) -> Option<i64> {
-    let mut rest = ["resets in ", "reset in ", "đặt lại sau ", "làm mới sau "]
-        .iter()
-        .find_map(|p| line.strip_prefix(p))?;
+fn digits(s: &str, length: std::ops::RangeInclusive<usize>) -> Option<u32> {
+    if !length.contains(&s.len()) || !s.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    s.parse().ok()
+}
+
+// Durations rounded to just days or hours cannot identify a reset minute.
+fn duration(mut rest: &str) -> Option<u32> {
+    if rest.contains(':') {
+        let (h, rest) = rest.split_once(':')?;
+        let (m, s) = rest.split_once(':')?;
+        let (h, m, s) = (digits(h, 1..=3)?, digits(m, 2..=2)?, digits(s, 2..=2)?);
+        return (m < 60 && s < 60).then_some(h * 3600 + m * 60 + s);
+    }
     let mut last = u32::MAX;
     let mut total: u32 = 0;
     while !rest.is_empty() {
@@ -132,9 +143,10 @@ fn countdown(line: &str, window: u32, at: i64) -> Option<i64> {
             .find([' ', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'])
             .unwrap_or(rest.len());
         let unit = match &rest[..end] {
-            "days" | "day" | "d" | "ngày" => 1440,
-            "hours" | "hour" | "hr" | "hrs" | "h" | "giờ" => 60,
-            "minutes" | "minute" | "min" | "mins" | "m" | "phút" => 1,
+            "days" | "day" | "d" | "ngày" => 86400,
+            "hours" | "hour" | "hr" | "hrs" | "h" | "giờ" => 3600,
+            "minutes" | "minute" | "min" | "mins" | "m" | "phút" => 60,
+            "seconds" | "second" | "sec" | "secs" | "s" | "giây" => 1,
             _ => return None,
         };
         if last <= unit || (last < u32::MAX && amount >= last / unit) {
@@ -144,7 +156,135 @@ fn countdown(line: &str, window: u32, at: i64) -> Option<i64> {
         last = unit;
         rest = rest[end..].trim_start();
     }
-    (last == 1 && (1..=window).contains(&total)).then(|| at + 60 * i64::from(total))
+    (last <= 60).then_some(total)
+}
+
+// Never apply the PC's current offset to a clock from another service.
+// The displayed timestamp must explicitly contain its own timezone.
+fn with_zone(text: &str) -> Option<(&str, i64)> {
+    for suffix in ["utc", "gmt", "z"] {
+        if let Some(date) = text.strip_suffix(suffix) {
+            return Some((date.trim_end(), 0));
+        }
+    }
+    let index = text.rfind(['+', '-'])?;
+    let (body, zone) = text.split_at(index);
+    let sign = if zone.starts_with('-') { -1 } else { 1 };
+    let offset = &zone[1..];
+    let body = body.trim_end();
+    let named = body.strip_suffix("utc").or_else(|| body.strip_suffix("gmt"));
+    let (h, m) = if let Some((h, m)) = offset.split_once(':') {
+        (digits(h, if named.is_some() { 1..=2 } else { 2..=2 })?, digits(m, 2..=2)?)
+    } else if digits(offset, 4..=4).is_some() {
+        (digits(&offset[..2], 2..=2)?, digits(&offset[2..], 2..=2)?)
+    } else if named.is_some() {
+        (digits(offset, 1..=2)?, 0)
+    } else {
+        return None;
+    };
+    if m >= 60 || h > 14 || h == 14 && m != 0 {
+        return None;
+    }
+    Some((named.unwrap_or(body).trim_end(), sign * i64::from(3600 * h + 60 * m)))
+}
+
+fn absolute(text: &str, vietnamese: bool) -> Option<i64> {
+    let (body, offset) = with_zone(text)?;
+    let (date, clock) = if body.contains('-') {
+        let (date, clock) = body.split_once(['t', ' '])?;
+        (NaiveDate::parse_from_str(date, "%Y-%m-%d").ok()?, clock)
+    } else if vietnamese && body.contains('/') {
+        let (date, clock) = body.strip_prefix("ngày ").unwrap_or(body).split_once(' ')?;
+        let (date, clock) = if date.contains('/') {
+            (date.trim_end_matches(','), clock.strip_prefix("lúc ").unwrap_or(clock))
+        } else {
+            (clock.strip_prefix("ngày ").unwrap_or(clock), date)
+        };
+        (NaiveDate::parse_from_str(date, "%d/%m/%Y").ok()?, clock)
+    } else {
+        let mut parts = body.splitn(4, ' ');
+        let month = parts.next()?;
+        let day = parts.next()?.trim_end_matches(',');
+        let year = parts.next()?.trim_end_matches(',');
+        let clock = parts.next()?;
+        let date = NaiveDate::parse_from_str(&format!("{month} {day} {year}"), "%B %d %Y").ok()?;
+        (date, clock.strip_prefix("at ").unwrap_or(clock))
+    };
+    let suffix = clock.strip_suffix("am").or_else(|| clock.strip_suffix("pm"));
+    let (h, rest) = suffix.unwrap_or(clock).trim_end().split_once(':')?;
+    let mut h = digits(h, 1..=2)?;
+    if suffix.is_some() {
+        if !(1..=12).contains(&h) {
+            return None;
+        }
+        h = h % 12 + if clock.ends_with("pm") { 12 } else { 0 };
+    }
+    let (m, s) = rest.split_once(':').unwrap_or((rest, "00"));
+    let seconds = if let Some((s, fraction)) = s.split_once('.') {
+        digits(fraction, 1..=9)?;
+        s
+    } else {
+        s
+    };
+    let time = NaiveTime::from_hms_opt(h, digits(m, 2..=2)?, digits(seconds, 2..=2)?)?;
+    Some(date.and_time(time).and_utc().timestamp() - offset)
+}
+
+fn reset_text(line: &str) -> Option<&str> {
+    [
+        "resets",
+        "reset",
+        "next reset",
+        "đặt lại",
+        "làm mới",
+        "sẽ đặt lại",
+        "sẽ làm mới",
+        "lần đặt lại tiếp theo",
+    ]
+    .iter()
+    .find_map(|label| {
+        line.strip_prefix(label)
+            .filter(|rest| rest.is_empty() || rest.starts_with([':', ' ']))
+    })
+    .map(|rest| rest.trim_start_matches([':', ' ']))
+}
+
+fn countdown(line: &str, window: u32, at: i64) -> Option<i64> {
+    if line.len() > 192 || line.contains('%') {
+        return None;
+    }
+    let body = reset_text(line)?;
+    let epoch = if let Some(value) = body.strip_prefix("in ").or_else(|| body.strip_prefix("sau ")) {
+        let value = value.replace(", ", " ").replace(" and ", " ").replace(" và ", " ");
+        at.checked_add(i64::from(duration(&value)?))?
+    } else {
+        let value = ["at ", "on ", "vào lúc ", "vào ", "lúc "]
+            .iter()
+            .find_map(|p| body.strip_prefix(p))
+            .unwrap_or(body);
+        absolute(value, !line.starts_with("reset") && !line.starts_with("next reset"))?
+    };
+    (epoch > at && epoch.abs_diff(at) <= u64::from(window) * 60).then_some(epoch)
+}
+
+fn split_reset(mut line: String) -> [String; 2] {
+    if line.len() <= 768
+        && let Some(percent) = line.find('%')
+    {
+        let start = percent + 1;
+        for (pos, c) in line[start..].char_indices() {
+            if !matches!(c, ' ' | ',' | '·' | '•') {
+                continue;
+            }
+            let offset = start + pos + c.len_utf8();
+            if reset_text(&line[offset..]).is_some() {
+                let reset = line.split_off(offset);
+                line.truncate(line.trim_end_matches([' ', ',', '·', '•']).len());
+                return [line, reset];
+            }
+        }
+    }
+    [line, String::new()]
 }
 
 fn group(line: &str) -> Option<&'static str> {
@@ -163,7 +303,7 @@ pub(super) fn parse(provider: Provider, input: &str, at: i64) -> Option<Snapshot
     if input.len() > 32768 || input.contains('\0') {
         return None;
     }
-    let lines: Vec<_> = input
+    let mut lines: Vec<_> = input
         .lines()
         .map(|line| {
             line.split_whitespace()
@@ -172,6 +312,7 @@ pub(super) fn parse(provider: Provider, input: &str, at: i64) -> Option<Snapshot
                 .to_lowercase()
                 .replace(['‐', '‑', '‒', '–', '—'], "-")
         })
+        .flat_map(split_reset)
         .filter(|s| !s.is_empty())
         .take_while(|s| {
             ![
@@ -190,6 +331,22 @@ pub(super) fn parse(provider: Provider, input: &str, at: i64) -> Option<Snapshot
         .collect();
     if lines.len() > 256 {
         return None;
+    }
+    // A label and its duration may be separate accessibility nodes.
+    // Never consume a percentage or a heading from the next row.
+    for i in (1..lines.len()).rev() {
+        if matches!(
+            reset_text(&lines[i - 1]),
+            Some("" | "in" | "at" | "on" | "sau" | "vào" | "vào lúc" | "lúc")
+        ) && !lines[i].contains('%')
+            && reset_text(&lines[i]).is_none()
+        {
+            let combined = format!("{} {}", lines[i - 1], lines[i]);
+            if countdown(&combined, WEEK, at).is_some() {
+                lines[i - 1] = combined;
+                lines.remove(i);
+            }
+        }
     }
     let current = lines
         .iter()
@@ -219,7 +376,10 @@ pub(super) fn parse(provider: Provider, input: &str, at: i64) -> Option<Snapshot
                 i += 1;
                 continue;
             }
-            if value.starts_with("reset") || value.starts_with("đặt lại ") || value.starts_with("làm mới ") {
+            if reset_text(value).is_some() {
+                if value.contains('%') {
+                    return None;
+                }
                 if let Some(r) = countdown(value, minutes, at) {
                     if reset.is_some_and(|prior| r != prior) {
                         return None;
@@ -293,8 +453,97 @@ mod tests {
     }
 
     #[test]
+    fn reset_labels_and_explicit_offsets_work_for_each_service() {
+        let now = 1_798_552_800; // 2026-12-29 14:00 UTC
+        for (service, text, delta) in [
+            (Provider::Codex, "5h: 83% left • Resets at 2026-12-29T16:30:00.000Z", 9000),
+            (
+                Provider::Claude,
+                "Current session\nResets Dec 29, 2026 at 4:30 PM UTC\n17% used",
+                9000,
+            ),
+            (
+                Provider::Antigravity,
+                "Gemini Models\n5h\n83% remaining\nReset: 2026-12-29 22:15 +05:45",
+                9000,
+            ),
+            (
+                Provider::Gemini,
+                "5 giờ\nCòn lại 83%\nĐặt lại lúc 23:30 ngày 29/12/2026 GMT+7",
+                9000,
+            ),
+            (
+                Provider::Gemini,
+                "5 giờ\nCòn lại 83%\nĐặt lại vào ngày 29/12/2026 lúc 23:30 UTC+07:00",
+                9000,
+            ),
+            (
+                Provider::Grok,
+                "Weekly SuperGrok Limit\n17% of total Resets December 29, 2026 at 11:30 am UTC-5",
+                9000,
+            ),
+            (Provider::Codex, "5h • 83% left · Next reset in 01:04:20", 3860),
+            (Provider::Claude, "Current session\nResets in 33 seconds\n17% used", 33),
+            (
+                Provider::Claude,
+                "Current session\nResets in\n2 hours and 30 minutes\n17% used",
+                9000,
+            ),
+            (Provider::Gemini, "5 giờ\nCòn lại 83%\nĐặt lại sau\n2 giờ, 30 phút", 9000),
+            (Provider::Gemini, "5 giờ\nCòn lại 83% · Sẽ đặt lại sau 1 giờ 4 phút 20 giây", 3860),
+            (Provider::Grok, "Weekly pool: 17% used, resets in 1d3h5m7s", 97507),
+        ] {
+            let reading = parse(service, text, now).unwrap_or_else(|| panic!("{text}"));
+            assert_eq!(reading.limits.len(), 1);
+            assert_eq!(reading.limits[0].left, 83., "{text}");
+            assert_eq!(reading.limits[0].reset, Some(now + delta), "{text}");
+        }
+    }
+
+    #[test]
+    fn invalid_ambiguous_and_out_of_window_dates_do_not_change_quotas() {
+        let now = 1_798_552_800;
+        for body in [
+            "tomorrow at 9 AM",
+            "14:30 UTC",
+            "12/29/2026 14:30 UTC",
+            "Dec 29, 2026 4:30 PM",
+            "2026-12-29T15:00",
+            "2026-12-29T15:00:00+14:01",
+            "2026-12-29T13:59:59Z",
+            "2026-12-29T19:00:01Z",
+            "2026-12-29 14:60 UTC",
+            "2026-12-29 14:30 UTC+0:60",
+            "2026-11-59T14:30Z",
+            "in 4 hours",
+            "in 4h 60m",
+            "in 00:05",
+            "in 00:65:00",
+            "in 1m 60s",
+            "in 0s",
+        ] {
+            let s = parse(Provider::Codex, &format!("5h\n83% left\nResets {body}"), now).unwrap();
+            assert_eq!((s.limits[0].reset, s.limits[0].left), (None, 83.), "{body}");
+        }
+        assert!(parse(Provider::Codex, "5h\n83% left · Resets in 1h 0m 2% left", now).is_none());
+        assert!(
+            parse(
+                Provider::Codex,
+                "5h\n83% left\nResets in 1h 0m\nResets at 2026-12-29T16:30:00Z",
+                now
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
     fn app_grok_never_sums_subproducts() {
-        let s = parse(Provider::Grok, "Weekly SuperGrok Limit\n10% of total Resets Monday, June 2 at 9:00\nChat\n2% of total\nAPI\n8% of total\nExtra Usage Credits\n40%", 20).unwrap();
+        let s = parse(
+            Provider::Grok,
+            "Weekly SuperGrok Limit\n10% of total Resets Monday, June 2 at 9:00\nChat\n2% of total\nAPI\n8% of total\nExtra Usage Credits\n40%",
+            20,
+        )
+        .unwrap();
         assert_eq!(s.limits.len(), 1);
         assert_eq!((s.limits[0].minutes, s.limits[0].left, s.limits[0].reset), (WEEK, 90., None));
         assert!(parse(Provider::Grok, "Weekly limit\n60% used", 20).is_none());

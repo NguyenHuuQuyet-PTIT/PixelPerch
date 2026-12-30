@@ -126,6 +126,7 @@ enum Hit {
     Panel(&'static str, bool),
     Theme(String),
     ThemeGroup(ThemeGroup),
+    ThemePage(usize),
     Unmute(String),
     /// Keep the clipboard copies of this app again.
     Unskip(String),
@@ -185,6 +186,8 @@ struct Win {
 struct View {
     pages: Vec<Page>,
     theme_group: ThemeGroup,
+    /// Index of the first swatch requested, or follow the active theme.
+    theme_page: Option<usize>,
     page: usize,
     cfg: Config,
     scroll: f32,
@@ -435,7 +438,7 @@ impl Win {
             content,
             surface,
             text: TextCache::default(),
-            view: View { pages: pages(), theme_group: ThemeGroup::All, page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() },
+            view: View { pages: pages(), theme_group: ThemeGroup::All, theme_page: None, page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() },
             hits: Vec::new(),
             finger: None,
             tracking: false,
@@ -720,11 +723,16 @@ impl Win {
                 self.start_slide("panels", name, on);
                 self.write_all("", &[("panels", &toml_array(&list)), ("panels_version", &config::PANELS_VERSION.to_string())]);
             }
-            Hit::Theme(name) => self.write("", "theme", &toml_string(&name)),
+            Hit::Theme(name) => {
+                self.view.theme_page = None;
+                self.write("", "theme", &toml_string(&name));
+            }
             Hit::ThemeGroup(group) => {
                 self.view.theme_group = group;
+                self.view.theme_page = Some(0);
                 self.view.scroll = 0.0;
             }
+            Hit::ThemePage(first) => self.view.theme_page = Some(first),
             Hit::Language(code) => self.write("general", "language", &toml_string(code)),
             Hit::Unmute(app) => {
                 let list: Vec<String> = self.view.cfg.notifications.muted_apps.iter().filter(|a| **a != app).cloned().collect();
@@ -973,7 +981,7 @@ impl View {
     fn row_height(&self, r: &Row) -> f32 {
         match r.control {
             Control::TrayIcons => tray::height(&self.tray, self.content_w()),
-            Control::Themes => theme_height(self.content_w(), self.gallery().len()),
+            Control::Themes => theme_height(self.content_w(), self.size.1, self.gallery().len()),
             _ => row_height(r, self.content_w(), &self.cfg),
         }
     }
@@ -1049,7 +1057,9 @@ impl View {
     /// The island as it will look: closed and open, in the current theme.
     fn draw_preview(&self, p: &mut Painter, r: RectF) {
         let grid = RectF { y: r.y + PREVIEW_H + CARD_GAP, ..r };
-        let hovered = self.gallery().into_iter().enumerate()
+        let names = self.gallery();
+        let page = self.gallery_page(&names);
+        let hovered = names[page.range].iter().copied().enumerate()
             .find(|(i, _)| self.ptr.look(swatch(grid, *i)) != Look::Idle);
         let name = hovered.map(|(_, key)| key).unwrap_or(&self.cfg.theme);
         let t = self.cfg.themes.get(name).unwrap_or_else(|| self.cfg.active_theme());
@@ -1219,25 +1229,43 @@ impl View {
     }
 
     fn gallery(&self) -> Vec<&str> {
+        let (earlier, latest) = config::GALLERY.split_at(config::NEW_THEMES_START);
+        if self.theme_group == ThemeGroup::New {
+            return latest.to_vec();
+        }
         let names = self.cfg.theme_names();
-        config::GALLERY.into_iter()
+        latest.iter().chain(earlier).copied()
             .chain(names.into_iter().filter(|key| !config::GALLERY.contains(key)))
             .filter(|key| self.cfg.themes.get(*key).is_some_and(|t| match self.theme_group {
-                ThemeGroup::All => true,
+                ThemeGroup::All | ThemeGroup::New => true,
                 ThemeGroup::Light => is_light_theme(t),
                 ThemeGroup::Dark => !is_light_theme(t),
             }))
             .collect()
     }
 
+    fn gallery_page(&self, names: &[&str]) -> GalleryPage {
+        let anchor = self.theme_page.unwrap_or_else(|| names.iter().position(|&key| key == self.cfg.theme).unwrap_or(0));
+        let per_page = gallery_rows(self.size.1) * themes_in_row(self.content_w());
+        let pages = names.len().div_ceil(per_page).max(1);
+        let current = (anchor / per_page).min(pages - 1);
+        let start = current * per_page;
+        GalleryPage { current, per_page, pages, range: start..(start + per_page).min(names.len()) }
+    }
+
     fn draw_themes(&self, p: &mut Painter, r: RectF, hits: &mut Vec<(RectF, Hit)>) {
-        let filters = [ThemeGroup::All, ThemeGroup::Light, ThemeGroup::Dark];
+        let filters = [ThemeGroup::All, ThemeGroup::New, ThemeGroup::Light, ThemeGroup::Dark];
         let labels = gallery_filters();
         let x = r.x + r.w - INSET - widgets::segments_width(p, &labels);
         let selected = filters.iter().position(|g| *g == self.theme_group);
         let buttons = widgets::segments(p, &self.ptr, x, r.y + 29.0, &labels, selected);
         hits.extend(buttons.into_iter().zip(filters).map(|(b, g)| (b, Hit::ThemeGroup(g))));
-        for (i, name) in self.gallery().into_iter().enumerate() {
+        let names = self.gallery();
+        let page = self.gallery_page(&names);
+        if page.pages > 1 {
+            self.draw_theme_pages(p, r, &page, names.len(), hits);
+        }
+        for (i, &name) in names[page.range].iter().enumerate() {
             let t = &self.cfg.themes[name];
             let card = swatch(r, i);
             if card.y + card.h < TOP || card.y > self.size.1 {
@@ -1269,6 +1297,33 @@ impl View {
                 p.round_rect(card, 9.0, translucent(t.text, 29));
             }
             hits.push((card, Hit::Theme(name.to_string())));
+        }
+    }
+
+    fn draw_theme_pages(&self, p: &mut Painter, r: RectF, page: &GalleryPage, count: usize, hits: &mut Vec<(RectF, Hit)>) {
+        let y = r.y + r.h - 25.0;
+        let label = format!("{}–{} / {count}", page.range.start + 1, page.range.end);
+        let st = TextStyle { size: 12.0, weight: 600, color: faint(0xB8), ..TextStyle::default() };
+        p.text(&label, RectF { x: r.x + INSET, y: y - 12.0, w: 130.0, h: 24.0 }, &st);
+
+        // Keep the arrows in place even when the user adds many custom themes.
+        let shown = page.pages.min(5);
+        let first = page.current.saturating_sub(2).min(page.pages - shown);
+        let numbers: Vec<_> = (first..first + shown).map(|n| (n + 1).to_string()).collect();
+        let labels: Vec<_> = numbers.iter().map(String::as_str).collect();
+        let right = r.x + r.w - INSET - 30.0;
+        let x = right - 6.0 - widgets::segments_width(p, &labels);
+        let buttons = widgets::segments(p, &self.ptr, x, y, &labels, Some(page.current - first));
+        for (i, b) in buttons.into_iter().enumerate() {
+            hits.push((b, Hit::ThemePage((first + i) * page.per_page)));
+        }
+        let prev = (page.current + page.pages - 1) % page.pages;
+        let next = (page.current + 1) % page.pages;
+        for (x, glyph, index) in [(x - 36.0, '\u{E76B}', prev), (right, '\u{E76C}', next)] {
+            let b = RectF { x, y: y - 15.0, w: 30.0, h: 30.0 };
+            p.round_rect(b, R_CONTROL, lit(0x08, self.ptr.look(b)));
+            p.icon(glyph, b, 11.0, ink());
+            hits.push((b, Hit::ThemePage(index * page.per_page)));
         }
     }
 
@@ -1403,16 +1458,33 @@ const VALUE_W: f32 = 80.0;
 const SWATCH_W: f32 = 102.0;
 const SWATCH_GAP: f32 = 12.0;
 const SWATCH_STEP: f32 = 72.0;
+const GALLERY_HEADER: f32 = 66.0;
+const GALLERY_PAGER: f32 = 34.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum ThemeGroup { All, Light, Dark }
+enum ThemeGroup { All, New, Light, Dark }
 
-fn gallery_filters() -> [&'static str; 3] {
-    [tr("All"), tr("Light"), tr("Dark")]
+struct GalleryPage {
+    current: usize,
+    per_page: usize,
+    pages: usize,
+    range: Range<usize>,
 }
 
-fn theme_height(w: f32, count: usize) -> f32 {
-    66.0 + count.div_ceil(themes_in_row(w)) as f32 * SWATCH_STEP
+fn gallery_filters() -> [&'static str; 4] {
+    [tr("All"), tr("New"), tr("Light"), tr("Dark")]
+}
+
+/// Keep the page controls in view below the preview even at minimum height.
+fn gallery_rows(h: f32) -> usize {
+    let room = h - TOP - PREVIEW_H - CARD_GAP - GALLERY_HEADER - GALLERY_PAGER;
+    (room / SWATCH_STEP).clamp(2.0, 3.0) as usize
+}
+
+fn theme_height(w: f32, h: f32, count: usize) -> f32 {
+    let rows = count.div_ceil(themes_in_row(w));
+    let limit = gallery_rows(h);
+    GALLERY_HEADER + rows.min(limit) as f32 * SWATCH_STEP + if rows > limit { GALLERY_PAGER } else { 0.0 }
 }
 
 fn swatch(r: RectF, i: usize) -> RectF {
@@ -1459,7 +1531,7 @@ fn themes_in_row(w: f32) -> usize {
 
 fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
     match r.control {
-        Control::Themes => theme_height(w, cfg.themes.len()),
+        Control::Themes => theme_height(w, START_H, cfg.themes.len()),
         Control::AiAssistants => apps::assistants_height(cfg, w),
         Control::AiAdd => apps::add_height(cfg, w),
         Control::Player => apps::player_height(cfg, w),
@@ -1638,6 +1710,46 @@ fn theme_name(name: &str) -> String {
         "carbon" => k!("Carbon"),
         "linen" => k!("Linen"),
         "neon" => k!("Neon"),
+        "glacier" => k!("Glacier"),
+        "bamboo" => k!("Bamboo"),
+        "dawn" => k!("Dawn"),
+        "lotus" => k!("Lotus"),
+        "iris" => k!("Iris"),
+        "sapphire" => k!("Sapphire"),
+        "emerald" => k!("Emerald"),
+        "amber" => k!("Amber"),
+        "ruby" => k!("Ruby"),
+        "amethyst" => k!("Amethyst"),
+        "sky" => k!("Sky"),
+        "seafoam" => k!("Seafoam"),
+        "citrus" => k!("Citrus"),
+        "coral" => k!("Coral"),
+        "orchid" => k!("Orchid"),
+        "denim" => k!("Denim"),
+        "moss" => k!("Moss"),
+        "maple" => k!("Maple"),
+        "velvet" => k!("Velvet"),
+        "dusk" => k!("Dusk"),
+        "porcelain" => k!("Porcelain"),
+        "sage" => k!("Sage"),
+        "dune" => k!("Dune"),
+        "peach" => k!("Peach"),
+        "haze" => k!("Haze"),
+        "slate" => k!("Slate"),
+        "pine" => k!("Pine"),
+        "cocoa" => k!("Cocoa"),
+        "wine" => k!("Wine"),
+        "twilight" => k!("Twilight"),
+        "ice" => k!("Ice"),
+        "lime" => k!("Lime"),
+        "ivory" => k!("Ivory"),
+        "poppy" => k!("Poppy"),
+        "silver" => k!("Silver"),
+        "cobalt" => k!("Cobalt"),
+        "firefly" => k!("Firefly"),
+        "copper" => k!("Copper"),
+        "flame" => k!("Flame"),
+        "onyx" => k!("Onyx"),
         _ => return capitalise(name),
     };
     tr(builtin).to_string()
@@ -1698,7 +1810,7 @@ mod tests {
     fn view(title: &str, ptr: Pointer) -> View {
         let pages = pages();
         let page = pages.iter().position(|p| p.title == title).expect("page");
-        let mut v = View { pages, theme_group: ThemeGroup::All, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() };
+        let mut v = View { pages, theme_group: ThemeGroup::All, theme_page: None, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() };
         v.clamp_scroll();
         v
     }
@@ -1713,18 +1825,51 @@ mod tests {
     fn gallery_filters_use_the_effective_palette_and_keep_custom_themes() {
         let mut v = view("Appearance", Pointer::default());
         v.cfg.themes.insert("Blue".into(), v.cfg.themes["mist"].clone());
-        assert_eq!(v.gallery().len(), 36);
+        assert_eq!(v.gallery().len(), 76);
+        v.theme_group = ThemeGroup::New;
+        let latest = v.gallery();
+        assert_eq!(latest.len(), 40);
+        assert_eq!(latest.iter().filter(|&&key| is_light_theme(&v.cfg.themes[key])).count(), 20);
+        assert!(!latest.contains(&"Blue"));
         v.theme_group = ThemeGroup::Light;
         assert!(v.gallery().contains(&"Blue"));
         let n = v.gallery().len();
         v.theme_group = ThemeGroup::Dark;
-        assert_eq!(n + v.gallery().len(), 36);
-        for width in [MIN_W, START_W, 1450.0] {
-            v.size.0 = width;
-            let r = RectF { x: 0.0, y: 0.0, w: v.content_w(), h: theme_height(v.content_w(), v.gallery().len()) };
-            for i in 0..v.gallery().len() {
-                let c = swatch(r, i);
-                assert!(c.x >= INSET && c.x + c.w <= r.w - INSET + 0.01 && c.y + c.h < r.h);
+        assert_eq!(n + v.gallery().len(), 76);
+    }
+
+    #[test]
+    fn gallery_pages_show_every_theme_once_and_reopen_on_the_selected_theme() {
+        let mut v = view("Appearance", Pointer::default());
+        v.cfg.themes.insert("Blue".into(), v.cfg.themes["mist"].clone());
+        v.cfg.theme = "Blue".into();
+        for size in [(MIN_W, MIN_H - 32.0), (START_W, H), (1450.0, 810.0)] {
+            v.size = size;
+            v.theme_page = None;
+            v.theme_group = ThemeGroup::All;
+            let names = v.gallery();
+            assert!(names[v.gallery_page(&names).range].contains(&"Blue"));
+            for group in [ThemeGroup::All, ThemeGroup::New, ThemeGroup::Light, ThemeGroup::Dark] {
+                v.theme_group = group;
+                let count = v.gallery().len();
+                let r = RectF { x: 0.0, y: 0.0, w: v.content_w(), h: theme_height(v.content_w(), v.size.1, count) };
+                assert!(TOP + PREVIEW_H + CARD_GAP + r.h <= v.size.1);
+                let mut seen = std::collections::BTreeSet::new();
+                let mut start = 0;
+                while start < count {
+                    v.theme_page = Some(start);
+                    let names = v.gallery();
+                    let page = v.gallery_page(&names);
+                    assert_eq!(page.range.start, start);
+                    assert!(!page.range.is_empty());
+                    start = page.range.end;
+                    for (i, &name) in names[page.range].iter().enumerate() {
+                        assert!(seen.insert(name.to_owned()));
+                        let c = swatch(r, i);
+                        assert!(c.x >= INSET && c.x + c.w <= r.w - INSET + 0.01 && c.y + c.h < r.h);
+                    }
+                }
+                assert_eq!(seen.len(), count);
             }
         }
     }
@@ -1735,8 +1880,13 @@ mod tests {
         let lang = crate::i18n::current();
         crate::i18n::apply("vi");
         let mut v = view("Appearance", Pointer::default());
-        v.size.1 = 964.0;
-        for (key, name) in [("mist", "themes"), ("aurora", "themes-dark")] {
+        v.size.1 = 670.0;
+        for (key, name, group) in [
+            ("iris", "themes", ThemeGroup::All),
+            ("maple", "themes-dark", ThemeGroup::New),
+            ("firefly", "themes-new", ThemeGroup::New),
+        ] {
+            v.theme_group = group;
             v.cfg.theme = key.into();
             let active = v.cfg.active_theme();
             widgets::set_light(is_light_theme(active));

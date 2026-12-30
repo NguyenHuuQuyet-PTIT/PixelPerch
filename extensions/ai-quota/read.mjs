@@ -58,7 +58,40 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
   if (panels.length !== 1) return null;
   const text = panels[0].innerText;
   if (!text || text.length > 32768) return null;
-  const lines = text.split(/\r?\n/).map(clean).filter(Boolean);
+  const resetLabel = /^(?:next reset|resets?|(?:sẽ )?(?:đặt lại|làm mới)|lần đặt lại tiếp theo)(?=$|[: ])/;
+  // Some dashboards put the countdown on the same line as the percentage.
+  // Keep it with that row even when the percentage is also in the heading.
+  const lines = [];
+  for (const source of text.split(/\r?\n/)) {
+    const line = clean(source);
+    if (!line) continue;
+    const split = line.length <= 512 && line.includes('%') && line.match(/^([^%]*%[^%]*?)[ ,·•]+((?:next reset|resets?|(?:sẽ )?(?:đặt lại|làm mới)|lần đặt lại tiếp theo)[: ].*)$/);
+    if (split) lines.push(split[1], split[2]);
+    else lines.push(line);
+  }
+  if (lines.length > 512) return null;
+  // Only use <time> when it corresponds to a uniquely matching, visible
+  // reset label. A timestamp elsewhere in the panel is not a reset.
+  const times = new Map();
+  const tags = panels[0].querySelectorAll('time[datetime]');
+  if (tags.length <= 32) {
+    for (const tag of tags) {
+      if (!visible(tag)) continue;
+      const key = clean(tag.innerText || '');
+      const date = clean(tag.getAttribute?.('datetime') || '');
+      if (!key || !date || key.length > 120 || date.length > 48 || lines.filter(s => s.includes(key)).length !== 1) continue;
+      times.set(key, times.has(key) ? null : date);
+    }
+  }
+  // Both DOM and native accessibility labels sometimes put the duration
+  // on the following line. Only consume a standalone, valid time.
+  for (let i = 1; i < lines.length; i++) {
+    const prefix = lines[i - 1], value = lines[i];
+    if (!resetLabel.test(prefix) || !/^:? *(?:in|at|on|sau|vào lúc|lúc|vào)?$/.test(prefix.replace(resetLabel, '')) ||
+        /%/.test(value) || resetLabel.test(value) || value.length > 120) continue;
+    const combined = prefix + ' ' + value;
+    if (resetTime(combined, 10080)) lines.splice(i - 1, 2, combined);
+  }
   // Accessible text is useful when the rendered meter is only a coloured
   // bar. Require its exact period heading in this panel and an explicit
   // direction. aria-valuenow and a CSS width alone are ambiguous.
@@ -82,24 +115,27 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
     const titles = lines.map((line, i) => weekly(heading(line)) ? i : -1).filter(i => i !== -1);
     if (titles.length !== 1) return null;
     const i = titles[0];
-    const inline = lines[i].slice(heading(lines[i]).length).replace(/^[ :·]+/, '');
+    const inline = lines[i].slice(heading(lines[i]).length).replace(/^[ :·•]+/, '');
     let j = i + 1;
     const accessible = labelled.get(heading(lines[i]));
     let reading = inline || lines[j++] || '';
     if (/^\d+(?:[.,]\d+)?\s*%$/.test(reading) && lines[j]) reading += ' ' + lines[j++];
-    const [value, when] = reading.split(/\s+(?=resets?\b|đặt lại |làm mới )/, 2);
-    let left = remaining(value.replace(/\s+(?:of total|tổng hạn mức|trên tổng số)$/, ' used'));
+    let left = remaining(reading.replace(/\s+(?:of total|tổng hạn mức|trên tổng số)$/, ' used'));
     if (accessible !== undefined) {
       if (left !== null && left !== accessible) return null;
-      if (left === null && !inline && (!reading || /^resets?\b|^đặt lại |^làm mới /.test(reading))) {
+      if (left === null && !inline && (!reading || resetLabel.test(reading))) {
         left = accessible;
         j--;
       }
     }
     if (left === null || /^\d+(?:[.,]\d+)?\s*%/.test(lines[j] || '')) return null;
     const limit = { minutes: 10080, left, label: '' };
-    const reset = resetTime(when || lines[j] || '', 10080);
-    if (reset) limit.reset = reset;
+    while (j < lines.length && resetLabel.test(lines[j])) {
+      if (lines[j].includes('%')) return null;
+      const reset = resetTime(lines[j++], 10080);
+      if (reset && limit.reset && reset !== limit.reset) return null;
+      if (reset) limit.reset = reset;
+    }
     return { provider, limits: [limit] };
   }
   if (!grok) {
@@ -126,7 +162,7 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
     return null;
   }
   function heading(line) {
-    return line.split(/ *[:·] *| (?=(?:\d+(?:[.,]\d+)?\s*%|còn lại |đã dùng |đã sử dụng |left |remaining |used ))/u, 1)[0];
+    return line.split(/ *[:·•] *| (?=(?:\d+(?:[.,]\d+)?\s*%|còn lại |đã dùng |đã sử dụng |left |remaining |used ))/u, 1)[0];
   }
   function remaining(value) {
     const match = value.match(/^(?:(đã dùng|đã sử dụng|còn lại|còn|used|remaining|left)\s*:?\s*)?(\d{1,3}(?:[.,]\d{1,2})?)\s*%\s*(used|left|remaining|đã dùng|đã sử dụng|còn lại)?$/);
@@ -136,13 +172,61 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
     return /^(?:used|đã dùng|đã sử dụng)$/.test(match[1] || match[3])
       ? Math.round((100 - amount) * 100) / 100 : amount;
   }
+  function absolute(value, vietnamese) {
+    // Avoid Date.parse's local-time fallback, locale-dependent date order,
+    // and automatic rollover of impossible dates such as 31 February.
+    const zone = value.match(/(?:z|(?:utc|gmt)(?: *([+-])(\d{1,2})(?::?(\d\d))?)?|([+-])(\d\d):?(\d\d))$/);
+    if (!zone) return;
+    const hours = Number(zone[2] || zone[5] || 0), mins = Number(zone[3] || zone[6] || 0);
+    if (mins >= 60 || hours > 14 || hours === 14 && mins) return;
+    const offset = ((zone[1] || zone[4]) === '-' ? -1 : 1) * (hours * 60 + mins);
+    const body = value.slice(0, zone.index).trim();
+    let year, month, day, clock;
+    const iso = body.match(/^(\d{4})-(\d\d)-(\d\d)[t ](.+)$/);
+    const vi = vietnamese && body.match(/^(?:ngày )?(\d{1,2})\/(\d{1,2})\/(\d{4}),? (?:lúc )?(.+)$/);
+    const reverse = vietnamese && body.match(/^(.+?) (?:ngày )?(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    const en = body.match(/^([a-z]{3,9}) (\d{1,2}),? (\d{4}),? (?:at )?(.+)$/);
+    if (iso) [, year, month, day, clock] = iso;
+    else if (vi) [, day, month, year, clock] = vi;
+    else if (reverse) [, clock, day, month, year] = reverse;
+    else if (en) {
+      [, , day, year, clock] = en;
+      const names = 'january february march april may june july august september october november december'.split(' ');
+      month = names.findIndex(name => name === en[1] || name.slice(0, 3) === en[1]) + 1;
+    } else return;
+    const time = clock.match(/^(\d{1,2}):(\d\d)(?::(\d\d)(?:\.\d{1,9})?)?(?: ?(am|pm))?$/);
+    if (!time || Number(year) < 1970 || !Number(month) || Number(month) > 12 || Number(time[2]) > 59 || Number(time[3]) > 59) return;
+    let hour = Number(time[1]);
+    if (time[4]) {
+      if (hour < 1 || hour > 12) return;
+      hour = hour % 12 + (time[4] === 'pm' ? 12 : 0);
+    } else if (hour > 23) return;
+    const date = Date.UTC(Number(year), month - 1, Number(day), hour, Number(time[2]), Number(time[3] || 0));
+    if (new Date(date).getUTCDate() !== Number(day)) return;
+    return date / 1000 - offset * 60;
+  }
   function resetTime(line, minutes) {
-    // No calendar or timezone guesses. Accept only an explicit countdown.
-    const match = line.match(/^(?:resets? in|đặt lại sau|làm mới sau) (?:(\d+) ?(?:days?|d|ngày) *)?(?:(\d+) ?(?:hours?|hrs?|h|giờ) *)?(?:(\d+) ?(?:minutes?|mins?|m|phút))?$/);
-    if (!match || !match[3]) return undefined;
-    if (match[1] && Number(match[2]) > 23 || match[2] && Number(match[3]) > 59) return undefined;
-    const delta = Number(match[1] || 0) * 1440 + Number(match[2] || 0) * 60 + Number(match[3]);
-    return delta > 0 && delta <= minutes ? now + delta * 60 : undefined;
+    if (!resetLabel.test(line) || line.length > 160 || line.includes('%')) return;
+    const body = line.replace(resetLabel, '').replace(/^:? *(?:(?:at|on|vào lúc|lúc|vào) )?/, '');
+    const bounded = epoch => epoch > now && epoch <= now + minutes * 60 ? epoch : undefined;
+    if (/^(?:in|sau) /.test(body)) {
+      const duration = body.slice(body.indexOf(' ') + 1).replace(/, | (?:and|và) /g, ' ');
+      const clock = duration.match(/^(\d{1,3}):([0-5]\d):([0-5]\d)$/);
+      if (clock) return bounded(now + Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3]));
+      const match = duration.match(/^(?:(\d+) ?(?:days?|d|ngày) *)?(?:(\d+) ?(?:hours?|hrs?|h|giờ) *)?(?:(\d+) ?(?:minutes?|mins?|m|phút) *)?(?:(\d+) ?(?:seconds?|secs?|s|giây))?$/);
+      if (!match || !match[3] && !match[4]) return;
+      const [days, h, m, s] = match.slice(1).map(n => Number(n || 0));
+      if (match[1] && h > 23 || match[2] && m > 59 || match[3] && s > 59) return;
+      return bounded(now + days * 86400 + h * 3600 + m * 60 + s);
+    }
+    const stamp = absolute(body, !/^(?:next reset|reset)/.test(line));
+    const key = times.has(line) ? line : body;
+    if (times.has(key)) {
+      const precise = absolute(times.get(key) || '', false);
+      if (stamp && precise && stamp !== precise) return;
+      if (precise) return bounded(precise);
+    }
+    return bounded(stamp);
   }
   const limits = new Map();
   let label = '';
@@ -155,7 +239,7 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
       continue;
     }
     let left = null, reset;
-    const inline = line.slice(title.length).replace(/^[ :·]+/, '');
+    const inline = line.slice(title.length).replace(/^[ :·•]+/, '');
     if (inline) {
       left = remaining(inline);
       if (left === null) return null;
@@ -167,7 +251,8 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
         i = k;
         continue;
       }
-      if (/^(?:resets?\b|đặt lại |làm mới )/.test(next)) {
+      if (resetLabel.test(next)) {
+        if (next.includes('%')) return null;
         const found = resetTime(next, minutes);
         if (reset && found && found !== reset) return null;
         reset = found || reset;

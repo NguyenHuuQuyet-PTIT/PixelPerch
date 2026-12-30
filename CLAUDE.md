@@ -26,10 +26,18 @@ weekly plan total only. Read app and Paste are explicit actions, with a
 separate preview. Auto read app is a distinct per-provider opt-in for
 visible native Usage labels only. Keep clipboard actions out of workers.
 Both compares exact unexpired periods. A missing period must remain blank.
+Render the actual reset time for each group in local time. Keep the timestamp
+of the last reading in the detail view only. An open browser channel indicates
+a subscription, and does not guarantee a valid reading or a signed-in session.
+Appearance has 75 built-in themes. Keep custom entries visible in the full
+gallery and verify the new, light and dark filters with picture_ai_themes.
 Appearance includes a theme gallery, quota colour and layout controls. A quota
 panel opts into resuming after hover collapse, including when a notification
 temporarily takes precedence. Selecting another tab overrides that return.
-Run `python scripts/package-ai.py` after a native x64 release build.
+Keep download buttons on [the latest PixelPerch AI release](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest)
+or the corresponding `/releases/latest/download/<filename>` URL on that fork.
+Run `python scripts/check-release-links.py` for an offline check of tracked
+files and `python scripts/package-ai.py` after a native x64 release build.
 See [the Vietnamese guide](docs/AI-QUOTA.vi.md) for setup and removal.
 
 A Dynamic-Island-style notch, a taskbar replacement ("the dock"), and since
@@ -389,7 +397,7 @@ is installed only on a click.
 
 ## The Microsoft Store's copy
 
-Live since 2026-12-08: https://apps.microsoft.com/detail/9P2959VB9726. A new
+The original project has been in the Store since 2026-12-08. A new
 version is a GitHub release and one upload there (Partner Center, **Start
 update**, Packages), which only the owner can do.
 
@@ -648,7 +656,7 @@ Since then, work follows GitHub issues: each fix is its own commit naming the
 issue, the issue is closed with "coming in the next update", and releases
 gather several days of fixes.
 
-Latest release: 1.4.2 (2026-12-28): its own Start, Search and Alt+Tab. Before it
+The upstream base for this fork is 1.4.2 (2026-12-28), with Start, Search and Alt+Tab. Before it
 came 1.4.1 (2026-12-27) with two security fixes, over 30 bugs and the Recycle
 Bin on the dock, and 1.4.0 (2026-12-22), the first for Windows 10 and ARM64;
 their lists are further down. The one before was 1.3.0

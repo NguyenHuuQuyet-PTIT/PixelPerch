@@ -924,3 +924,45 @@ Profile	Профиль
 App profile	Профиль прил.
 Both	Оба
 5 h + 7 d	5 ч + 7 дн.
+Glacier	Ледник
+Bamboo	Бамбук
+Dawn	Рассвет
+Lotus	Лотос
+Iris	Ирис
+Sapphire	Сапфир
+Emerald	Изумруд
+Amber	Янтарь
+Ruby	Рубин
+Amethyst	Аметист
+Sky	Небо
+Seafoam	Пена моря
+Citrus	Цитрус
+Coral	Коралл
+Orchid	Орхидея
+Denim	Джинс
+Moss	Мох
+Maple	Клён
+Velvet	Бархат
+Dusk	Сумерки
+Porcelain	Фарфор
+Sage	Шалфей
+Dune	Дюна
+Peach	Персик
+Haze	Дымка
+Slate	Сланец
+Pine	Сосна
+Cocoa	Какао
+Wine	Вино
+Twilight	Закат
+Ice	Лёд
+Lime	Лайм
+Ivory	Слон. кость
+Poppy	Мак
+Silver	Серебро
+Cobalt	Кобальт
+Firefly	Светлячок
+Copper	Медь
+Flame	Пламя
+Onyx	Оникс
+New	Новые
+Keep your browser open for automatic updates.	Для автоматического обновления оставьте браузер открытым.

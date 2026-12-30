@@ -17,6 +17,10 @@ pub enum LinkState {
     #[default]
     Off,
     On,
+    Watching {
+        web: u8,
+        profile: u8,
+    },
     Busy,
     Conflict,
     Failed,
@@ -164,7 +168,19 @@ pub(super) fn apply(command: Option<bool>) -> LinkState {
     if crate::store::STORE {
         return LinkState::Failed;
     }
-    match std::env::current_exe().and_then(|exe| change(&exe, &keys(), command)) {
+    match std::env::current_exe().and_then(|exe| {
+        let state = change(&exe, &keys(), command)?;
+        if state != LinkState::On {
+            return Ok(state);
+        }
+        let web = super::listener::subscriptions(&exe, super::Feed::Web);
+        let profile = super::listener::subscriptions(&exe, super::Feed::Profile);
+        Ok(if web == 0 && profile == 0 {
+            state
+        } else {
+            LinkState::Watching { web, profile }
+        })
+    }) {
         Ok(state) => state,
         Err(e) if e.kind() == io::ErrorKind::AlreadyExists => LinkState::Conflict,
         Err(_) => LinkState::Failed,
