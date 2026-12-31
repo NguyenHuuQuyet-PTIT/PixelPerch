@@ -1,6 +1,6 @@
 //! The native port sleeps until PixelPerch asks for fresh limits. No ongoing
 //! site polling. A retry alarm reconnects after an app upgrade or a late setup.
-import { host, ids, allowed, collect, due, landing, showUsage } from './sync.mjs';
+import { host, ids, allowed, collect, due, landing, showUsage, retireServices } from './sync.mjs';
 
 const retry = 'pixelperch-reconnect';
 const now = () => Math.floor(Date.now() / 1000);
@@ -11,7 +11,9 @@ const guided = new Map();
 const recent = new Map();
 const returning = new Map();
 const deferred = new Set();
-let changes = Promise.resolve();
+// Serialize upgrade cleanup with popup changes and initial connection.
+// It never creates a tab or requests access to a site.
+let changes = retireServices(chrome).catch(() => {});
 
 async function updateBadge() {
   const label = !active.length ? '' : connected ? String(active.length) : '!';
@@ -49,7 +51,10 @@ function resumeLanding(id) {
 }
 
 chrome.tabs.onUpdated.addListener((_tabId, change, tab) => {
-  if (!connected || !tab?.active || tab.incognito || change.status !== 'complete') return;
+  if (!connected || !tab?.active || tab.incognito) return;
+  // A same-document route change can complete sign-in without a new
+  // load event. Only consider the tab's final, already loaded address.
+  if (change.status !== 'complete' && !(change.url && change.url === tab.url && tab.status === 'complete')) return;
   const id = landing(tab.url);
   if (id) afterLanding(id);
 });
@@ -121,7 +126,7 @@ async function reconnect(initial = []) {
   const config = await chrome.storage.local.get(['enabled', 'destination', ...ids.map(id => 'status-' + id)]);
   const { enabled = [], destination } = config;
   recent.clear();
-  for (const id of enabled) recent.set(id, config['status-' + id]);
+  for (const id of ids) if (enabled.includes(id)) recent.set(id, config['status-' + id]);
   target = destination === 'profile' ? 'profile' : 'web';
   conflict = false;
   active = [];

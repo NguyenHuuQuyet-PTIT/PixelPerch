@@ -40,19 +40,6 @@ const SHORT: &[&str] = &[
     "giới hạn 5 giờ",
     "5 giờ",
 ];
-const GROK: &[&str] = &[
-    "weekly supergrok heavy limit",
-    "weekly supergrok pro limit",
-    "weekly supergrok lite limit",
-    "weekly supergrok limit",
-    "weekly grok limit",
-    "weekly pool",
-    "included weekly usage",
-    "hạn mức supergrok hàng tuần",
-    "hạn mức supergrok hằng tuần",
-    "giới hạn supergrok hàng tuần",
-    "giới hạn supergrok hằng tuần",
-];
 
 fn tail<'a>(line: &'a str, headings: &[&str]) -> Option<&'a str> {
     headings.iter().find_map(|heading| {
@@ -66,9 +53,6 @@ fn tail<'a>(line: &'a str, headings: &[&str]) -> Option<&'a str> {
 }
 
 fn heading(line: &str, provider: Provider, current: bool) -> Option<(u32, &str)> {
-    if provider == Provider::Grok {
-        return tail(line, GROK).map(|s| (WEEK, s));
-    }
     if let Some(rest) = tail(line, WEEKLY) {
         return Some((WEEK, rest));
     }
@@ -88,22 +72,21 @@ fn heading(line: &str, provider: Provider, current: bool) -> Option<(u32, &str)>
     Some((SESSION, rest))
 }
 
-fn direction(tag: &str, grok: bool) -> Option<bool> {
+fn direction(tag: &str) -> Option<bool> {
     match tag.trim_matches([' ', ':', '·']) {
         "used" | "đã dùng" | "đã sử dụng" => Some(true),
         "left" | "remaining" | "còn" | "còn lại" => Some(false),
-        "of total" | "trên tổng số" | "tổng hạn mức" if grok => Some(true),
         _ => None,
     }
 }
 
-fn remaining(value: &str, grok: bool) -> Option<f64> {
+fn remaining(value: &str) -> Option<f64> {
     let (front, tag) = value.split_once('%')?;
     let n = front.find(|c: char| c.is_ascii_digit())?;
     let (prefix, digits) = front.split_at(n);
     let used = match (prefix.is_empty(), tag.is_empty()) {
-        (false, true) => direction(prefix, grok)?,
-        (true, false) => direction(tag, grok)?,
+        (false, true) => direction(prefix)?,
+        (true, false) => direction(tag)?,
         _ => return None,
     };
     let digits = digits.trim().replace(',', ".");
@@ -401,8 +384,7 @@ pub(super) fn parse(provider: Provider, input: &str, at: i64) -> Option<Snapshot
             }
             continue;
         };
-        let grok = provider == Provider::Grok;
-        let mut left = if inline.is_empty() { None } else { Some(remaining(inline, grok)?) };
+        let mut left = if inline.is_empty() { None } else { Some(remaining(inline)?) };
         let mut reset = None;
         let end = (i + 6).min(lines.len());
         while i < end {
@@ -427,12 +409,12 @@ pub(super) fn parse(provider: Provider, input: &str, at: i64) -> Option<Snapshot
                 i += 1;
                 continue;
             }
-            if !value.contains('%') && direction(value, grok).is_none() {
+            if !value.contains('%') && direction(value).is_none() {
                 break;
             }
-            let amount = remaining(value, grok).or_else(|| {
+            let amount = remaining(value).or_else(|| {
                 let next = lines.get(i + 1)?;
-                let amount = remaining(&format!("{value} {next}"), grok)?;
+                let amount = remaining(&format!("{value} {next}"))?;
                 i += 1;
                 Some(amount)
             })?;
@@ -519,8 +501,8 @@ mod tests {
                 9000,
             ),
             (
-                Provider::Grok,
-                "Weekly SuperGrok Limit\n17% of total Resets December 29, 2026 at 11:30 am UTC-5",
+                Provider::Codex,
+                "Weekly limit\n17% used Resets December 29, 2026 at 11:30 am UTC-5",
                 9000,
             ),
             (Provider::Codex, "5h • 83% left · Next reset in 01:04:20", 3860),
@@ -532,7 +514,7 @@ mod tests {
             ),
             (Provider::Gemini, "5 giờ\nCòn lại 83%\nĐặt lại sau\n2 giờ, 30 phút", 9000),
             (Provider::Gemini, "5 giờ\nCòn lại 83% · Sẽ đặt lại sau 1 giờ 4 phút 20 giây", 3860),
-            (Provider::Grok, "Weekly pool: 17% used, resets in 1d3h5m7s", 97507),
+            (Provider::Claude, "Weekly limit: 17% used, resets in 1d3h5m7s", 97507),
         ] {
             let reading = parse(service, text, now).unwrap_or_else(|| panic!("{text}"));
             assert_eq!(reading.limits.len(), 1);
@@ -608,26 +590,13 @@ mod tests {
     }
 
     #[test]
-    fn app_grok_never_sums_subproducts() {
-        let s = parse(
-            Provider::Grok,
-            "Weekly SuperGrok Limit\n10% of total Resets Monday, June 2 at 9:00\nChat\n2% of total\nAPI\n8% of total\nExtra Usage Credits\n40%",
-            20,
-        )
-        .unwrap();
-        assert_eq!(s.limits.len(), 1);
-        assert_eq!((s.limits[0].minutes, s.limits[0].left, s.limits[0].reset), (WEEK, 90., None));
-        assert!(parse(Provider::Grok, "Weekly limit\n60% used", 20).is_none());
-        assert!(parse(Provider::Grok, "Weekly SuperGrok Limit\nChat\n2% of total", 20).is_none());
-    }
-
-    #[test]
     fn rejects_unlabelled_ambiguous_and_untrusted_input() {
         for text in [
             "90% left",
             "5h\n1e1% left",
             "5h\n101% left",
             "weekly\n-1% used",
+            "weekly\n17% of total",
             "5h\n43%",
             "5h\n65% used left",
             "5h\n8% used\n90% remaining",

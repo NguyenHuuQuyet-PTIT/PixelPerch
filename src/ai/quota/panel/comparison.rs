@@ -161,7 +161,7 @@ mod tests {
             label: label.into(),
             reset: Some(t + delta),
         };
-        d.reports[1][Provider::Grok as usize] = Some(Ok(Snapshot::new(vec![sample(10080, 63., "", 300)])));
+        d.reports[1][Provider::Gemini as usize] = Some(Ok(Snapshot::new(vec![sample(10080, 63., "", 300)])));
         d.reports[1][Provider::Antigravity as usize] = Some(Ok(Snapshot::new(vec![
             sample(300, 0., "Old", -1),
             sample(10080, 0., "", 300),
@@ -181,10 +181,10 @@ mod tests {
                 pins.push((provider, index));
             }
         }
-        assert_eq!(pins, [(Provider::Antigravity, 3), (Provider::Antigravity, 1), (Provider::Grok, 0)]);
+        assert_eq!(pins, [(Provider::Antigravity, 3), (Provider::Antigravity, 1), (Provider::Gemini, 0)]);
         d.choose(Choice::Pin(Provider::Antigravity, 1), &tx);
         assert_eq!(d.indicator().unwrap().badge.as_deref(), Some("AG 0%"));
-        d.choose(Choice::Details(Provider::Grok), &tx);
+        d.choose(Choice::Details(Provider::Gemini), &tx);
         d.choose(Choice::Back, &tx);
         assert!(d.both);
         d.choose(Choice::Period(10080), &tx);

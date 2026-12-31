@@ -911,7 +911,6 @@ Show app usage	Nutzung öffnen
 Browser link ready	Browser bereit
 Connect Chrome, Edge or Brave on this PC	Chrome, Edge oder Brave auf diesem PC verbinden
 Disconnect the other copy first	Zuerst andere Installation trennen
-Default	Standard
 Auto read app	App auslesen
 Use Web	Web nutzen
 Sync	Abgleich
@@ -981,19 +980,14 @@ Canyon	Schlucht
 Tide	Gezeiten
 Carnival	Karneval
 Mirage	Fata Morgana
-Sync options	Abgleichoptionen
 Automatic sync	Automatischer Abgleich
-Keep the usage page open while signing in.	Lass die Nutzungsseite beim Anmelden geöffnet.
 Open the usage page to sign in and sync.	Öffne die Nutzungsseite zum Anmelden und Abgleichen.
 Connect and open guide	Verbinden und Anleitung öffnen
 Only sites you enable can sync.	Nur aktivierte Seiten können Daten abgleichen.
 Add the extension and enable this service.	Füge die Erweiterung hinzu und aktiviere diesen Dienst.
 Open setup guide	Anleitung öffnen
-Use Web for this app only if the account and limits match.	Web nur bei gleichem Konto und gleichen Limits nutzen.
-Read from the installed app or CLI.	Daten aus der installierten App oder CLI lesen.
 Read a visible usage panel if local data is missing.	Fehlen lokale Daten, die sichtbare Nutzungsanzeige lesen.
 Use a separate browser profile for a different account.	Für ein anderes Konto ein eigenes Browserprofil nutzen.
-Use this source	Diese Quelle nutzen
 Reading automatically	Automatisches Auslesen
 No automatic reading yet	Noch keine automatischen Daten
 Disconnect browser	Browser trennen
@@ -1015,6 +1009,8 @@ Paradise	Paradies
 Supernova	Supernova
 Laser	Laser
 App and Web stay separate.	App und Web bleiben getrennt.
-View Web	Web anzeigen
 Another copy is connected.	Eine andere Kopie ist verbunden.
 Move link here	Verbindung hierher verschieben
+Connection	Verbindung
+Return to Auto	Zurück zu Automatisch
+Allow app reading	App-Lesen erlauben

@@ -10,7 +10,7 @@ test('only provider home and usage routes can signal a retry', () => {
   assert.equal(landing('https://chatgpt.com/'), 'codex');
   assert.equal(landing('https://gemini.google.com/u/1/app'), 'gemini');
   for (const url of [undefined, 'https://claude.ai/login', 'https://claude.ai/chat/123',
-    'https://gemini.google.com/app/thread', 'https://grok.com/c/thread', 'https://chatgpt.com.evil.test/',
+    'https://gemini.google.com/app/thread', 'https://chatgpt.com/c/thread', 'https://chatgpt.com.evil.test/',
     'https://test@chatgpt.com/', 'http://claude.ai/new', 'https://chatgpt.com/auth/callback']) {
     assert.equal(landing(url), undefined);
   }
@@ -28,7 +28,7 @@ test('worker respects opt-in, port lifetime, profile destination, cooldown and s
   const old = globalThis.chrome;
   t.after(() => { if (old === undefined) delete globalThis.chrome; else globalThis.chrome = old; });
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1900000000000 });
-  const data = {};
+  const data = { enabled: ['retired'], 'status-retired': { at: 123, state: 'login' }, unrelated: true };
   const visits = [], reports = [], ports = [];
   const tabs = new Map();
   let peak = 0, fail = false;
@@ -38,10 +38,11 @@ test('worker respects opt-in, port lifetime, profile destination, cooldown and s
     alarms: { onAlarm: signal(), clear: async () => true, create: async () => {} },
     permissions: {
       onRemoved: signal(),
+      getAll: async () => ({ origins: [...access] }),
       contains: async ({ origins }) => origins.length === 1 && access.has(origins[0]),
     },
     storage: { local: {
-      get: async keys => Object.fromEntries([].concat(keys).filter(k => k in data).map(k => [k, data[k]])),
+      get: async keys => keys === null ? structuredClone(data) : Object.fromEntries([].concat(keys).filter(k => k in data).map(k => [k, data[k]])),
       set: async patch => Object.assign(data, patch),
       remove: async keys => keys.forEach(key => delete data[key]),
     } },
@@ -89,6 +90,7 @@ test('worker respects opt-in, port lifetime, profile destination, cooldown and s
   };
   await import('./worker.mjs');
   await advance();
+  assert.deepEqual(data, { enabled: [], unrelated: true });
   assert.equal(ports.length, 0);
   assert.equal(visits.length, 0);
   let untrusted = false;
@@ -105,15 +107,15 @@ test('worker respects opt-in, port lifetime, profile destination, cooldown and s
   assert.equal(await rpc('destination', { target: 'profile' }), false);
   ports[0].onMessage.emit({ provider: 'claude', force: true });
   await advance();
-  assert.equal(visits.length, 5, 'duplicate refresh was throttled');
+  assert.equal(visits.length, ids.length, 'duplicate refresh was throttled');
   await advance(31000);
   ports[0].onMessage.emit({ provider: 'claude', force: false });
   await advance();
-  assert.equal(visits.length, 5, 'ordinary requests respect the longer cooldown');
+  assert.equal(visits.length, ids.length, 'ordinary requests respect the longer cooldown');
   ports[0].onMessage.emit({ provider: 'claude', force: true });
   await advance();
   await advance();
-  assert.equal(visits.length, 6);
+  assert.equal(visits.length, ids.length + 1);
   assert.equal(reports.at(-1).provider, 'claude');
   await rpc('disable', { ids });
   assert.equal(ports[0].ended, true);
@@ -125,9 +127,9 @@ test('worker respects opt-in, port lifetime, profile destination, cooldown and s
   assert.ok(!JSON.stringify(data).includes('page content'));
   await advance(305000);
   ports[0].onMessage.emit({ provider: 'gemini', force: true });
-  ports[1].onMessage.emit({ provider: 'grok', force: true });
+  ports[1].onMessage.emit({ provider: 'claude', force: true });
   await advance();
-  assert.equal(visits.length, 7, 'old port and disabled sites must stay inactive');
+  assert.equal(visits.length, ids.length + 2, 'old port and disabled sites must stay inactive');
   fail = false;
   ports[1].onMessage.emit({ provider: 'gemini', force: false });
   await advance();
@@ -158,10 +160,12 @@ test('worker respects opt-in, port lifetime, profile destination, cooldown and s
   home(url, { incognito: true });
   home('https://claude.ai/new');
   home('https://gemini.google.com/app/private');
+  api.tabs.onUpdated.emit(900, { url }, { url, active: true, status: 'loading' });
+  api.tabs.onUpdated.emit(900, { url }, { url: 'https://gemini.google.com/app/thread', active: true, status: 'complete' });
   await advance(31000);
   assert.equal(visits.length, failedAt);
-  home(url);
-  home(url);
+  // Single-page navigation can finish without a new load event.
+  for (let i = 0; i < 2; i++) api.tabs.onUpdated.emit(900, { url }, { url, active: true, status: 'complete' });
   await advance();
   await advance();
   assert.equal(visits.length, failedAt + 1);
@@ -187,6 +191,29 @@ test('worker respects opt-in, port lifetime, profile destination, cooldown and s
   await advance(1000);
   assert.equal(data['status-gemini'].state, 'ok');
   assert.equal(visits.length, beforeRetry + 1);
+  // Reading just before reset, followed by an idle panel. No network
+  // request until the desktop asks, even after the deadline is reached.
+  await advance(31000);
+  const deadline = Math.floor(Date.now() / 1000) + 5;
+  api.scripting.executeScript = async () => [{
+    result: { provider: 'gemini', limits: [{ minutes: 300, left: 17, label: '', reset: deadline }] },
+  }];
+  await rpc('refresh', { ids: ['gemini'] });
+  await advance();
+  await advance();
+  const beforeExpiry = visits.length;
+  assert.equal(data['status-gemini'].reset, deadline);
+  await advance(7000);
+  assert.equal(visits.length, beforeExpiry);
+  const poll = () => ports[1].onMessage.emit({ provider: 'gemini', force: false });
+  poll(); poll();
+  await advance();
+  await advance();
+  poll();
+  await advance(31000);
+  poll();
+  await advance();
+  assert.equal(visits.length, beforeExpiry + 1, 'same elapsed deadline cannot trigger a refresh loop');
   const beforeRevoke = visits.length;
   await advance(31000);
   fail = true;

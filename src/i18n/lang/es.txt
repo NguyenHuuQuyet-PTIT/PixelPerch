@@ -911,7 +911,6 @@ Show app usage	Abre Uso
 Browser link ready	Enlace listo
 Connect Chrome, Edge or Brave on this PC	Conecta Chrome, Edge o Brave en este PC
 Disconnect the other copy first	Desconecta la otra copia primero
-Default	Predeterminado
 Auto read app	Leer app
 Use Web	Usar web
 Sync	Sincronizar
@@ -981,19 +980,14 @@ Canyon	Cañón
 Tide	Marea
 Carnival	Carnaval
 Mirage	Espejismo
-Sync options	Opciones de sincronización
 Automatic sync	Sincronización automática
-Keep the usage page open while signing in.	Mantén abierta la página de uso al iniciar sesión.
 Open the usage page to sign in and sync.	Abre la página de uso para iniciar sesión y sincronizar.
 Connect and open guide	Conectar y abrir la guía
 Only sites you enable can sync.	Solo se sincronizan los sitios que actives.
 Add the extension and enable this service.	Añade la extensión y activa este servicio.
 Open setup guide	Abrir guía de configuración
-Use Web for this app only if the account and limits match.	Usa la web solo si coinciden la cuenta y los límites de la app.
-Read from the installed app or CLI.	Leer datos de la app instalada o de la CLI.
 Read a visible usage panel if local data is missing.	Si faltan datos locales, leer el panel de uso visible.
 Use a separate browser profile for a different account.	Usa otro perfil del navegador para una cuenta distinta.
-Use this source	Usar esta fuente
 Reading automatically	Lectura automática en curso
 No automatic reading yet	Aún sin lecturas automáticas
 Disconnect browser	Desconectar navegador
@@ -1015,6 +1009,8 @@ Paradise	Paraíso
 Supernova	Supernova
 Laser	Láser
 App and Web stay separate.	La app y la web siguen separadas.
-View Web	Ver web
 Another copy is connected.	Otra copia está conectada.
 Move link here	Mover conexión aquí
+Connection	Conexión
+Return to Auto	Volver a automático
+Allow app reading	Permitir leer la app

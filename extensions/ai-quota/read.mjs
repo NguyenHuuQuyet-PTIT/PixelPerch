@@ -9,7 +9,6 @@ export function usagePage(address) {
     && (/^\/(?:codex\/(?:cloud\/)?)?settings\/usage\/?$/.test(pathname)
       || /^\/codex\/cloud\/settings\/analytics\/?$/.test(pathname) && /^#usage$/i.test(hash)
       || pathname === '/' && /^#settings\/usage\/?$/i.test(hash))) provider = 'codex';
-  if (origin === 'https://grok.com' && /^\/(?:(?:settings|dashboard)\/usage\/?)?$/.test(pathname)) provider = 'grok';
   // Web settings may be a dialog at the workspace root. Never read the workspace.
   if (origin === 'https://antigravity.google.com' && /^\/(?:u\/\d+\/)?(?:settings(?:\/usage)?\/?)?$/.test(pathname)) {
     provider = 'antigravity';
@@ -31,27 +30,24 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
   const clean = s => s.normalize('NFC').toLowerCase().replace(/[‐‑‒–—]/g, '-').replace(/\s+/g, ' ').trim();
   const agy = provider === 'antigravity';
   const gemini = provider === 'gemini';
-  const grok = provider === 'grok';
-  const grokDashboard = grok && /^\/dashboard\/usage\/?$/.test(pathname);
   const gptDialog = provider === 'codex' && pathname === '/';
   if (gptDialog && !/^#settings\/usage\/?$/i.test(location.hash)) return null;
-  const dedicated = (gemini || grok || agy) && /\/usage(?:-limits)?\/?$/.test(pathname);
-  const selector = agy || gemini || grok || gptDialog
+  const dedicated = (gemini || agy) && /\/usage(?:-limits)?\/?$/.test(pathname);
+  const selector = agy || gemini || gptDialog
     ? 'dialog[open], [role="dialog"], [role="tabpanel"]' + (dedicated ? ', main, [role="main"], usage-limits' : '')
     : 'main, [role="main"], [role="tabpanel"], [role="dialog"], [data-testid="usage-dashboard"]';
   const scopes = [...document.querySelectorAll(selector)].filter(el => {
     if (!visible(el) || el.querySelector('[role="log"], [data-message-id], [contenteditable="true"], input[type="password"], textarea, [data-testid="conversation-turn"], user-query, model-response, [data-conversation-id]')) return false;
-    if (!agy && !gemini && !grok && !gptDialog) return true;
+    if (!agy && !gemini && !gptDialog) return true;
     if (gemini && el.querySelector('user-query, model-response, chat-history, [data-conversation-id], nav, [role="navigation"], input[type="password"]')) return false;
-    const title = grok || gptDialog
-      ? /^(?:usage|usage limits?|plan usage(?: limits?)?|weekly (?:super)?grok(?: [\w-]+)? limit|mức sử dụng|hạn mức sử dụng|mức dùng|giới hạn sử dụng)$/
+    const title = gptDialog
+      ? /^(?:usage|usage limits?|plan usage(?: limits?)?|mức sử dụng|hạn mức sử dụng|mức dùng|giới hạn sử dụng)$/
       : gemini
       ? /^(?:usage limits?|hạn mức sử dụng|giới hạn sử dụng)$/
       : /^(?:usage|models & usage|model quotas?|usage limits?|mức sử dụng|hạn mức sử dụng|hạn mức mô hình)$/;
-    const hasTitle = s => title.test(s) || grokDashboard && /^(?:usage and limits|weekly usage|weekly pool|included weekly usage)$/.test(s);
-    if (hasTitle(clean(el.getAttribute?.('aria-label') || ''))) return true;
+    if (title.test(clean(el.getAttribute?.('aria-label') || ''))) return true;
     const names = el.querySelectorAll('h1,h2,h3,h4,[role="heading"],[role="tab"][aria-selected="true"]');
-    return [...names].some(node => visible(node) && hasTitle(clean(node.innerText)));
+    return [...names].some(node => visible(node) && title.test(clean(node.innerText)));
   });
   // Keep the narrowest panel when the same area is wrapped more than once.
   const panels = scopes.filter(el => !scopes.some(other => el !== other && el.contains(other)));
@@ -106,44 +102,9 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
     if (labelled.has(key) && labelled.get(key) !== remaining(value)) return null;
     labelled.set(key, remaining(value));
   }
-  // Only the total next to the weekly plan heading is meaningful here.
-  // Never sum Chat, Build, Voice, API or Imagine, or include credit balances.
-  if (grok) {
-    const plan = /^(?:weekly (?:super)?grok(?: (?:heavy|lite|pro))? limit|(?:hạn mức|giới hạn) (?:super)?grok (?:hàng|hằng) tuần)$/;
-    const weekly = title => plan.test(title) || grokDashboard &&
-      /^(?:weekly usage(?: limit)?|weekly pool|included weekly usage|hạn mức (?:hàng|hằng) tuần|mức sử dụng (?:hàng|hằng) tuần)$/.test(title);
-    const titles = lines.map((line, i) => weekly(heading(line)) ? i : -1).filter(i => i !== -1);
-    if (titles.length !== 1) return null;
-    const i = titles[0];
-    const inline = lines[i].slice(heading(lines[i]).length).replace(/^[ :·•]+/, '');
-    let j = i + 1;
-    const accessible = labelled.get(heading(lines[i]));
-    let reading = inline || lines[j++] || '';
-    if (/^\d+(?:[.,]\d+)?\s*%$/.test(reading) && lines[j]) reading += ' ' + lines[j++];
-    let left = remaining(reading.replace(/\s+(?:of total|tổng hạn mức|trên tổng số)$/, ' used'));
-    if (accessible !== undefined) {
-      if (left !== null && left !== accessible) return null;
-      if (left === null && !inline && (!reading || resetLabel.test(reading))) {
-        left = accessible;
-        j--;
-      }
-    }
-    if (left === null || /^\d+(?:[.,]\d+)?\s*%/.test(lines[j] || '')) return null;
-    const limit = { minutes: 10080, left, label: '' };
-    while (j < lines.length && resetLabel.test(lines[j])) {
-      if (lines[j].includes('%')) return null;
-      const reset = resetTime(lines[j++], 10080);
-      if (reset <= now) return null;
-      if (reset && limit.reset && reset !== limit.reset) return null;
-      if (reset) limit.reset = reset;
-    }
-    return { provider, limits: [limit] };
-  }
-  if (!grok) {
-    // A separate credit balance can appear below the subscription limits.
-    const credits = lines.findIndex(line => /^(?:extra usage\b|code review\b|(?:mobile |ai |usage )?credits?\b|(?:điểm )?tín dụng(?: ai)?(?:\s|$)|điểm ai(?:\s|$))/.test(line));
-    if (credits >= 0) lines.length = credits;
-  }
+  // A separate credit balance can appear below the subscription limits.
+  const credits = lines.findIndex(line => /^(?:extra usage\b|code review\b|(?:mobile |ai |usage )?credits?\b|(?:điểm )?tín dụng(?: ai)?(?:\s|$)|điểm ai(?:\s|$))/.test(line));
+  if (credits >= 0) lines.length = credits;
   // Gemini sometimes calls the 5-hour bucket "Current usage". Only accept
   // that shorthand in its Usage Limits panel alongside the weekly limit
   // or a visible description of the five-hour window.

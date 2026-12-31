@@ -1,7 +1,7 @@
 # PixelPerch · AI quota
 
-Optional Manifest V3 companion **1.6.0** for [PixelPerch AI](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest) **1.9.0** on Windows. Supports
-ChatGPT / Codex, Claude, Antigravity, Gemini Apps and the Grok weekly total.
+Optional Manifest V3 companion **1.7.0** for [PixelPerch AI](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest) **1.10.0** on Windows. Supports
+ChatGPT / Codex, Claude, Antigravity and Gemini Apps.
 The interface follows the browser language (Vietnamese or English).
 [Hướng dẫn có ảnh](../../docs/AI-QUOTA.vi.md)
 
@@ -16,7 +16,7 @@ The interface follows the browser language (Vietnamese or English).
    `manifest.json` inside `extensions\ai-quota` of the running copy.
    When upgrading in place, reload the extension in each profile.
 3. Sign into the sites you use in that browser profile. In the popup choose
-   **Web**, then **Enable all five** or individual switches. Accept access
+   **Web**, then **Enable all four** or individual switches. Accept access
    for the chosen sites. Keep a normal browser window open.
 4. The desktop checks both sources when the dashboard opens. Returning to
    a supported home or usage page in your active tab can also retry a missing
@@ -30,14 +30,14 @@ The interface follows the browser language (Vietnamese or English).
    extension is listening. The service still needs to display a supported
    percentage and period. Reset times appear when clearly identified.
 
-## Select an app source
+## Automatic readings
 
-On a local app card with a reading, **Sync** requests a local refresh. If
-there is no reading, the browser flow is available. Confirm **Use Web**
-only for the same account, workspace and limits. To pick a source directly,
-go to **App → service → Sync options**, use the arrows to compare sources,
-then choose **Use this source**. **Auto read app** can read a visible
-Windows usage panel if a local reading is missing.
+Auto prefers a fresh local reading. If one is unavailable, it can show a
+labelled Web result for the browser account. No setup beyond the initial
+site permission and sign-in is needed for supported pages. An open panel
+or pin requests new data at the reported reset. An expired percentage stays
+hidden until confirmed. **Connection → Allow app reading** is optional and
+only checks a visible usage panel in the supported Windows app.
 
 For a different account, load the companion in a second browser profile.
 Sign in to the app account and choose **App profile** before enabling sites
@@ -61,15 +61,15 @@ for signals while the extension is connected. Reconnection attempts do
 not load AI sites.
 
 If a service lacks clear English or Vietnamese labels or the page changed,
-use **Sync options → Open usage** to inspect the page. On either card,
-**Sync options → Import usage → Paste** lets you preview a reading.
+use **Connection → Open usage** to inspect the page. On either card,
+**Connection → Import usage → Paste** lets you preview a reading.
 App cards can also **Read app**. A managed browser can restrict extensions
 or site access.
 
 ## Disconnect or switch copies
 
 Turn off sites in each popup to revoke site access. Choose
-**Web → service → Sync options → Disconnect browser** in PixelPerch.
+**Web → service → Connection → Disconnect browser** in PixelPerch.
 This removes the local registration and leaves the last readings on disk.
 Remove the extension from the profile if desired. A script connection made
 before 1.6.0 must be disconnected in the old folder using

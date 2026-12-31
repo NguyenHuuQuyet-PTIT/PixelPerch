@@ -162,6 +162,9 @@ pub trait Panel {
     fn id(&self) -> PanelId;
     fn on_open(&mut self, ctx: &mut Ctx);
     fn on_close(&mut self, ctx: &mut Ctx);
+    /// The island has stayed closed. Drop disposable pictures and caches,
+    /// keeping the data and navigation needed to reopen in the same place.
+    fn on_rest(&mut self) {}
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>);
     fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool;
     fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool;

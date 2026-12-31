@@ -4,6 +4,39 @@ What changed in each version of PixelPerch, newest first: the notes of each rele
 
 The setup and portable links in every entry download the [latest PixelPerch AI release](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest). Notes through 1.4.2 describe the [original PixelPerch project](https://github.com/Rover1218/PixelPerch).
 
+# 1.10.0 (2026-12-31)
+
+**PixelPerch AI 1.10.0** tự theo dõi GPT · Codex, Claude, Antigravity và Gemini Apps. Đã bỏ theo dõi hạn mức Grok. Lối tắt mở trợ lý vẫn có trong trình khởi chạy. Giữ 110 chủ đề và ba kiểu hiển thị hạn mức.
+
+## Which file do I need?
+
+| Máy Windows | Bản cài đặt | Bản chạy trực tiếp |
+|---|---|---|
+| Intel hoặc AMD x64 | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) |
+| ARM64, gồm Snapdragon | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip) |
+
+- Windows 10 phiên bản 2004 trở lên hoặc Windows 11. Nếu dùng bản ZIP, giải nén toàn bộ vào thư mục mới rồi chạy `pixelperch.exe`.
+- Thoát bản gốc trước khi mở PixelPerch AI. Trình cài tạo thư mục và lối tắt riêng. Hai bản dùng chung cơ chế nhận thông báo của Windows. Nếu bản gốc đang giữ quyền này, bản AI sẽ giữ nguyên đăng ký của bản gốc.
+- Các tệp `update.json` và `update-arm64.json` dành cho trình cập nhật. Bản fork dùng khóa ký cập nhật riêng. Các tệp EXE chưa được ký Authenticode.
+
+## Xem hạn mức
+
+- **Tự động** ưu tiên số cục bộ còn hạn. Khi thiếu số, thẻ có thể hiển thị kết quả của tài khoản trình duyệt với nhãn **Web**. Hai nguồn được lưu riêng. Mục **Kết nối** dành cho thiết lập và quyền bổ sung.
+- Khi bảng mở hoặc kỳ được ghim tới giờ đặt lại, PixelPerch yêu cầu số mới ngay theo mốc nguồn báo. Nếu chưa có kết quả mới, phần trăm hết hạn được ẩn. Giờ hiển thị theo giờ máy. Dấu gạch nghĩa là thiếu dữ liệu.
+- Giới hạn bộ nhớ đệm chữ và biểu tượng, giảm sao chép ảnh trong bảng nhớ tạm và giải phóng tài nguyên vẽ khi nghỉ.
+
+![Hai kỳ với dữ liệu minh họa](https://raw.githubusercontent.com/NguyenHuuQuyet-PTIT/PixelPerch/v1.10.0/docs/pictures/ai-quota-both.png)
+
+## Nâng cấp tiện ích lên 1.7.0
+
+1. Vào **AI → Hạn mức AI → Web → thẻ dịch vụ**. Nếu bản ZIP cũ đang kết nối, chọn **Chuyển kết nối sang đây**. Lần đầu dùng, chọn **Kết nối và mở hướng dẫn**.
+2. Nếu đổi thư mục, gỡ tiện ích cũ rồi nạp thư mục `extensions\ai-quota` mới trong Chrome, Edge hoặc Brave. Khi cập nhật tại chỗ, nạp lại tiện ích.
+3. Chọn **Web → Bật cả 4** hoặc bật từng dịch vụ. Cấp quyền trang, đăng nhập và giữ trình duyệt mở. Nếu vẫn thiếu số, bấm **Đồng bộ** để kiểm tra trang hạn mức. Trang cần hiện rõ phần trăm và kỳ tương ứng.
+
+![Tiện ích với dữ liệu minh họa](https://raw.githubusercontent.com/NguyenHuuQuyet-PTIT/PixelPerch/v1.10.0/docs/pictures/ai-extension.png)
+
+[Hướng dẫn tiếng Việt](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/blob/v1.10.0/docs/AI-QUOTA.vi.md) · [Quyền riêng tư](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/blob/v1.10.0/PRIVACY.md)
+
 # 1.9.0 (2026-12-31)
 
 **PixelPerch AI 1.9.0** kiểm tra Ứng dụng và Web cùng lúc, tự thử lại khi bạn quay về sau đăng nhập và tăng bộ sưu tập lên **110 chủ đề**. Hỗ trợ GPT · Codex, Claude, Antigravity, Gemini Apps và Grok.

@@ -37,7 +37,6 @@ fn matches_app(provider: Provider, path: &str) -> bool {
         Provider::Claude => &["Claude.exe"],
         Provider::Antigravity => &["Antigravity.exe"],
         Provider::Gemini => &["Gemini.exe", "Google Gemini.exe"],
-        Provider::Grok => &["Grok.exe"],
     };
     names.iter().any(|s| file.eq_ignore_ascii_case(s))
 }

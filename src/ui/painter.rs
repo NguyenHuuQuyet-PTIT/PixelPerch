@@ -86,6 +86,20 @@ pub struct TextCache {
     blends: RefCell<Blends>,
 }
 
+/// Fitted titles, counters and zoom levels can otherwise leave one format
+/// for every combination of font size, weight, language and alignment.
+const FORMAT_LIMIT: usize = 256;
+const REST_FORMATS: usize = 64;
+
+impl TextCache {
+    pub fn rest(&mut self) {
+        if self.formats.get_mut().len() > REST_FORMATS {
+            self.formats = RefCell::default();
+        }
+        self.blends = RefCell::default();
+    }
+}
+
 fn d2d_color(c: Rgba) -> D2D1_COLOR_F {
     D2D1_COLOR_F { r: c.0 as f32 / 255.0, g: c.1 as f32 / 255.0, b: c.2 as f32 / 255.0, a: c.3 as f32 / 255.0 }
 }
@@ -314,7 +328,11 @@ impl Painter<'_> {
             } else {
                 let _ = f.SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
             }
-            self.cache.formats.borrow_mut().insert(key, f.clone());
+            let mut formats = self.cache.formats.borrow_mut();
+            if formats.len() >= FORMAT_LIMIT {
+                formats.clear();
+            }
+            formats.insert(key, f.clone());
             Some(f)
         }
     }
@@ -915,6 +933,20 @@ mod tests {
 
     fn drawn(dev: &ID2D1Device, scale: f32, offset: (i32, i32), f: &dyn Fn(&mut Painter)) -> Vec<u8> {
         shot::drawn(dev, (W, H), scale, offset, Rgba(0, 0, 0, 0), f)
+    }
+
+    #[test]
+    fn fitted_text_formats_stay_bounded_and_rebuild_after_eviction() {
+        drawn(&shot::device(), 1.0, (0, 0), &|p| {
+            let first = p.text_width("PixelPerch", &TextStyle::default());
+            assert!(first > 0.0);
+            for n in 0..(FORMAT_LIMIT * 2) {
+                let size = 8.0 + n as f32 * 0.25;
+                assert!(p.format(size, 400, Family::Text, Align::Left, true, false).is_some());
+                assert!(p.cache.formats.borrow().len() <= FORMAT_LIMIT);
+            }
+            assert_eq!(p.text_width("PixelPerch", &TextStyle::default()), first);
+        });
     }
 
     #[test]

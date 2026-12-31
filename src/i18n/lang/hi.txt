@@ -911,7 +911,6 @@ Show app usage	उपयोग दिखाएँ
 Browser link ready	ब्राउज़र जुड़ गया
 Connect Chrome, Edge or Brave on this PC	इस पीसी पर Chrome, Edge या Brave जोड़ें
 Disconnect the other copy first	पहले दूसरी प्रति को डिस्कनेक्ट करें
-Default	डिफ़ॉल्ट
 Auto read app	ऐप स्वतः पढ़ें
 Use Web	वेब चुनें
 Sync	सिंक करें
@@ -981,19 +980,14 @@ Canyon	घाटी
 Tide	ज्वार
 Carnival	उत्सव
 Mirage	मृगतृष्णा
-Sync options	सिंक के विकल्प
 Automatic sync	अपने आप सिंक करें
-Keep the usage page open while signing in.	साइन इन करते समय उपयोग का पेज खुला रखें।
 Open the usage page to sign in and sync.	साइन इन और सिंक करने के लिए उपयोग का पेज खोलें।
 Connect and open guide	कनेक्ट करके गाइड खोलें
 Only sites you enable can sync.	सिर्फ़ आपकी चुनी हुई साइटें सिंक होंगी।
 Add the extension and enable this service.	एक्सटेंशन जोड़ें और यह सेवा चालू करें।
 Open setup guide	सेटअप गाइड खोलें
-Use Web for this app only if the account and limits match.	वेब तभी चुनें जब ऐप का खाता और सीमाएँ समान हों।
-Read from the installed app or CLI.	इंस्टॉल किए गए ऐप या CLI से डेटा पढ़ें।
 Read a visible usage panel if local data is missing.	स्थानीय डेटा न मिले तो दिख रहा उपयोग पैनल पढ़ें।
 Use a separate browser profile for a different account.	दूसरे खाते के लिए अलग ब्राउज़र प्रोफ़ाइल चुनें।
-Use this source	यह स्रोत चुनें
 Reading automatically	डेटा अपने आप पढ़ा जा रहा है
 No automatic reading yet	अभी तक अपने आप डेटा नहीं मिला
 Disconnect browser	ब्राउज़र डिसकनेक्ट करें
@@ -1015,6 +1009,8 @@ Paradise	स्वर्ग
 Supernova	सुपरनोवा
 Laser	लेज़र
 App and Web stay separate.	ऐप और वेब अलग रहते हैं।
-View Web	वेब देखें
 Another copy is connected.	दूसरी प्रति जुड़ी है।
 Move link here	कनेक्शन यहाँ लाएँ
+Connection	कनेक्शन
+Return to Auto	स्वचालित मोड
+Allow app reading	ऐप पढ़ने की अनुमति दें

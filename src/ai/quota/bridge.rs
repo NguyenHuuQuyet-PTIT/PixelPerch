@@ -28,7 +28,6 @@ pub(super) fn valid(provider: Provider, limits: &[Limit]) -> bool {
             let label = v.label.as_str();
             (0.0..=100.0).contains(&v.left)
                 && matches!(v.minutes, 300 | 10080)
-                && (provider != Provider::Grok || v.minutes == 10080)
                 && v.reset.is_none_or(|r| (1..=253_402_300_799).contains(&r))
                 && (label.is_empty()
                     || (provider == Provider::Antigravity
@@ -117,11 +116,37 @@ struct FailedRead {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Subscription {
+    #[serde(deserialize_with = "watch_list")]
     watch: Vec<Provider>,
     #[serde(default)]
     target: Feed,
     #[serde(default)]
     interactive: bool,
+}
+
+// A previous companion may still subscribe to one retired service. Discard
+// only its short ID, never accept messages or create events for unknown IDs.
+// Keep the original wire bound, and reject malformed or duplicate entries
+// before filtering so they cannot hide in an otherwise valid subscription.
+fn watch_list<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Vec<Provider>, D::Error> {
+    use serde::de::Error;
+    let ids = Vec::<String>::deserialize(input)?;
+    if !(1..=5).contains(&ids.len()) {
+        return Err(D::Error::custom("invalid subscription size"));
+    }
+    let mut services = Vec::new();
+    for (i, id) in ids.iter().enumerate() {
+        if !(1..=32).contains(&id.len()) || !id.bytes().all(|b| b.is_ascii_lowercase()) || ids[..i].contains(id) {
+            return Err(D::Error::custom("invalid subscription ID"));
+        }
+        if let Some(provider) = super::PROVIDERS.into_iter().find(|p| p.name().eq_ignore_ascii_case(id)) {
+            services.push(provider);
+        }
+    }
+    if services.is_empty() || ids.len() - services.len() > 1 {
+        return Err(D::Error::custom("unsupported subscription"));
+    }
+    Ok(services)
 }
 
 #[derive(Deserialize)]
@@ -143,14 +168,8 @@ fn read_message(mut input: impl Read) -> Option<Request> {
     input.read_exact(&mut body).ok()?;
     let msg: Request = serde_json::from_slice(&body).ok()?;
     match &msg {
-        Request::Failed(_) => Some(msg),
+        Request::Failed(_) | Request::Subscribe(_) => Some(msg),
         Request::Reading(m) if valid(m.provider, &m.limits) => Some(msg),
-        Request::Subscribe(s)
-            if (1..=super::PROVIDERS.len()).contains(&s.watch.len())
-                && s.watch.iter().enumerate().all(|(i, id)| !s.watch[..i].contains(id)) =>
-        {
-            Some(msg)
-        }
         _ => None,
     }
 }
@@ -356,18 +375,38 @@ mod tests {
     #[test]
     fn subscriptions_are_bounded_unique_and_cannot_include_account_or_browser_data() {
         let watch = |s| matches!(read_message(&frame(s)[..]), Some(Request::Subscribe(_)));
-        assert!(watch(r#"{"watch":["codex","claude","antigravity","gemini","grok"]}"#));
+        assert!(watch(r#"{"watch":["codex","claude","antigravity","gemini"]}"#));
         assert!(watch(r#"{"watch":["gemini"],"interactive":true}"#));
         assert!(!watch(r#"{"watch":["gemini"],"interactive":"https://example.com"}"#));
         for bad in [
             r#"{"watch":[]}"#,
-            r#"{"watch":["grok","grok"]}"#,
+            r#"{"watch":["claude","claude"]}"#,
+            r#"{"watch":["codex","retired","retired"]}"#,
+            r#"{"watch":["codex","other","retired"]}"#,
+            r#"{"watch":["codex","claude","antigravity","gemini","retired","other"]}"#,
+            r#"{"watch":["codex","https://example.com/"]}"#,
+            r#"{"watch":["codex",{"id":"gemini"}]}"#,
+            r#"{"watch":["codex",""]}"#,
+            r#"{"watch":["codex","Claude"]}"#,
             r#"{"watch":["x"]}"#,
             r#"{"watch":["gemini"],"url":"https://example.com/"}"#,
             r#"{"watch":["claude"],"limits":[]}"#,
         ] {
             assert!(read_message(&frame(bad)[..]).is_none());
         }
+    }
+
+    #[test]
+    fn an_older_companion_can_still_watch_supported_services_in_its_selected_profile() {
+        let legacy = r#"{"watch":["codex","retired","claude","antigravity","gemini"],"target":"profile","interactive":true}"#;
+        let Some(Request::Subscribe(s)) = read_message(&frame(legacy)[..]) else {
+            panic!("expected subscription")
+        };
+        assert_eq!(s.watch, super::super::PROVIDERS);
+        assert_eq!(s.target, Feed::Profile);
+        assert!(s.interactive);
+        let single = r#"{"watch":["retired","gemini"]}"#;
+        assert!(matches!(read_message(&frame(single)[..]), Some(Request::Subscribe(s)) if s.watch == [Provider::Gemini] && s.target == Feed::Web));
     }
 
     #[test]
@@ -393,21 +432,23 @@ mod tests {
 
     #[test]
     fn copied_web_limits_expire_and_cannot_change_accounts_or_services() {
-        let body = r#"PixelPerch/Web/1 {"provider":"grok","at":200,"limits":[{"minutes":10080,"left":94.5}]}"#;
-        assert_eq!(copied(Provider::Grok, body, 201).unwrap().at, 200);
+        let body = r#"PixelPerch/Web/1 {"provider":"codex","at":200,"limits":[{"minutes":10080,"left":94.5}]}"#;
+        assert_eq!(copied(Provider::Codex, body, 201).unwrap().at, 200);
         assert!(copied(Provider::Gemini, body, 201).is_none());
-        assert!(copied(Provider::Grok, body, 261).is_none());
-        assert!(copied(Provider::Grok, body, 100).is_none());
-        assert!(copied(Provider::Grok, &body.replace("94.5", "101"), 201).is_none());
-        assert!(copied(Provider::Grok, &body.replace("200", r#"200,"account":"unexpected""#), 201).is_none());
+        assert!(copied(Provider::Codex, body, 261).is_none());
+        assert!(copied(Provider::Codex, body, 100).is_none());
+        assert!(copied(Provider::Codex, &body.replace("94.5", "101"), 201).is_none());
+        assert!(copied(Provider::Codex, &body.replace("200", r#"200,"account":"unexpected""#), 201).is_none());
     }
 
     #[test]
-    fn grok_accepts_the_weekly_total_only() {
-        let msg = r#"{"provider":"grok","limits":[{"minutes":10080,"left":94.5}]}"#;
-        assert!(matches!(read_message(&frame(msg)[..]), Some(Request::Reading(m)) if m.provider == Provider::Grok));
-        assert!(read_message(&frame(&msg.replace("10080", "300"))[..]).is_none());
-        assert!(read_message(&frame(&msg.replace(r#""left":94.5"#, r#""left":94.5,"label":"Chat""#))[..]).is_none());
+    fn unknown_sources_cannot_publish_readings_or_errors() {
+        for msg in [
+            r#"{"provider":"retired","limits":[{"minutes":10080,"left":94.5}]}"#,
+            r#"{"provider":"retired","target":"profile","issue":"login"}"#,
+        ] {
+            assert!(read_message(&frame(msg)[..]).is_none());
+        }
     }
 
     #[test]

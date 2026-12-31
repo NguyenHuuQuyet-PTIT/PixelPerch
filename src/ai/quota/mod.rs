@@ -25,15 +25,13 @@ pub enum Provider {
     Claude,
     Antigravity,
     Gemini,
-    Grok,
 }
 
-const PROVIDERS: [Provider; 5] = [
+const PROVIDERS: [Provider; 4] = [
     Provider::Codex,
     Provider::Claude,
     Provider::Antigravity,
     Provider::Gemini,
-    Provider::Grok,
 ];
 
 impl Provider {
@@ -43,7 +41,6 @@ impl Provider {
             Self::Claude => "Claude",
             Self::Antigravity => "Antigravity",
             Self::Gemini => "Gemini",
-            Self::Grok => "Grok",
         }
     }
 
@@ -57,7 +54,6 @@ impl Provider {
             Self::Claude => "https://claude.ai/settings/usage",
             Self::Antigravity => "https://antigravity.google.com/",
             Self::Gemini => "https://gemini.google.com/usage",
-            Self::Grok => "https://grok.com/dashboard/usage",
         }
     }
 }
@@ -187,7 +183,7 @@ fn local(provider: Provider, mode: Mode) -> Result<Snapshot, Failure> {
         Provider::Codex => codex::read().map(Snapshot::new),
         Provider::Claude => claude(),
         Provider::Antigravity => antigravity::read().map(Snapshot::new),
-        Provider::Gemini | Provider::Grok => Err(Failure::Missing),
+        Provider::Gemini => Err(Failure::Missing),
     };
     // A stale or absent native reading may be replaced by one complete, named
     // Usage pane. Never fill in individual windows from a second account.
@@ -236,8 +232,8 @@ fn refresh(tx: &EventSender, web: bool, generation: u64, only: Option<Provider>,
     }
     for provider in PROVIDERS.into_iter().filter(|&p| selected(p) && !browser(p)) {
         let mode = modes[provider as usize];
-        if mode == Mode::Local && matches!(provider, Provider::Gemini | Provider::Grok) {
-            // No default local tool. Avoid launching two idle workers on
+        if mode == Mode::Local && provider == Provider::Gemini {
+            // No default local tool. Avoid launching an idle worker on
             // every refresh before the user selects a source.
             tx.send(AppEvent::AiQuota(Report {
                 provider,

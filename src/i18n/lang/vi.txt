@@ -911,7 +911,6 @@ Show app usage	Mở hạn mức app
 Browser link ready	Đã bật kết nối trên máy
 Connect Chrome, Edge or Brave on this PC	Kết nối Chrome, Edge hoặc Brave trên máy này
 Disconnect the other copy first	Hãy ngắt kết nối bản cũ trước
-Default	Mặc định
 Auto read app	Tự đọc app
 Use Web	Dùng Web
 Sync	Đồng bộ
@@ -981,19 +980,14 @@ Canyon	Hẻm núi
 Tide	Thủy triều
 Carnival	Lễ hội
 Mirage	Ảo ảnh
-Sync options	Tùy chọn
 Automatic sync	Tự đồng bộ
-Keep the usage page open while signing in.	Giữ trang hạn mức mở trong lúc đăng nhập.
 Open the usage page to sign in and sync.	Mở trang hạn mức để đăng nhập và đồng bộ.
 Connect and open guide	Kết nối và mở hướng dẫn
 Only sites you enable can sync.	Chỉ đồng bộ những trang bạn cho phép.
 Add the extension and enable this service.	Thêm tiện ích rồi bật dịch vụ này.
 Open setup guide	Mở hướng dẫn
-Use Web for this app only if the account and limits match.	Chỉ dùng Web cho app này nếu cùng tài khoản và hạn mức.
-Read from the installed app or CLI.	Đọc từ ứng dụng hoặc công cụ đã cài trên máy.
 Read a visible usage panel if local data is missing.	Khi thiếu số liệu, chỉ đọc bảng hạn mức đang hiện trong app.
 Use a separate browser profile for a different account.	Dùng hồ sơ trình duyệt riêng cho tài khoản khác.
-Use this source	Chọn nguồn này
 Reading automatically	Đang tự động cập nhật
 No automatic reading yet	Chưa nhận được hạn mức
 Disconnect browser	Ngắt trình duyệt
@@ -1015,6 +1009,8 @@ Paradise	Thiên đường
 Supernova	Siêu tân tinh
 Laser	Tia laser
 App and Web stay separate.	Hạn mức ứng dụng và Web được lưu riêng.
-View Web	Xem Web
 Another copy is connected.	Bản cũ đang kết nối.
 Move link here	Chuyển kết nối sang đây
+Connection	Kết nối
+Return to Auto	Về tự động
+Allow app reading	Cho phép đọc app

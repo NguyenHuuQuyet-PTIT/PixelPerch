@@ -911,7 +911,6 @@ Show app usage	显示用量
 Browser link ready	浏览器已连接
 Connect Chrome, Edge or Brave on this PC	连接本机上的 Chrome、Edge 或 Brave
 Disconnect the other copy first	请先断开另一版本的连接
-Default	默认
 Auto read app	自动读取应用
 Use Web	使用网页
 Sync	同步
@@ -981,19 +980,14 @@ Canyon	峡谷
 Tide	潮汐
 Carnival	嘉年华
 Mirage	幻境
-Sync options	同步选项
 Automatic sync	自动同步
-Keep the usage page open while signing in.	登录时请保持用量页面打开。
 Open the usage page to sign in and sync.	打开用量页面以登录并同步。
 Connect and open guide	连接并打开指南
 Only sites you enable can sync.	仅同步你启用的网站。
 Add the extension and enable this service.	添加扩展程序并启用此服务。
 Open setup guide	打开设置指南
-Use Web for this app only if the account and limits match.	仅当账号和额度与应用一致时才使用网页。
-Read from the installed app or CLI.	从已安装的应用或命令行工具读取。
 Read a visible usage panel if local data is missing.	缺少本地数据时，读取当前显示的用量面板。
 Use a separate browser profile for a different account.	其他账号请使用单独的浏览器配置文件。
-Use this source	使用此来源
 Reading automatically	正在自动读取
 No automatic reading yet	尚未自动读取到数据
 Disconnect browser	断开浏览器连接
@@ -1015,6 +1009,8 @@ Paradise	乐园
 Supernova	超新星
 Laser	激光
 App and Web stay separate.	应用和网页版的数据仍分开保存。
-View Web	查看网页版
 Another copy is connected.	另一份程序已连接。
 Move link here	将连接移至此处
+Connection	连接
+Return to Auto	恢复自动
+Allow app reading	允许读取应用

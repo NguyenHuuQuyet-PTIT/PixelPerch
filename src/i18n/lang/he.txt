@@ -912,7 +912,6 @@ Show app usage	הצגת ניצול
 Browser link ready	הדפדפן מחובר
 Connect Chrome, Edge or Brave on this PC	חיבור Chrome, Edge או Brave במחשב הזה
 Disconnect the other copy first	יש לנתק תחילה את העותק השני
-Default	ברירת מחדל
 Auto read app	קריאה אוטומטית
 Use Web	דרך האתר
 Sync	סנכרון
@@ -982,19 +981,14 @@ Canyon	קניון
 Tide	גאות
 Carnival	קרנבל
 Mirage	תעתוע
-Sync options	אפשרויות סנכרון
 Automatic sync	סנכרון אוטומטי
-Keep the usage page open while signing in.	יש להשאיר את דף השימוש פתוח בזמן הכניסה.
 Open the usage page to sign in and sync.	יש לפתוח את דף השימוש כדי להיכנס ולסנכרן.
 Connect and open guide	התחברות ופתיחת המדריך
 Only sites you enable can sync.	רק אתרים שהפעלת יוכלו להסתנכרן.
 Add the extension and enable this service.	יש להוסיף את התוסף ולהפעיל את השירות הזה.
 Open setup guide	פתיחת מדריך ההגדרה
-Use Web for this app only if the account and limits match.	יש להשתמש באתר רק אם החשבון והמגבלות זהים לאלה שביישום.
-Read from the installed app or CLI.	קריאה מהיישום המותקן או משורת הפקודה.
 Read a visible usage panel if local data is missing.	בהיעדר נתונים מקומיים, קריאה מלוח השימוש המוצג.
 Use a separate browser profile for a different account.	לחשבון אחר יש להשתמש בפרופיל דפדפן נפרד.
-Use this source	בחירה במקור זה
 Reading automatically	קריאה אוטומטית מתבצעת
 No automatic reading yet	עדיין אין קריאה אוטומטית
 Disconnect browser	ניתוק הדפדפן
@@ -1016,6 +1010,8 @@ Paradise	גן עדן
 Supernova	סופרנובה
 Laser	לייזר
 App and Web stay separate.	היישום והאתר נשארים נפרדים.
-View Web	הצגת האתר
 Another copy is connected.	עותק אחר מחובר.
 Move link here	העברת החיבור לכאן
+Connection	חיבור
+Return to Auto	חזרה למצב אוטומטי
+Allow app reading	אפשר קריאת יישום

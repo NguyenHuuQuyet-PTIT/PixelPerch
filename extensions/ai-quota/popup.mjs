@@ -11,7 +11,7 @@ const message = document.querySelector('#message');
 const list = document.querySelector('#limits');
 const send = document.querySelector('#send');
 const copy = document.querySelector('#copy');
-const names = { codex: 'ChatGPT · Codex', claude: 'Claude', antigravity: 'Antigravity', gemini: 'Gemini Apps', grok: 'Grok' };
+const names = { codex: 'ChatGPT · Codex', claude: 'Claude', antigravity: 'Antigravity', gemini: 'Gemini Apps' };
 const empty = say('No clear percentages. Open the usage panel in English or Vietnamese and try again.',
   'Chưa rõ phần trăm còn lại. Mở bảng hạn mức bằng tiếng Việt hoặc tiếng Anh rồi thử lại.');
 
@@ -60,10 +60,7 @@ async function preview() {
     message.textContent = page.provider === 'gemini'
       ? say('In Gemini, open Settings → Usage limits. Check for percentages marked used or remaining, then try again.',
         'Trong Gemini, mở Cài đặt → Hạn mức sử dụng. Kiểm tra phần trăm đã dùng hoặc còn lại rồi thử lại.')
-      : page.provider === 'grok'
-        ? say('In Grok, open Settings → Usage and check the weekly plan total.',
-          'Trong Grok, mở Cài đặt → Mức sử dụng và kiểm tra tổng hạn mức tuần.')
-        : empty;
+      : empty;
     return;
   }
   snapshot.limits.forEach(showLimit);
@@ -133,7 +130,7 @@ async function paint() {
     chrome.storage.local.get(['enabled', 'destination', ...ids.map(id => 'status-' + id)]), rpc('status'),
   ]);
   if (!live) return;
-  enabled = config.enabled || [];
+  enabled = ids.filter(id => Array.isArray(config.enabled) && config.enabled.includes(id));
   const profile = config.destination === 'profile';
   // A manual copy has always meant Web. Never attach it to the other profile.
   el('manual').hidden = profile;
@@ -151,7 +148,7 @@ async function paint() {
     : say('In PixelPerch open AI quota → Web → a service → Connect and open guide.',
       'Mở Hạn mức AI → Web → một dịch vụ → Kết nối và mở hướng dẫn trong PixelPerch.');
   const full = enabled.length === ids.length;
-  el('all').textContent = full ? say('Disable all', 'Tắt tất cả') : say('Enable all five', 'Bật cả 5');
+  el('all').textContent = full ? say('Disable all', 'Tắt tất cả') : say('Enable all four', 'Bật cả 4');
   el('all').dataset.off = String(full);
   el('connection').dataset.ready = String(live.connected);
   el('connection').textContent = !enabled.length ? say('Off', 'Đã tắt')
@@ -203,7 +200,7 @@ for (const [i, id] of ids.entries()) {
   const row = document.createElement('div'), link = document.createElement('a');
   const state = document.createElement('small'), toggle = document.createElement('button');
   row.className = 'service';
-  row.style.setProperty('--dot', ['#099376', '#cf5f38', '#6961dd', '#1975c5', '#a347a6'][i]);
+  row.style.setProperty('--dot', ['#099376', '#cf5f38', '#6961dd', '#1975c5'][i]);
   link.textContent = sites[id].name;
   link.href = sites[id].urls[0];
   link.target = '_blank';

@@ -674,7 +674,7 @@ impl SearchPanel {
 
     fn want_icons(&mut self) {
         let Some(shell) = &self.shell else { return };
-        if self.icons.len() > self.place.most_icons() {
+        if self.icons_asked.len() > self.place.most_icons() {
             self.icons.clear();
             self.icons_asked.clear();
         }
@@ -844,6 +844,13 @@ impl Panel for SearchPanel {
         self.asked += 1;
     }
 
+    fn on_rest(&mut self) {
+        if self.icons_asked.len() > 24 {
+            self.icons = HashMap::new();
+            self.icons_asked = HashSet::new();
+        }
+    }
+
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
         self.draw_field(p, RectF { h: FIELD_H, ..area }, hits);
         self.draw_list(p, RectF { y: area.y + FIELD_H + FIELD_GAP, h: area.h - FIELD_H - FIELD_GAP, ..area }, hits);
@@ -967,9 +974,14 @@ impl Panel for SearchPanel {
             // For Start, which asked.
             News::Names(_) | News::Added(_) | News::Account { .. } | News::Scenery { .. } => return false,
             News::Icons(all) => {
-                let pixels: Vec<_> = all.iter().map(|i| (i.size.0, i.size.1, i.pixels.as_slice())).collect();
+                // An answer may arrive after the island discarded the cache.
+                let wanted: Vec<_> = all.iter().filter(|i| self.icons_asked.contains(&i.of)).collect();
+                if wanted.is_empty() {
+                    return false;
+                }
+                let pixels: Vec<_> = wanted.iter().map(|i| (i.size.0, i.size.1, i.pixels.as_slice())).collect();
                 match together(ctx.dev, &pixels) {
-                    Ok(pics) => self.icons.extend(all.iter().map(|i| i.of.clone()).zip(pics)),
+                    Ok(pics) => self.icons.extend(wanted.iter().map(|i| i.of.clone()).zip(pics)),
                     Err(e) => log::debug(&format!("search icons failed: {e}")),
                 }
             }
@@ -981,6 +993,16 @@ impl Panel for SearchPanel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn search_rest_releases_old_lookups_without_losing_recents() {
+        let mut s = SearchPanel::new();
+        s.icons_asked.extend((0..MOST_ICONS).map(|i| format!("app{i}")));
+        s.recent.add(&Found { name: "Sample".into(), detail: String::new(), target: Target::File("Sample".into()) });
+        s.on_rest();
+        assert!(s.icons_asked.is_empty());
+        assert_eq!(s.recent().len(), 1);
+    }
 
     #[test]
     fn the_docks_search_has_a_history_of_its_own() {

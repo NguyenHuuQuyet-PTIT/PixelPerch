@@ -2,8 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readUsage, usagePage } from './read.mjs';
-import { showUsage } from './sync.mjs';
-import { collect, due, host, ids, openPanel, originFor, sites } from './sync.mjs';
+import { collect, due, host, ids, openPanel, originFor, retireServices, showUsage, sites } from './sync.mjs';
 
 const tick = async () => {};
 function listener() {
@@ -78,7 +77,7 @@ test('desktop Sync opens a fixed page in the correct profile, never clicks or cl
 test('guided sync stops on logout, wrong tab, disabled permissions and navigation races', async () => {
   for (const opts of [{ revoke:true }, { change:'https://example.com/' }, { mismatch:true }, { private:true },
     { active:false }, { url:'https://claude.ai/login' }, { url:'https://claude.ai/chat/123' },
-    { url:'https://grok.com/dashboard/usage' }, { cancel:true }]) {
+    { url:sites.gemini.urls[0] }, { cancel:true }]) {
     const f = fixture('claude',opts);
     f.api.tabs.create = async request => Object.assign(f.tab, request, { active:opts.active ?? true, url:opts.url || request.url });
     assert.equal(await showUsage(f.api,'claude',() => !opts.cancel,'web',tick),undefined);
@@ -88,8 +87,8 @@ test('guided sync stops on logout, wrong tab, disabled permissions and navigatio
   }
 });
 
-test('all five fixed origins accept only a new reading from their own background tab', async () => {
-  assert.deepEqual(ids, ['codex', 'claude', 'antigravity', 'gemini', 'grok']);
+test('all four fixed origins accept only a new reading from their own background tab', async () => {
+  assert.deepEqual(ids, ['codex', 'claude', 'antigravity', 'gemini']);
   for (const id of ids) {
     const f = fixture(id);
     for (const url of sites[id].urls) assert.equal(usagePage(url).provider, id);
@@ -103,9 +102,9 @@ test('all five fixed origins accept only a new reading from their own background
 
 test('no tabs when not enabled, unknown, private or permission denied', async () => {
   for (const option of ['private', 'disabled', 'unknown', 'denied']) {
-    const f = fixture('grok', { private: option === 'private' });
+    const f = fixture('gemini', { private: option === 'private' });
     if (option === 'denied') f.revoke();
-    await collect(f.api, option === 'unknown' ? 'other' : 'grok', () => option !== 'disabled', tick);
+    await collect(f.api, option === 'unknown' ? 'other' : 'gemini', () => option !== 'disabled', tick);
     assert.deepEqual(f.created, []);
     assert.deepEqual(f.sent, []);
   }
@@ -161,19 +160,19 @@ test('never inject after a redirect to sign in, a chat, another provider or a lo
 });
 
 test('failed or changing views never become fresh zeroes or unbounded sends', async () => {
-  for (const opts of [{ throw: true }, { empty: true }, { mismatch: true }, { change: 'https://grok.com/c/chat' }]) {
-    const f = fixture('grok', opts);
-    assert.equal((await collect(f.api, 'grok', () => true, tick)).state, 'unreadable');
+  for (const opts of [{ throw: true }, { empty: true }, { mismatch: true }, { change: 'https://chatgpt.com/c/chat' }]) {
+    const f = fixture('codex', opts);
+    assert.equal((await collect(f.api, 'codex', () => true, tick)).state, 'unreadable');
     assert.deepEqual(f.sent, []);
     assert.ok(f.calls.length <= 72);
     assert.deepEqual(f.removed, [81, 81]);
   }
-  const f = fixture('grok', { fail: true });
-  assert.equal((await collect(f.api, 'grok', () => true, tick)).state, 'offline');
+  const f = fixture('codex', { fail: true });
+  assert.equal((await collect(f.api, 'codex', () => true, tick)).state, 'offline');
 });
 
 test('remember the working route for that provider, never store or reuse an arbitrary address', async () => {
-  for (const provider of ['grok', 'codex']) {
+  for (const provider of ids.filter(id => sites[id].urls.length > 1)) {
     const f = fixture(provider, { first: true });
     const result = await collect(f.api, provider, () => true, tick);
     assert.equal(result.route, 1);
@@ -208,4 +207,61 @@ test('the five-minute budget, manual cooldown, sign-in backoff and reset are ind
   assert.equal(due({ ...ok, state: 'login' }, false, 1399), false);
   assert.equal(due({ ...ok, state: 'login' }, false, 1400), true);
   assert.equal(due(ok, false, 490), true);
+});
+
+test('a known reset bypasses the 30-second floor only for a newly elapsed deadline', () => {
+  const previous = { state: 'ok', at: 500, reset: 503 };
+  assert.equal(due(previous, false, 502), false);
+  assert.equal(due(previous, false, 503), true);
+  assert.equal(due(previous, true, 503), true);
+  for (const reset of [undefined, null, '503', 501, 503, 504]) {
+    const repeated = { state: 'ok', at: 504, reset };
+    assert.equal(due(repeated, false, 505), false);
+    assert.equal(due(repeated, false, 540), false);
+  }
+  assert.equal(due({ ...previous, state: 'login' }, false, 503), false);
+});
+
+test('an upgrade retires only known obsolete service records and exact granted hosts', async () => {
+  const state = { state: 'ok', at: 500, reset: 550 };
+  const keep = {
+    destination: 'profile', enabled: ['claude', 'gemini'], 'status-claude': state,
+    'status-format': 'expanded', 'status-backup': { ...state, comment: 'keep' }, other: { enabled: true },
+  };
+  const data = { ...keep, enabled: ['claude', 'retired', 'gemini', 'retired'], 'status-retired': state,
+    'status-former': { state: 'login', at: 510 } };
+  const grant = 'https://retired.com/*';
+  const origins = [grant, 'https://retired.com/other/*', 'https://*.retired.com/*',
+    'https://other.com/*', 'https://backup.com/*', ...ids.map(originFor)];
+  const removed = [];
+  const api = {
+    storage: { local: {
+      get: async () => structuredClone(data),
+      set: async patch => Object.assign(data, patch),
+      remove: async keys => keys.forEach(key => delete data[key]),
+    } },
+    permissions: {
+      getAll: async () => ({ origins }),
+      remove: async request => removed.push(request),
+    },
+  };
+  await retireServices(api);
+  await retireServices(api);
+  assert.deepEqual(data, keep);
+  assert.deepEqual(removed, [{ origins: [grant] }]);
+});
+
+test('guided sign-in returning to a dashboard root falls back once without clicking the user tab', async () => {
+  for (const [id, url] of [['gemini', 'https://gemini.google.com/u/1/app'], ['antigravity', sites.antigravity.urls[0]]]) {
+    const f = fixture(id, { empty: true });
+    f.api.tabs.create = async request => Object.assign(f.tab, request);
+    let checks = 0;
+    const step = async () => { f.tab.url = ++checks === 1 ? undefined : url; };
+    const outcome = await showUsage(f.api, id, () => true, 'web', step);
+    assert.deepEqual(outcome, { state: 'landed' });
+    assert.equal(checks, 4);
+    assert.ok(f.calls.every(call => call === readUsage));
+    assert.deepEqual(f.sent, []);
+    assert.deepEqual(f.removed, []);
+  }
 });

@@ -313,8 +313,8 @@ impl Panel for AiPanel {
         }
     }
 
-    fn on_close(&mut self, _ctx: &mut Ctx) {
-        self.quota.close();
+    fn on_close(&mut self, ctx: &mut Ctx) {
+        self.quota.collapse(ctx.tx);
         self.cancel_drag();
         self.reset_motion();
     }

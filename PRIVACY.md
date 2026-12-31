@@ -2,7 +2,9 @@
 
 ## AI quota in this fork
 
-You choose the source for each service in **AI → AI quota**. The dashboard checks both App and Web, even on the other tab. App checks run
+The **AI → AI quota** dashboard checks local and connected Web sources.
+Auto shows a labelled Web result if a fresh local result is missing. It
+does not infer that the two accounts are the same. Local checks run
 while the panel is visible (normally every 90 seconds) or for a session pin
 (every three minutes while hidden). Codex and Antigravity can contact OpenAI
 and Google through the tools already signed in on your PC. Claude Desktop
@@ -10,7 +12,7 @@ readings come from local usage history. The optional Claude Code status line
 receives JSON and keeps only limit fields. The connection script backs up
 existing settings alongside the original file. Keep these backups private.
 
-**Auto read app** is an opt-in fallback when a native reading is stale or
+**Allow app reading** is an opt-in fallback when a native reading is stale or
 missing. It starts a short-lived Windows UI Automation helper to read static
 labels from a visible, named usage panel in the selected desktop app. It
 rejects ambiguous panels, editors and documents. It takes no screenshots.
@@ -23,9 +25,9 @@ current Windows user for Chrome, Edge and Brave. Installing PixelPerch alone
 does not do this. **Move link here** can repoint all three registrations
 from a recognized older portable copy after you select it. It leaves the
 old files in place and does not install or change a browser extension. The optional extension requests access to each selected
-origin separately or together if you enable all five. These origins are
-`chatgpt.com`, `claude.ai`, `antigravity.google.com`, `gemini.google.com`
-and `grok.com`. Browser site permissions cover the whole origin. The extension
+origin separately or together if you enable all four. These origins are
+`chatgpt.com`, `claude.ai`, `antigravity.google.com` and `gemini.google.com`.
+Browser site permissions cover the whole origin. The extension
 limits itself to supported usage or settings views, and rejects detected
 chat areas and editors. It does not request cookie, password or history APIs.
 
@@ -41,8 +43,9 @@ permission. The navigation handler checks the URL in memory and keeps
 only a provider ID. It does not read that tab's contents. The retry uses a
 new inactive tab. A landing page alone does not prove the user signed in.
 The usual interval is five minutes per site, with a 30-second minimum for
-refresh or reset and a longer delay after a sign-in redirect. Refreshing the
-popup is also available. Closing the panel stops scheduled desktop requests except for a
+manual refresh and a longer delay after a sign-in redirect. A reported
+reset can trigger one earlier check for an open dashboard or pin.
+Closing the panel stops scheduled desktop requests except for a
 pin. In-flight reads may finish. A local port remains idle while sites are
 enabled, reconnecting if needed. Each enabled profile can keep a separate
 PixelPerch process waiting for events, even after the island exits. Turn off

@@ -1,9 +1,7 @@
-//! One primary action in the normal flow. Manual import and source selection
-//! remain available under options without quietly linking different accounts.
+//! Automatic readings are the normal flow. The separate connection screen
+//! exposes browser registration and opt-in access to visible app labels.
 use super::*;
 use crate::ai::quota::{Feed, listener};
-
-pub(super) const MODES: [Mode; 4] = [Mode::Local, Mode::Visible, Mode::Shared, Mode::Profile];
 
 impl Dashboard {
     pub(super) fn browser_needed(&self, id: Provider) -> bool {
@@ -69,7 +67,6 @@ impl Dashboard {
         text(p, line(-34.), title, fit(p, title, 13., 650, r.w - 18.), 650, ink, Align::Center);
         let (hint, action, label) = match self.connection {
             _ if waiting => (tr("New data appears here automatically."), Choice::Cancel, ""),
-            _ if self.web_available(id) => (tr("App and Web stay separate."), Choice::Source(true), tr("View Web")),
             LinkState::Previous => (tr("Another copy is connected."), Choice::Transfer, tr("Move link here")),
             LinkState::Off => (
                 tr("Only sites you enable can sync."),
@@ -96,87 +93,93 @@ impl Dashboard {
         let compact = r.h < 99.;
         let cx = r.x + r.w * 0.5;
         let cy = r.y + r.h * 0.5;
-        let advanced = self.options.is_some();
         let registered = matches!(self.connection, LinkState::On | LinkState::Watching { .. });
-        let active = self.subscribed(id);
-        let source = self.options.filter(|_| !self.web).map(|i| MODES[i % MODES.len()]);
-        let shared = tr("Use Web for this app only if the account and limits match.");
-        let (title, hint, action) = if let Some(mode) = source {
-            let (name, note) = match mode {
-                Mode::Local => (tr("Default"), tr("Read from the installed app or CLI.")),
-                Mode::Visible => (tr("Auto read app"), tr("Read a visible usage panel if local data is missing.")),
-                Mode::Shared => (tr("Use Web"), shared),
-                Mode::Profile => (tr("App profile"), tr("Use a separate browser profile for a different account.")),
-            };
-            (name, note, Some((tr("Use this source"), Choice::Mode(mode))))
-        } else if advanced && registered {
+        let current = self.modes[id as usize];
+        let previous = self.connection == LinkState::Previous;
+        let (title, hint, label, action) = if self.connection == LinkState::Busy {
+            (tr("Checking…"), tr("Only sites you enable can sync."), "", Choice::Cancel)
+        } else if previous {
             (
-                tr("Automatic sync"),
+                tr("Another copy is connected."),
                 tr("Only sites you enable can sync."),
-                Some((tr("Disconnect browser"), Choice::Connect(false))),
+                tr("Move link here"),
+                Choice::Transfer,
             )
-        } else if active && !self.web && !self.linked(id) {
-            (tr("Connected"), shared, Some((tr("Use Web"), Choice::Mode(Mode::Shared))))
-        } else if active {
-            let ready = self.get(id).is_some_and(|r| super::super::fresh(r, now()));
-            if ready {
+        } else if self.managing && !self.web {
+            // Access to on-screen labels is optional. Profile is offered
+            // only if the user has actually connected a second profile.
+            let separate = matches!(self.connection, LinkState::Watching{profile, ..} if profile & (1 << id as usize) !=0);
+            if current != Mode::Local {
+                let title = match current {
+                    Mode::Profile => tr("App profile"),
+                    Mode::Shared => tr("Use Web"),
+                    _ => tr("Auto read app"),
+                };
                 (
-                    tr("Reading automatically"),
-                    tr("Keep your browser open for automatic updates."),
-                    Some((tr("Open usage"), Choice::Usage(id))),
+                    title,
+                    tr("App and Web stay separate."),
+                    tr("Return to Auto"),
+                    Choice::Mode(Mode::Local),
+                )
+            } else if separate {
+                (
+                    tr("Automatic sync"),
+                    tr("Use a separate browser profile for a different account."),
+                    tr("App profile"),
+                    Choice::Mode(Mode::Profile),
                 )
             } else {
                 (
-                    tr("Connected"),
-                    tr("Keep the usage page open while signing in."),
-                    Some((tr("Open usage"), Choice::Usage(id))),
+                    tr("Automatic sync"),
+                    tr("Read a visible usage panel if local data is missing."),
+                    tr("Allow app reading"),
+                    Choice::Mode(Mode::Visible),
                 )
             }
+        } else if self.managing && self.web && registered {
+            (
+                tr("Automatic sync"),
+                tr("Only sites you enable can sync."),
+                tr("Disconnect browser"),
+                Choice::Connect(false),
+            )
+        } else if self.subscribed(id) {
+            (
+                tr("Reading automatically"),
+                tr("Keep your browser open for automatic updates."),
+                tr("Open usage"),
+                Choice::Usage(id),
+            )
         } else {
             match self.connection {
-                LinkState::Busy => (tr("Checking…"), tr("Only sites you enable can sync."), None),
-                LinkState::Failed => (
-                    tr("Settings error"),
+                LinkState::Off => (
                     tr("Connect Chrome, Edge or Brave on this PC"),
-                    Some((tr("Open setup guide"), Choice::Extension)),
+                    tr("Only sites you enable can sync."),
+                    tr("Connect and open guide"),
+                    Choice::Connect(true),
                 ),
                 LinkState::Conflict => (
                     tr("Disconnect the other copy first"),
                     tr("Only sites you enable can sync."),
-                    Some((tr("Open setup guide"), Choice::Extension)),
+                    tr("Open setup guide"),
+                    Choice::Extension,
                 ),
-                LinkState::Previous => (
-                    tr("Another copy is connected."),
+                LinkState::Failed => (
+                    tr("Settings error"),
                     tr("Only sites you enable can sync."),
-                    Some((tr("Move link here"), Choice::Transfer)),
-                ),
-                LinkState::Off => (
-                    tr("Connect Chrome, Edge or Brave on this PC"),
-                    tr("Only sites you enable can sync."),
-                    Some((tr("Connect and open guide"), Choice::Connect(true))),
+                    tr("Open setup guide"),
+                    Choice::Extension,
                 ),
                 _ => (
                     tr("Browser link ready"),
                     tr("Add the extension and enable this service."),
-                    Some((tr("Open setup guide"), Choice::Extension)),
+                    tr("Open setup guide"),
+                    Choice::Extension,
                 ),
             }
         };
         let title = if self.save_failed { tr("Settings error") } else { title };
-        let status = if advanced && !compact && self.web {
-            self.browser_status(id)
-        } else if active && !compact && !advanced {
-            let LinkState::Watching { web, profile } = self.connection else {
-                unreachable!()
-            };
-            let (name, count) = match self.feed(id) {
-                Feed::Web => (tr("Web"), web.count_ones()),
-                Feed::Profile => (tr("App profile"), profile.count_ones()),
-            };
-            Some(format!("{name}   ·   {count}/{}", PROVIDERS.len()))
-        } else {
-            None
-        };
+        let status = if !compact && self.web { self.browser_status(id) } else { None };
         let y = cy
             - if compact {
                 35.
@@ -186,40 +189,35 @@ impl Dashboard {
                 40.
             };
         card(p, r, accent, false);
-        let mut title_area = rect(r.x + 12., y, r.w - 24., 21.);
-        if let Some(i) = self.options.filter(|_| source.is_some()) {
-            let title = format!("{} / {}    ·    {}", i + 1, MODES.len(), title);
-            title_area = rect(cx - 125., y, 250., 21.);
-            text(p, title_area, &title, fit(p, &title, 13., 650, 245.), 650, ink, Align::Center);
-            for (x, s, next) in [(cx - 163., "‹", false), (cx + 131., "›", true)] {
-                button(p, hits, rect(x, y, 32., 21.), s, Choice::Rotate(next), false);
-            }
-        } else {
-            text(
-                p,
-                title_area,
-                title,
-                fit(p, title, 13.5, 650, title_area.w),
-                650,
-                ink,
-                Align::Center,
-            );
-        }
-        let line = rect(r.x + 9., y + 21., r.w - 18., 18.);
-        text(p, line, hint, fit(p, hint, 11.5, 450, line.w), 450, soft, Align::Center);
+        let line = |dy| rect(r.x + 10., y + dy, r.w - 20., 20.);
+        text(p, line(0.), title, fit(p, title, 13.5, 650, r.w - 22.), 650, ink, Align::Center);
+        text(p, line(21.), hint, fit(p, hint, 11.5, 450, r.w - 22.), 450, soft, Align::Center);
         let row = y + if compact { 41. } else { 46. };
-        let slot = |x, w| rect(x, row, w, 25.);
-        if let Some((label, choice)) = action {
-            let w = if advanced { 158. } else { 208. };
-            let x = cx - w * 0.5 - if advanced { 66. } else { 0. };
-            button(p, hits, slot(x, w), label, choice, !matches!(choice, Choice::Connect(false)));
-        }
-        if advanced {
-            button(p, hits, slot(cx + 21., 124.), tr("Import usage"), Choice::Import, false);
+        if !label.is_empty() {
+            let extra = self.managing && !previous;
+            let width = if extra { 164. } else { 208. };
+            button(
+                p,
+                hits,
+                rect(cx - width * 0.5 - if extra { 66. } else { 0. }, row, width, 25.),
+                label,
+                action,
+                !matches!(action, Choice::Connect(false)),
+            );
+            if extra {
+                button(p, hits, rect(cx + 24., row, 124., 25.), tr("Import usage"), Choice::Import, false);
+            }
         }
         if let Some(status) = status {
-            let line = rect(r.x + 10., row + 28., r.w - 20., 18.);
-            text(p, line, &status, fit(p, &status, 10.5, 500, line.w), 500, soft, Align::Center);
+            text(
+                p,
+                rect(r.x + 10., row + 28., r.w - 20., 18.),
+                &status,
+                fit(p, &status, 10.5, 500, r.w - 22.),
+                500,
+                soft,
+                Align::Center,
+            );
         }
     }
 }

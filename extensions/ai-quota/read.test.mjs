@@ -12,7 +12,6 @@ const claude = 'https://claude.ai/settings/usage';
 const agy = 'https://antigravity.google.com/';
 const gemini = 'https://gemini.google.com/usage';
 const geminiHome = 'https://gemini.google.com/app';
-const grok = 'https://grok.com/?_s=usage';
 const now = 1798552800;
 const visible = () => true;
 function panel(text, heading = 'Usage') {
@@ -34,11 +33,13 @@ function read(link, text, scopes = [panel(text)], url = link) {
   return structuredClone(result);
 }
 
-test('automatic access is opt-in for each of five exact sites, with a stable unpacked extension ID', () => {
+test('automatic access is opt-in for each of four exact sites, with a stable unpacked extension ID', () => {
   const manifest = JSON.parse(readFileSync(new URL('manifest.json', import.meta.url)));
   assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'nativeMessaging', 'storage', 'alarms']);
   assert.deepEqual(manifest.optional_host_permissions, ids.map(originFor));
-  assert.equal(manifest.optional_host_permissions.length, 5);
+  assert.equal(manifest.optional_host_permissions.length, 4);
+  const popup = readFileSync(new URL('popup.html', import.meta.url), 'utf8');
+  assert.deepEqual([...popup.matchAll(/<a href="([^"]+)"/g)].map(([, url]) => usagePage(url)?.provider), ids);
   assert.equal(manifest.incognito, 'not_allowed');
   assert.deepEqual(manifest.background, { service_worker: 'worker.mjs', type: 'module' });
   const hash = createHash('sha256').update(Buffer.from(manifest.key, 'base64')).digest('hex').slice(0, 32);
@@ -112,30 +113,6 @@ test('ChatGPT Settings and the Codex route share a single source', () => {
   assert.equal(usagePage('https://chatgpt.com/c/abc#settings/Usage'), null);
 });
 
-test('Grok uses the weekly plan total, excluding product breakdowns and credits', () => {
-  const text = 'Usage\nWeekly SuperGrok Limit\n10% of total Resets Monday, June 2 at 9:00\nChat\n2% of total\nImagine\n8% of total\nExtra Usage Credits\n100% remaining';
-  const report = { provider: 'grok', limits: [{ minutes: 10080, left: 90, label: '' }] };
-  assert.deepEqual(read(grok, text, selector => {
-    assert.doesNotMatch(selector, /main|body|article/);
-    return [panel(text)];
-  }), report);
-  assert.deepEqual(read('https://grok.com/settings/usage', 'Weekly SuperGrok Heavy limit\n10%\nof total'), report);
-  assert.deepEqual(read(grok, 'Weekly Grok Limit: 90% left'), report);
-  assert.deepEqual(read(grok, 'Hạn mức SuperGrok hằng tuần\nĐã dùng 10%'), report);
-  assert.deepEqual(read(grok, 'Weekly SuperGrok Limit\n10.5% used\nResets in 3 days 2h 9m').limits,
-    [{ minutes: 10080, left: 89.5, label: '', reset: now + (3 * 1440 + 129) * 60 }]);
-});
-
-test('dashboard weekly pool is separate from prepaid credits and monthly plans', () => {
-  const dashboard = 'https://grok.com/dashboard/usage';
-  const text = 'Weekly pool\n27% used\nPrepaid credits\n45% remaining';
-  assert.equal(read(dashboard, text).limits[0].left, 73);
-  assert.equal(read(dashboard, 'Included weekly usage\n43% remaining').limits[0].left, 43);
-  assert.equal(read(dashboard, 'Monthly usage\n12% used'), null);
-  assert.equal(read(grok, text), null);
-  assert.equal(read(dashboard, 'Weekly usage\nChat\n20% used'), null);
-});
-
 test('only visible, exactly labelled, directional accessible values can populate meters', () => {
   function aria(url, text, label, value, visible = true) {
     const scope = panel(text);
@@ -147,24 +124,10 @@ test('only visible, exactly labelled, directional accessible values can populate
   }
   assert.equal(aria(codex, 'Weekly usage limit', 'Weekly usage limit', '80% used').limits[0].left, 20);
   assert.equal(aria(claude, 'Current session', 'Current session', '0% remaining').limits[0].left, 0);
-  assert.equal(aria('https://grok.com/dashboard/usage', 'Weekly pool', 'Weekly pool', '14% left').limits[0].left, 14);
   assert.equal(aria(codex, '5h', 'Weekly', '20% used'), null);
   assert.equal(aria(codex, '5h', '5h', '20% used', false), null);
   assert.equal(aria(codex, '5h', '5h', '20%'), null);
   assert.equal(aria(codex, '5h\n52% left', '5h', '20% used'), null);
-});
-
-test('Grok rejects ambiguous totals, unrelated percentages and chat pages', () => {
-  for (const url of ['https://grok.com/c/123', 'https://x.com/i/grok', 'https://grok.com.evil.test/settings/usage', 'https://grok.com/share/ab']) {
-    assert.equal(usagePage(url), null);
-  }
-  for (const text of [
-    'Weekly SuperGrok Limit\n10%', 'Chat\n20% of total', 'Weekly limit\n20% used', 'Weekly SuperGrok Limit\n100.1% of total',
-    'Weekly SuperGrok Limit\nExtra Usage Credits\n2% of total', 'Weekly SuperGrok Limit\n5% left\nWeekly SuperGrok Limit\n40% used',
-    'Weekly SuperGrok Limit\n5% left\n70% remaining', 'Weekly SuperGrok Limit\n5% per request',
-  ]) assert.equal(read(grok, text), null, text);
-  assert.equal(read(grok, null, [panel('Weekly SuperGrok Limit\n10% of total', 'Chat')]), null);
-  assert.equal(read(grok, null, [{ ...panel('Weekly SuperGrok Limit\n10% of total'), querySelector: () => ({}) }]), null);
 });
 
 test('Vietnamese labels, decimal comma, non-breaking spaces and explicit countdowns', () => {
@@ -175,7 +138,7 @@ test('Vietnamese labels, decimal comma, non-breaking spaces and explicit countdo
   assert.equal(read(codex, 'Giới hạn sử dụng trong 5 giờ\n42% còn lại').limits[0].left, 42);
 });
 
-test('explicit reset offsets and seconds are interpreted identically across all five sites', () => {
+test('explicit reset offsets and seconds are interpreted identically across all four sites', () => {
   // 2026-12-29 14:00 UTC. Use a matching on-screen period and percentage.
   const pairs = [
     [codex, '5h: 83% left • Resets at 2026-12-29T16:30:00.000Z', 9000],
@@ -184,18 +147,18 @@ test('explicit reset offsets and seconds are interpreted identically across all 
     [codex, '5h\n83% left\nResets on 29 Dec 2026 at 16:30 UTC', 9000],
     [codex, '5h\n83% left\nNext reset today at 02:30 UTC+11', 5400],
     [gemini, '5 giờ\nCòn lại 83%\nĐặt lại ngày mai lúc 00:30 UTC+7', 12600],
-    [grok, 'Weekly Grok Limit: 17% used\nResets tomorrow at 2:30 AM GMT+11', 91800],
+    [claude, 'Weekly limit: 17% used\nResets tomorrow at 2:30 AM GMT+11', 91800],
     [claude, 'Current session\nResets Dec 29, 2026 at 4:30 PM UTC\n17% used', 9000],
     [agy, 'Gemini Models\n5-hour limit\n83% remaining\nReset: 2026-12-29 22:15 +05:45', 9000],
     [gemini, '5 giờ\nCòn lại 83%\nĐặt lại lúc 23:30 ngày 29/12/2026 GMT+7', 9000],
     [gemini, '5 giờ\nCòn lại 83%\nĐặt lại vào ngày 29/12/2026 lúc 23:30 UTC+07:00', 9000],
-    [grok, 'Weekly SuperGrok Limit\n17% of total Resets December 29, 2026 at 11:30 am UTC-5', 9000],
+    [codex, 'Weekly limit\n17% used Resets December 29, 2026 at 11:30 am UTC-5', 9000],
     [codex, '5h • 83% left · Next reset in 01:04:20', 3860],
     [claude, 'Current session\nResets in 33 seconds\n17% used', 33],
     [claude, 'Current session\nResets in\n2 hours and 30 minutes\n17% used', 9000],
     [gemini, '5 giờ\nCòn lại 83%\nĐặt lại sau\n2 giờ, 30 phút', 9000],
     [gemini, '5 giờ\nCòn lại 83% · Sẽ đặt lại sau 1 giờ 4 phút 20 giây', 3860],
-    [grok, 'Weekly SuperGrok Limit: 17% used, resets in 1d3h5m7s', 97507],
+    [claude, 'Weekly limit: 17% used, resets in 1d3h5m7s', 97507],
   ];
   for (const [url, text, delta] of pairs) {
     const row = read(url, text, [panel(text, 'Usage limits')])?.limits[0];
@@ -250,7 +213,7 @@ test('expired dates and zero countdowns never turn into fresh percentages', () =
     assert.equal(read(codex, text), null, value);
     assert.deepEqual(read(codex, text + '\nWeekly\n0% left\nResets in 5m').limits,
       [{ minutes: 10080, label: '', left: 0, reset: now + 300 }], value);
-    assert.equal(read(grok, 'Weekly Grok Limit: 17% used\nResets ' + value), null, value);
+    assert.equal(read(claude, 'Weekly limit: 17% used\nResets ' + value), null, value);
   }
   assert.equal(read(codex, '5h\n13% left\nResets in 0s\n5h: 13% left'), null);
   assert.deepEqual(read(claude, 'Current session\nResets in 0m\n14% used\nWeekly limits\nAll models\n75% used').limits,
@@ -277,7 +240,7 @@ test('do not invent a date or zone, use an out-of-period time or normalize inval
   assert.equal(read(codex, malformed).limits[0].reset, undefined);
   assert.equal(read(codex, '5h\n83% left\nResets in 1h 0m\nResets at 2026-12-29T16:30:00Z'), null);
   assert.equal(read(codex, '5h\n83% left · Resets in 1h 0m 2% left'), null);
-  assert.equal(read(grok, 'Weekly SuperGrok Limit: 17% used\nResets in 10m\nResets in 20m'), null);
+  assert.equal(read(claude, 'Weekly limit: 17% used\nResets in 10m\nResets in 20m'), null);
 });
 
 test('Antigravity keeps each named group separate, with no raw text copied', () => {

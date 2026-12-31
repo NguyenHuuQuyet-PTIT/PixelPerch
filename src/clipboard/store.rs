@@ -1,6 +1,7 @@
 //! Clipboard history: newest first, pinned items kept, unpinned capped,
 //! saved as JSON in the data folder (atomic temp-then-rename).
 
+use std::borrow::Cow;
 use std::io;
 use std::path::Path;
 
@@ -143,7 +144,9 @@ impl ClipStore {
     /// A private item's text and file names are sealed (DPAPI) first; what
     /// fails to seal is left out rather than written in the clear.
     pub fn save(&self, path: &Path) -> io::Result<()> {
-        let items: Vec<ClipItem> = self.items.iter().filter_map(|i| if i.private { sealed(i) } else { Some(i.clone()) }).collect();
+        // Borrow ordinary entries. Cloning a complete history before
+        // serialization would duplicate up to 20 MiB on every save.
+        let items: Vec<_> = self.items.iter().filter_map(for_disk).collect();
         let json = serde_json::to_vec(&items).map_err(io::Error::other)?;
         kept::write(path, json)
     }
@@ -164,6 +167,10 @@ impl ClipStore {
         s.prune();
         s
     }
+}
+
+fn for_disk(item: &ClipItem) -> Option<Cow<'_, ClipItem>> {
+    if item.private { sealed(item).map(Cow::Owned) } else { Some(Cow::Borrowed(item)) }
 }
 
 /// A file name alone: no folder, drive or way up.
@@ -236,6 +243,17 @@ mod tests {
 
     fn secret(id: u64, s: &str) -> ClipItem {
         ClipItem { private: true, ..text(id, s) }
+    }
+
+    #[test]
+    fn clipboard_save_and_search_borrow_large_entries() {
+        let mut store = ClipStore::new(5);
+        store.add(text(1, &"x".repeat(MAX_TEXT_BYTES)));
+        let found = store.search("", None);
+        assert!(std::ptr::eq(found[0], &store.items[0]));
+        let Some(Cow::Borrowed(item)) = for_disk(found[0]) else { panic!("copied clipboard payload") };
+        assert!(std::ptr::eq(item, &store.items[0]));
+        assert!(!matches!(for_disk(&secret(2, "test")), Some(Cow::Borrowed(_))));
     }
 
     #[test]

@@ -911,7 +911,6 @@ Show app usage	使用量を表示
 Browser link ready	ブラウザー連携済み
 Connect Chrome, Edge or Brave on this PC	この PC の Chrome、Edge または Brave と連携
 Disconnect the other copy first	先に別のコピーの連携を解除してください
-Default	既定
 Auto read app	自動読取
 Use Web	Web を使用
 Sync	同期
@@ -981,19 +980,14 @@ Canyon	峡谷
 Tide	潮
 Carnival	カーニバル
 Mirage	蜃気楼
-Sync options	同期設定
 Automatic sync	自動同期
-Keep the usage page open while signing in.	ログイン中は使用状況ページを開いたままにしてください。
 Open the usage page to sign in and sync.	使用状況ページを開いてログインし、同期します。
 Connect and open guide	接続してガイドを開く
 Only sites you enable can sync.	有効にしたサイトのみ同期します。
 Add the extension and enable this service.	拡張機能を追加して、このサービスを有効にします。
 Open setup guide	設定ガイドを開く
-Use Web for this app only if the account and limits match.	アカウントと上限がアプリと同じ場合のみ Web を使用します。
-Read from the installed app or CLI.	インストール済みのアプリまたは CLI から読み取ります。
 Read a visible usage panel if local data is missing.	ローカルデータがない場合は表示中の使用状況を読み取ります。
 Use a separate browser profile for a different account.	別のアカウントには別のブラウザープロファイルを使用します。
-Use this source	このソースを使用
 Reading automatically	自動読み取り中
 No automatic reading yet	自動取得したデータはまだありません
 Disconnect browser	ブラウザーを切断
@@ -1015,6 +1009,8 @@ Paradise	楽園
 Supernova	超新星
 Laser	レーザー
 App and Web stay separate.	アプリとウェブのデータは別々です。
-View Web	ウェブを表示
 Another copy is connected.	別のコピーが接続されています。
 Move link here	接続をこちらに移す
+Connection	接続
+Return to Auto	自動に戻す
+Allow app reading	アプリの読み取りを許可

@@ -8,11 +8,42 @@ export const sites = Object.freeze({
   claude: { name: 'Claude', urls: ['https://claude.ai/settings/usage'] },
   antigravity: { name: 'Antigravity', urls: ['https://antigravity.google.com/'] },
   gemini: { name: 'Gemini', urls: ['https://gemini.google.com/usage'] },
-  grok: { name: 'Grok', urls: ['https://grok.com/dashboard/usage', 'https://grok.com/?_s=usage'] },
 });
 export const ids = Object.keys(sites);
 export const originFor = id => new URL(sites[id].urls[0]).origin + '/*';
 export const allowed = (api, id) => ids.includes(id) && api.permissions.contains({ origins: [originFor(id)] });
+
+// An unpacked upgrade keeps the prior extension's own local storage. Remove
+// retired service entries, never unrelated preferences, supported grants or
+// broad host patterns. Chromium may already have dropped a retired origin.
+export async function retireServices(api) {
+  const storage = api.storage.local;
+  const config = await storage.get(null);
+  const enabled = Array.isArray(config.enabled) ? config.enabled : [];
+  const current = ids.filter(id => enabled.includes(id));
+  const retired = new Set(enabled.filter(id => typeof id === 'string' && /^[a-z][a-z0-9-]*$/.test(id) && !ids.includes(id)));
+  const obsolete = [];
+  for (const [key, value] of Object.entries(config)) {
+    const id = /^status-([a-z][a-z0-9-]*)$/.exec(key)?.[1];
+    if (!id || ids.includes(id) || !Number.isSafeInteger(value?.at) ||
+        !['ok', 'login', 'unreadable', 'error', 'paused', 'offline'].includes(value.state) ||
+        !Object.keys(value).every(field => ['at', 'state', 'reset', 'route'].includes(field))) continue;
+    retired.add(id);
+    obsolete.push(key);
+  }
+  if (current.length !== enabled.length) await storage.set({ enabled: current });
+  if (obsolete.length) await storage.remove(obsolete);
+  if (!retired.size) return;
+  const allowedOrigins = new Set(ids.map(originFor));
+  const { origins = [] } = await api.permissions.getAll();
+  for (const origin of origins) {
+    const name = /^https:\/\/([a-z][a-z0-9-]*)\.com\/\*$/.exec(origin)?.[1];
+    if (retired.has(name) && !allowedOrigins.has(origin)) {
+      // A retired host is no longer requestable under the current manifest.
+      await api.permissions.remove({ origins: [origin] }).catch(() => {});
+    }
+  }
+}
 
 // A landing page is a reason to retry a missing reading, never evidence of
 // login or account identity. Return only a provider ID. Do not inject here.
@@ -33,11 +64,20 @@ export function landing(address) {
 export function due(previous, force, now) {
   if (!previous || previous.at > now) return true;
   const elapsed = now - previous.at;
+  // Permit a request at the boundary even for a just-saved reading.
+  // A reply that repeats the same elapsed deadline cannot reopen this gate.
+  if (previous.state === 'ok' && Number.isSafeInteger(previous.reset) &&
+      previous.at < previous.reset && previous.reset <= now) return true;
   if (elapsed < 30) return false;
   if (force) return true;
-  if (previous.state === 'ok') return elapsed >= 300 || previous.reset <= now;
   if (previous.state === 'login') return elapsed >= 900;
   return elapsed >= 300;
+}
+
+function loginPage(address) {
+  // Cross-origin redirects can hide the URL. Do not request access to them.
+  return !address || URL.canParse(address) &&
+    /^\/(?:auth|login|log-in|signin|sign-in|accounts)(?:\/|$)/.test(new URL(address).pathname);
 }
 
 // A few sites open Usage as a settings dialog. Only click exact navigation
@@ -48,7 +88,7 @@ export function due(previous, force, now) {
 // or click any account, sign-in, payment or permission control.
 export function openPanel({ origin, pathname, provider }, completed, until) {
   if (location.origin !== origin || location.pathname !== pathname || location.username || location.password ||
-      Date.now() > until || !['antigravity', 'gemini', 'grok'].includes(provider)) return null;
+      Date.now() > until || !['antigravity', 'gemini'].includes(provider)) return null;
   const labels = {
     usage: /^(?:view usage|usage|usage limits|models & usage|model quotas|hạn mức sử dụng|mức sử dụng|giới hạn sử dụng|xem mức sử dụng|mức dùng)$/i,
     settings: /^(?:settings|open settings|settings & help|settings and help|cài đặt|mở cài đặt|cài đặt và trợ giúp)$/i,
@@ -125,7 +165,7 @@ async function visit(api, provider, url, current, pause) {
       const route = usagePage(before);
       if (route?.provider !== provider) {
         // Chrome withholds URLs of other origins. No access to the sign-in page.
-        if (!view.url || /^\/(?:auth|login|signin|accounts)(?:\/|$)/.test(new URL(view.url).pathname)) state = 'login';
+        if (loginPage(before)) state = 'login';
         if (attempt >= 4) return { state };
         continue;
       }
@@ -141,8 +181,8 @@ async function visit(api, provider, url, current, pause) {
           }
           continue;
         }
-        if (attempt >= 2 && !claimed && !completed.includes('usage') && ['gemini', 'grok', 'antigravity'].includes(provider)
-            && !/\/(?:dashboard|settings)\/usage\/?$/.test(route.pathname)) {
+        if (attempt >= 2 && !claimed && !completed.includes('usage') && ['gemini', 'antigravity'].includes(provider)
+            && !/\/settings\/usage\/?$/.test(route.pathname)) {
           const currentTab = await api.tabs.get(id);
           if (!untouched(currentTab, win.id) || claimed) { claimed = true; return { state: 'paused' }; }
           if (currentTab.url !== before || currentTab.status !== 'complete') continue;
@@ -177,6 +217,7 @@ export async function showUsage(api, provider, current, target, pause = delay) {
   const tab = await api.tabs.create({ windowId: win.id, url: sites[provider].urls[0], active: true });
   if (!Number.isInteger(tab?.id) || tab.incognito) return;
   const until = Date.now() + 90000;
+  let sawLogin = false, homeChecks = 0;
   for (let i = 0; i < 46 && Date.now() < until; i++) {
     await pause(i < 2 ? 650 : 2000);
     if (Date.now() >= until || !await valid()) return;
@@ -184,6 +225,10 @@ export async function showUsage(api, provider, current, target, pause = delay) {
     if (!before || before.incognito || before.windowId !== win.id) return;
     if (!before.active || before.status !== 'complete') continue;
     const address = before.url;
+    if (loginPage(address)) {
+      sawLogin = true;
+      continue;
+    }
     const route = usagePage(address);
     // The sign-in flow can finish at Home instead of returning to Usage.
     // Leave this tab to the user, and retry in a separate inactive tab.
@@ -191,6 +236,15 @@ export async function showUsage(api, provider, current, target, pause = delay) {
     if (route?.provider !== provider) continue;
     try {
       const data = await execute(api, tab.id, readUsage, [route], 1300);
+      // Home may itself host a Usage dialog. After a sign-in redirect
+      // allow the panel to render, then retry in our own inactive tab
+      // instead of waiting 90 seconds for a panel that never opens.
+      if (!data && sawLogin && ['gemini', 'antigravity'].includes(provider) &&
+          /^\/(?:u\/\d+\/)?(?:app\/?)?$/.test(route.pathname) && ++homeChecks >= 3) {
+        const home = await api.tabs.get(tab.id);
+        if (home?.active && home.windowId === win.id && home.status === 'complete' &&
+            !home.incognito && home.url === address && await valid()) return { state: 'landed' };
+      }
       if (data?.provider !== provider || !data.limits?.length) continue;
       const after = await api.tabs.get(tab.id);
       if (!after?.active || after.incognito || after.windowId !== win.id ||

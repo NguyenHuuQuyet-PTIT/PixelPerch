@@ -136,6 +136,7 @@ pub struct ClipPanel {
     paused: bool,
     scroll: f32,
     thumbs: HashMap<u64, ID2D1Bitmap1>,
+    open: bool,
     dirty: bool,
     last_save: u64,
     max_items: usize,
@@ -156,6 +157,7 @@ impl ClipPanel {
             paused: false,
             scroll: 0.0,
             thumbs: HashMap::new(),
+            open: false,
             dirty: false,
             last_save: 0,
             max_items: max,
@@ -235,7 +237,11 @@ impl ClipPanel {
         let dropped = self.store.add(ClipItem { private, app, ..item });
         self.delete_files(dropped);
         self.prune_image_dir();
-        self.load_thumb(id, dev);
+        // The clipboard watcher receives copies while the panel is closed.
+        // Save them as usual and defer decoding until the next open.
+        if self.open {
+            self.load_thumb(id, dev);
+        }
         self.scroll = 0.0;
         self.dirty = true;
         self.save(false);
@@ -265,7 +271,7 @@ impl ClipPanel {
 
     /// Puts an item back on the clipboard; true when it worked.
     fn copy_back(&mut self, id: u64, hwnd: HWND) -> bool {
-        let Some(item) = self.store.items.iter().find(|i| i.id == id).cloned() else { return false };
+        let Some(item) = self.store.items.iter().find(|i| i.id == id) else { return false };
         let res = match item.kind {
             ClipKind::Text | ClipKind::Link => watch::write(hwnd, Payload::Text(item.text.as_deref().unwrap_or("")), item.private),
             ClipKind::Files => watch::write(hwnd, Payload::Files(&item.files), item.private),
@@ -386,11 +392,11 @@ impl ClipPanel {
             }
             ClipKind::Text => {
                 let st = TextStyle { size: 12.0, color: theme.text, ellipsis: false, ..TextStyle::default() };
-                let t: String = it.text.as_deref().unwrap_or("").chars().take(400).collect();
+                let t = preview_text(it.text.as_deref().unwrap_or(""));
                 p.text(t.trim(), body, &st);
             }
             ClipKind::Link => {
-                let url = it.text.as_deref().unwrap_or("").trim();
+                let url = preview_text(it.text.as_deref().unwrap_or("").trim());
                 p.icon(GLYPH_LINK, RectF { w: 20.0, h: 20.0, ..body }, 14.0, theme.accent);
                 let host = TextStyle { size: 13.0, weight: 700, color: theme.text, ..TextStyle::default() };
                 p.text(link_host(url), RectF { y: body.y + 24.0, h: 20.0, ..body }, &host);
@@ -460,6 +466,7 @@ impl Panel for ClipPanel {
     }
 
     fn on_open(&mut self, ctx: &mut Ctx) {
+        self.open = true;
         let ids: Vec<u64> = self.store.items.iter().take(MAX_THUMBS).map(|i| i.id).collect();
         for id in ids {
             self.load_thumb(id, ctx.dev);
@@ -467,16 +474,24 @@ impl Panel for ClipPanel {
     }
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
+        self.open = false;
         self.search.release();
         self.clear_armed = None;
         self.save(true);
+    }
+
+    fn on_rest(&mut self) {
+        // Thumbnails can be recreated from the original files. Keep the
+        // front row warm for a quick reopen and let the rest go.
+        let recent = &self.store.items[..self.store.items.len().min(6)];
+        self.thumbs.retain(|id, _| recent.iter().any(|i| i.id == *id));
     }
 
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
         let head = RectF { h: HEAD_H, ..area };
         self.draw_head(p, head, hits);
         let strip = RectF { y: area.y + HEAD_H + 10.0, h: area.h - HEAD_H - 12.0, ..area };
-        let shown: Vec<ClipItem> = self.store.search(&self.search.text, self.tab).into_iter().cloned().collect();
+        let shown = self.store.search(&self.search.text, self.tab);
         if shown.is_empty() {
             self.draw_empty(p, strip);
             return;
@@ -485,7 +500,7 @@ impl Panel for ClipPanel {
         crate::ui::scroll::report(strip, self.scroll, shown.len() as f32 * (CARD_W + CARD_GAP) - CARD_GAP, true, WHEEL_STEP);
         let now = now_unix_ms();
         p.push_clip(strip);
-        for (i, it) in shown.iter().enumerate() {
+        for (i, it) in shown.into_iter().enumerate() {
             let x = strip.x + i as f32 * (CARD_W + CARD_GAP) - self.scroll;
             if x + CARD_W < strip.x || x > strip.x + strip.w {
                 continue;
@@ -624,9 +639,24 @@ fn overlaps(a: RectF, b: RectF) -> bool {
     a.x < b.x + b.w && a.x + a.w > b.x
 }
 
+/// Bound text layout work to the card, even for a very long URL.
+fn preview_text(text: &str) -> &str {
+    text.char_indices().nth(400).map_or(text, |(end, _)| &text[..end])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clipboard_previews_borrow_only_a_short_unicode_prefix() {
+        let text = "trời 🌤 ".repeat(1000);
+        let preview = preview_text(&text);
+        assert_eq!(preview.chars().count(), 400);
+        assert_eq!(preview.as_ptr(), text.as_ptr());
+        assert_eq!(preview_text("gọn"), "gọn");
+        assert_eq!(preview_text(""), "");
+    }
 
     #[test]
     fn relative_times_read_naturally() {

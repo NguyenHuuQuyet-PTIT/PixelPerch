@@ -911,7 +911,6 @@ Show app usage	Откройте лимиты
 Browser link ready	Браузер подключён
 Connect Chrome, Edge or Brave on this PC	Подключите Chrome, Edge или Brave на этом ПК
 Disconnect the other copy first	Сначала отключите другую копию
-Default	По умолчанию
 Auto read app	Авточтение
 Use Web	Из веба
 Sync	Синхр.
@@ -981,19 +980,14 @@ Canyon	Каньон
 Tide	Прилив
 Carnival	Карнавал
 Mirage	Мираж
-Sync options	Параметры синхронизации
 Automatic sync	Автосинхронизация
-Keep the usage page open while signing in.	При входе оставьте страницу расхода открытой.
 Open the usage page to sign in and sync.	Откройте страницу расхода для входа и синхронизации.
 Connect and open guide	Подключить и открыть инструкцию
 Only sites you enable can sync.	Синхронизируются только выбранные сайты.
 Add the extension and enable this service.	Установите расширение и включите этот сервис.
 Open setup guide	Открыть инструкцию
-Use Web for this app only if the account and limits match.	Используйте веб-версию только при совпадении аккаунта и лимитов.
-Read from the installed app or CLI.	Читать данные из установленного приложения или CLI.
 Read a visible usage panel if local data is missing.	Если нет локальных данных, читать открытую панель расхода.
 Use a separate browser profile for a different account.	Для другого аккаунта нужен отдельный профиль браузера.
-Use this source	Выбрать этот источник
 Reading automatically	Автоматическое чтение
 No automatic reading yet	Автоматических данных пока нет
 Disconnect browser	Отключить браузер
@@ -1015,6 +1009,8 @@ Paradise	Рай
 Supernova	Сверхновая
 Laser	Лазер
 App and Web stay separate.	Приложение и веб-версия разделены.
-View Web	Веб-версия
 Another copy is connected.	Подключена другая копия.
 Move link here	Перенести подключение сюда
+Connection	Соединение
+Return to Auto	Автоматически
+Allow app reading	Разрешить чтение

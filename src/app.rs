@@ -44,7 +44,7 @@ use crate::popups::{self as popup, PopupKind, PopupQueue};
 use crate::preview::{Preview, Signal};
 use crate::presence::{HoverDwell, Presence, ToggleDecision, catch_zone, closed_click_through, hover_zone, opens_on_hover, presence, rest_size_for, should_pin_lyrics, toggle_action, unseen};
 use crate::rating::{self, Rating};
-use crate::render::device::RenderDevice;
+use crate::render::device::{NEXT_REST_MS, RESTS, RenderDevice};
 use crate::render::island::IslandVisual;
 use crate::search::panel::SearchAction;
 use crate::taskbar::{self, clock};
@@ -179,6 +179,7 @@ pub struct App {
     /// Whether the island is solid now (see `solid_closed`).
     solid_now: bool,
     text: TextCache,
+    rests_left: u32,
     monitor: MonitorInfo,
     monitor_count: usize,
     size: SizeClass,
@@ -695,6 +696,7 @@ impl App {
             tinted: None,
             solid_now: false,
             text: TextCache::default(),
+            rests_left: 0,
             monitor,
             monitor_count: monitors::enumerate().len(),
             size: SizeClass::Collapsed,
@@ -1705,9 +1707,35 @@ impl App {
         }
     }
 
-    fn rest_later(&self) {
+    fn rest_later(&mut self) {
+        self.rests_left = RESTS;
         unsafe {
             SetTimer(Some(self.hwnd()), TIMER_REST, REST_MS, None);
+        }
+    }
+
+    /// Releasing a bitmap and freeing the backing surface take separate
+    /// driver passes. Stop as soon as the island is in use again.
+    fn rest_island(&mut self) {
+        unsafe {
+            let _ = KillTimer(Some(self.hwnd()), TIMER_REST);
+        }
+        if self.size == SizeClass::Expanded || self.rests_left == 0 {
+            return;
+        }
+        if self.rests_left == RESTS {
+            self.text.rest();
+            crate::ui::app_icons::rest();
+            for panel in &mut self.panels {
+                panel.on_rest();
+            }
+        }
+        self.dev.rest();
+        self.rests_left -= 1;
+        if self.rests_left > 0 {
+            unsafe {
+                SetTimer(Some(self.hwnd()), TIMER_REST, NEXT_REST_MS, None);
+            }
         }
     }
 
@@ -1936,8 +1964,11 @@ impl App {
             }
             AppEvent::WallpaperColours => self.on_wallpaper_colours(),
             AppEvent::AppIcon { aumid, size, pixels } => {
-                crate::ui::app_icons::add(&self.dev, aumid, size, &pixels);
-                self.redraw();
+                if crate::ui::app_icons::add(&self.dev, aumid, size, &pixels)
+                    && (self.size.is_popup() || self.size == SizeClass::Expanded)
+                {
+                    self.redraw();
+                }
             }
             AppEvent::Update(s) => self.on_update(s),
             AppEvent::Identity(ref how) => {
@@ -2677,13 +2708,7 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_REST => {
-                // Open again: it rests once it is closed.
-                unsafe {
-                    let _ = KillTimer(Some(self.hwnd()), TIMER_REST);
-                }
-                if self.size != SizeClass::Expanded {
-                    self.dev.rest();
-                }
+                self.rest_island();
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_REVEAL => {

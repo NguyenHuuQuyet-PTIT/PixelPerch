@@ -29,6 +29,7 @@ Airplane mode
 All
 All apps
 All day
+Allow app reading
 Allow it in Windows Settings › Privacy & security › Notifications
 Alt+Space
 Alt+Tab shows
@@ -152,6 +153,7 @@ Connect Claude Code
 Connect and open guide
 Connected
 Connected, secured
+Connection
 Convert
 Convert files
 Converted
@@ -186,7 +188,6 @@ Date on the island's clock
 Dawn
 Day and month
 Deep sea
-Default
 Default apps
 Delete it?
 Delete settings and history too
@@ -347,7 +348,6 @@ Keep password copies
 Keep pill
 Keep room for the island
 Keep screen time
-Keep the usage page open while signing in.
 Keep what you copy
 Keep your browser open for automatic updates.
 Keeps the clock pill visible even when a fullscreen app is open
@@ -636,7 +636,6 @@ Rain
 Rainbow
 Read a visible usage panel if local data is missing.
 Read app
-Read from the installed app or CLI.
 Reading automatically
 Ready to paste; each one is saved in your Screenshots folder too
 Recent
@@ -657,6 +656,7 @@ Rest the pointer on the island at the top of the screen to open it. It starts wi
 Restart
 Restore
 Restore and restart
+Return to Auto
 Right
 Right-click an app to pin it here
 Rings
@@ -759,7 +759,6 @@ Supernova
 Support PixelPerch
 Sync
 Sync in browser
-Sync options
 Synced lyrics
 System properties
 Tabs
@@ -878,14 +877,11 @@ Updates
 Updates come from the Microsoft Store
 Use PixelPerch's taskbar
 Use Web
-Use Web for this app only if the account and limits match.
 Use a separate browser profile for a different account.
 Use reading
-Use this source
 VPN
 Velvet
 Version {}
-View Web
 View account
 View my benefits
 Violet

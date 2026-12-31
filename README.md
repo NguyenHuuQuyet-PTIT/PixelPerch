@@ -4,9 +4,9 @@
 
 Prefer a portable copy? Download the [x64 ZIP](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) or [ARM64 ZIP](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip).
 
-Open **AI → AI quota** for ChatGPT / Codex, Claude, Antigravity, Gemini Apps
-and Grok. Hover away and return to resume the same detail view. Pin a limit
-to the collapsed island. Choose **← Overview** to see all five providers,
+Open **AI → AI quota** for ChatGPT / Codex, Claude, Antigravity and Gemini Apps.
+Hover away and return to resume the same detail view. Pin a limit
+to the collapsed island. Choose **← Overview** to see all four providers,
 or **Assistants** to use the original launcher.
 
 Choose **Both** to compare the 5-hour and weekly allowances side by side.
@@ -15,14 +15,14 @@ Later dates include the day and month. A dash means the reading or reset
 time is unavailable. Only a reported zero is shown as **0%**. Pin either
 period, or open a service for its countdown and last update time.
 
-### Connect a browser in PixelPerch AI 1.9.0
+### Connect a browser in PixelPerch AI 1.10.0
 
 1. Choose **Web → a service → Connect and open guide**. This registers the
    local connection and opens the guide and extension folder. If already
    registered, choose **Open setup guide**. If all three browsers are linked
    to the same recognized older portable copy, choose **Move link here**
    to switch to the new folder. Load the new extension from this folder.
-2. Load the bundled extension **1.6.0** in Chrome, Edge or Brave. If upgrading
+2. Load the bundled extension **1.7.0** in Chrome, Edge or Brave. If upgrading
    in place, reload the extension. Choose **Web** in its popup, allow only
    the services you want and keep that browser profile open.
 3. Open the dashboard. App and Web refresh together in separate slots.
@@ -35,16 +35,16 @@ period, or open a service for its countdown and last update time.
 
 Each profile uses at most one temporary background tab at a time for automatic
 checks. A connected site may still lack a clear percentage in English or
-Vietnamese. Choose **Sync options → Open usage** to check the site or
-**Sync options → Import usage → Paste** to review a reading manually.
+Vietnamese. Choose **Connection → Open usage** to check the site or
+**Connection → Import usage → Paste** to review a reading manually.
 
-App mode can refresh signed-in Codex and Antigravity tools, a Claude Desktop
-record or the optional Claude Code connector. If local data is missing, a
-**View Web** opens the available Web result for this service. To select the source, open **App → a service → Sync
-options**, use the arrows and choose **Use this source**. Options include a
-visible Windows usage panel, **Use Web** for the same account and limits,
-and **App profile** for a separate signed-in browser profile. Each card labels
-its source. Browser data is never silently merged into the app reading.
+**Auto** prefers fresh local readings from Codex, Antigravity, Claude Desktop
+or the optional Claude Code connector. If unavailable it can show the whole
+Web result with a **Web** label. Check the account in your browser. A Web
+reading belongs to that profile and may differ from your app account.
+**Connection** has optional controls for a visible Windows usage panel
+or a separately connected app profile. At a reported reset the open dashboard
+or a pin requests fresh data. An expired allowance disappears until confirmed.
 
 **[Hướng dẫn tiếng Việt](docs/AI-QUOTA.vi.md)** · [Browser extension](extensions/ai-quota/README.md) · [Privacy](PRIVACY.md)
 
@@ -69,11 +69,11 @@ between rings, bars and a two-period table. New installations start with Mist.
 <details>
 <summary>Pinning and Web sources</summary>
 
-![Choose a source per app](docs/pictures/ai-sync-sources.png)
+![Automatic Web fallback for Gemini](docs/pictures/ai-sync-sources.png)
 ![Connect your browser](docs/pictures/ai-sync-browser.png)
 ![Active Web and App profile connections, sample data](docs/pictures/ai-sync-connected.png)
 ![Pinning an individual window, sample data](docs/pictures/ai-quota-details.png)
-![Web view with all five providers, sample data](docs/pictures/ai-quota-web.png)
+![Web view with all four providers, sample data](docs/pictures/ai-quota-web.png)
 
 </details>
 
@@ -448,7 +448,7 @@ accounts you’ve signed in to with each service.
 As with any website, these services see your internet address. Browser visits
 can appear in history. When the panel is closed and nothing is pinned, the
 desktop stops requesting quota checks. The local browser connection can stay
-open, waiting for a request. Choose **Web → a service → Sync options →
+open, waiting for a request. Choose **Web → a service → Connection →
 Disconnect browser** to remove the connection. Turn off services in each
 extension popup to revoke site access. See [Privacy](PRIVACY.md).
 

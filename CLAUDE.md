@@ -24,16 +24,16 @@ The installer uses the same name for its folder, shortcut and uninstall entry.
 Installing unpacks the connector files without registering them. The updater
 uses the fork's own feed and public key. Both architectures use Python 3 for
 the portable archive. Keep the private signing key outside the repository.
-Gemini Apps has its own limits, independent of Antigravity. Grok uses its
-weekly plan total only. Read app and Paste are explicit actions, with a
-separate preview. Auto read app is a distinct per-provider opt-in for
+Gemini Apps has its own limits, independent of Antigravity. Auto prefers
+a fresh local reading and labels a Web fallback. Keep both sources separate.
+Read app and Paste show a preview. Allow app reading is opt-in for
 visible native Usage labels only. Keep clipboard actions out of workers.
 Both compares exact unexpired periods. A missing period must remain blank.
 Render the actual reset time for each group in local time. Keep the timestamp
 of the last reading in the detail view only. An open browser channel indicates
 a subscription, and does not guarantee a valid reading or a signed-in session.
 The sync screen offers one primary action. Keep source overrides under
-Sync options. Never open a foreground tab from a background refresh. Show
+Connection. Never open a foreground tab from a background refresh. Show
 requests carry only a service ID and a flag. The extension chooses the
 allowlisted URL and never clicks or closes this user-owned tab. Keep the
 offline guide in docs/CONNECT-AI.html in both sets of companion files.

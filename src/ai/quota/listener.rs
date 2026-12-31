@@ -6,6 +6,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, Read, Write};
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::Path;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT};
@@ -79,20 +80,35 @@ pub(super) fn changed(provider: Provider, feed: Feed) {
 // just that source. The wait is cancelled immediately on close or switch.
 pub(super) struct Stop {
     stop: Option<Arc<OwnedHandle>>,
-    _cancel: mpsc::Sender<()>,
+    deadline: Arc<AtomicI64>,
+    control: mpsc::Sender<()>,
+}
+
+impl Stop {
+    // Share the existing auto-reset event. A reading can change our next
+    // wake-up while the thread is asleep. No per-provider timer threads.
+    pub(super) fn arm(&self, time: Option<i64>) {
+        let next = time.unwrap_or(0);
+        if self.deadline.swap(next, Ordering::AcqRel) != next {
+            if let Some(signal) = &self.stop {
+                let _ = unsafe { SetEvent(HANDLE(signal.as_raw_handle())) };
+            } else {
+                let _ = self.control.send(());
+            }
+        }
+    }
 }
 
 impl Drop for Stop {
     fn drop(&mut self) {
-        if let Some(signal) = &self.stop {
-            let _ = unsafe { SetEvent(HANDLE(signal.as_raw_handle())) };
-        }
+        self.arm(Some(-1));
     }
 }
 
 pub(super) struct Clock {
     stop: Option<Arc<OwnedHandle>>,
     cancel: mpsc::Receiver<()>,
+    deadline: Arc<AtomicI64>,
     slots: Vec<(OwnedHandle, Provider, Feed)>,
 }
 
@@ -107,7 +123,6 @@ pub(super) fn clock(modes: Modes) -> (Stop, Clock) {
 }
 
 fn clock_for(modes: Modes, path: Option<&Path>) -> (Stop, Clock) {
-    let (tx, cancel) = mpsc::channel();
     let mut slots = Vec::new();
     if let Some(exe) = path {
         for provider in PROVIDERS {
@@ -122,18 +137,61 @@ fn clock_for(modes: Modes, path: Option<&Path>) -> (Stop, Clock) {
             }
         }
     }
+    with_slots(slots)
+}
+
+pub(super) fn pin_clock(provider: Provider, feed: Option<Feed>) -> (Stop, Clock) {
+    let slot = feed.and_then(|feed| {
+        let exe = std::env::current_exe().ok()?;
+        event_handle(Some(&updated(&exe, provider, feed)), false).map(|h| (h, provider, feed))
+    });
+    with_slots(slot.into_iter().collect())
+}
+
+fn with_slots(slots: Vec<(OwnedHandle, Provider, Feed)>) -> (Stop, Clock) {
+    let (tx, cancel) = mpsc::channel();
+    let deadline = Arc::new(AtomicI64::new(0));
     let stop = if slots.is_empty() { None } else { create(None).map(Arc::new) };
     (
         Stop {
             stop: stop.clone(),
-            _cancel: tx,
+            deadline: deadline.clone(),
+            control: tx,
         },
-        Clock { stop, cancel, slots },
+        Clock {
+            stop,
+            cancel,
+            slots,
+            deadline,
+        },
     )
 }
 
 impl Clock {
     pub(super) fn wait(&self, timeout: Duration) -> Wake {
+        let start = std::time::Instant::now();
+        loop {
+            let epoch = self.deadline.load(Ordering::Acquire);
+            if epoch < 0 {
+                return Wake::Cancel;
+            }
+            let mut delay = timeout.saturating_sub(start.elapsed());
+            if epoch > 0 {
+                let millis = epoch.saturating_mul(1000).saturating_sub(chrono::Utc::now().timestamp_millis());
+                if millis <= 0 {
+                    return Wake::Tick;
+                }
+                delay = delay.min(Duration::from_millis(millis as u64));
+            }
+            match self.wait_once(delay) {
+                // Handle zero is shared by cancellation and deadline updates.
+                Wake::Cancel => continue,
+                other => return other,
+            }
+        }
+    }
+
+    fn wait_once(&self, timeout: Duration) -> Wake {
         let Some(stop) = &self.stop else {
             return if self.cancel.recv_timeout(timeout) == Err(mpsc::RecvTimeoutError::Timeout) {
                 Wake::Tick
@@ -146,13 +204,16 @@ impl Clock {
         for (i, (handle, ..)) in self.slots.iter().enumerate() {
             handles[i + 1] = HANDLE(handle.as_raw_handle());
         }
-        let ms = timeout.as_millis().min((INFINITE - 1) as u128) as u32;
+        let ms = timeout.as_nanos().div_ceil(1_000_000).min((INFINITE - 1) as u128) as u32;
         let status = unsafe { WaitForMultipleObjects(&handles[..=self.slots.len()], false, ms) };
         if status == WAIT_TIMEOUT {
             return Wake::Tick;
         }
-        let Some(i) = status.0.checked_sub(WAIT_OBJECT_0.0 + 1) else {
+        if status == WAIT_OBJECT_0 {
             return Wake::Cancel;
+        }
+        let Some(i) = status.0.checked_sub(WAIT_OBJECT_0.0 + 1) else {
+            return Wake::Tick;
         };
         match self.slots.get(i as usize) {
             Some((_, provider, feed)) => Wake::Changed(*provider, *feed),
@@ -240,6 +301,20 @@ mod tests {
     use windows::Win32::System::Threading::WaitForSingleObject;
 
     #[test]
+    fn changing_the_reset_deadline_wakes_a_sleeping_clock_without_a_poll_loop() {
+        for path in [None, Some(Path::new("clock-rearm-test"))] {
+            let (control, clock) = clock_for([super::super::Mode::Local; PROVIDERS.len()], path);
+            control.arm(Some(super::super::now() + 3600));
+            let reader = std::thread::spawn(move || matches!(clock.wait(Duration::from_secs(4)), Wake::Tick));
+            std::thread::sleep(Duration::from_millis(20));
+            let start = std::time::Instant::now();
+            control.arm(Some(super::super::now()));
+            assert!(reader.join().unwrap());
+            assert!(start.elapsed() < Duration::from_secs(2));
+        }
+    }
+
+    #[test]
     fn web_and_enabled_profiles_share_one_cancellable_wait() {
         let mut modes = [super::super::Mode::Local; PROVIDERS.len()];
         modes[Provider::Gemini as usize] = super::super::Mode::Profile;
@@ -268,7 +343,7 @@ mod tests {
         let base = prefix(Path::new(r"C:\Test\one\pixelperch.exe"));
         assert_eq!(base, prefix(Path::new(r"c:\test\ONE\PixelPerch.exe")));
         assert_ne!(base, prefix(Path::new(r"C:\Test\two\pixelperch.exe")));
-        let name = event(&format!("{base}.{}", std::process::id()), Provider::Grok, true);
+        let name = event(&format!("{base}.{}", std::process::id()), Provider::Codex, true);
         let listener = create(Some(&name)).unwrap();
         assert!(create(Some(&name)).is_none());
         let check = || unsafe { WaitForSingleObject(HANDLE(listener.as_raw_handle()), 0) };
@@ -278,8 +353,8 @@ mod tests {
         assert_eq!(check(), WAIT_TIMEOUT);
         drop(listener);
         assert!(!notify(&name));
-        assert_ne!(event(&base, Provider::Grok, true), event(&base, Provider::Grok, false));
-        assert_ne!(event(&base, Provider::Grok, true), event(&base, Provider::Gemini, true));
+        assert_ne!(event(&base, Provider::Codex, true), event(&base, Provider::Codex, false));
+        assert_ne!(event(&base, Provider::Codex, true), event(&base, Provider::Gemini, true));
     }
 
     #[test]
@@ -342,7 +417,7 @@ mod tests {
         assert!(w.try_recv().is_err() && a.try_recv().is_err());
         let show = |feed, id| notify(&interactive_event(&channel(&path, feed), id));
         assert!(!show(Feed::Profile, Provider::Gemini));
-        assert!(!show(Feed::Web, Provider::Grok));
+        assert!(!show(Feed::Web, Provider::Codex));
         assert!(show(Feed::Web, Provider::Gemini));
         assert_eq!(w.recv_timeout(wait).unwrap(), serde_json::json!({"provider":"gemini","show":true}));
         assert!(a.try_recv().is_err());
@@ -350,7 +425,7 @@ mod tests {
         assert_eq!(c.recv_timeout(wait).unwrap()["ready"], false);
         exit(&mut conflict);
         let ask = |target, id, force| notify(&event(&channel(&path, target), id, force));
-        assert!(!ask(Feed::Web, Provider::Grok, true));
+        assert!(!ask(Feed::Web, Provider::Codex, true));
         assert!(ask(Feed::Web, Provider::Claude, true));
         assert!(ask(Feed::Profile, Provider::Gemini, false));
         assert_eq!(w.recv_timeout(wait).unwrap(), serde_json::json!({"provider":"claude","force":true}));
