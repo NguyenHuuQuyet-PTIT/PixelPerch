@@ -15,17 +15,17 @@ Later dates include the day and month. A dash means the reading or reset
 time is unavailable. Only a reported zero is shown as **0%**. Pin either
 period, or open a service for its countdown and last update time.
 
-### Connect a browser in PixelPerch AI 1.10.0
+### Connect a browser in PixelPerch AI 1.11.0
 
 1. Choose **Web → a service → Connect and open guide**. This registers the
    local connection and opens the guide and extension folder. If already
    registered, choose **Open setup guide**. If all three browsers are linked
    to the same recognized older portable copy, choose **Move link here**
    to switch to the new folder. Load the new extension from this folder.
-2. Load the bundled extension **1.7.0** in Chrome, Edge or Brave. If upgrading
+2. Load the bundled extension **1.7.1** in Chrome, Edge or Brave. If upgrading
    in place, reload the extension. Choose **Web** in its popup, allow only
    the services you want and keep that browser profile open.
-3. Open the dashboard. App and Web refresh together in separate slots.
+3. Choose **App** or **Web** to switch views. Both refresh automatically.
    Returning to a supported home or usage page after sign-in can trigger
    a retry even with the dashboard closed. If the reading is missing,
    choose **Sync in browser** or **Sync** on a connected Web card. Sign in
@@ -38,7 +38,7 @@ checks. A connected site may still lack a clear percentage in English or
 Vietnamese. Choose **Connection → Open usage** to check the site or
 **Connection → Import usage → Paste** to review a reading manually.
 
-**Auto** prefers fresh local readings from Codex, Antigravity, Claude Desktop
+**App** automatically prefers fresh local readings from Codex, Antigravity, Claude Desktop
 or the optional Claude Code connector. If unavailable it can show the whole
 Web result with a **Web** label. Check the account in your browser. A Web
 reading belongs to that profile and may differ from your app account.
@@ -161,7 +161,7 @@ New in 1.4.2: **[Start, Search and Alt+Tab](#its-own-start-search-and-alttab)**.
 [File preview](#file-preview) · [Updates](#updates) · [Uninstall](#uninstall) ·
 [What goes online](#what-goes-online) · [Your data](#your-data) ·
 [Questions](#questions) · [Build it yourself](#build-it-yourself) · [Contributing](#contributing) ·
-[Sponsors](#sponsors) · [Licence](#licence)
+[Licence](#licence)
 
 ## Install
 
@@ -476,7 +476,6 @@ another folder, the installer uses `%LOCALAPPDATA%\Programs\PixelPerch AI\data`.
 | The links of the calendars you follow, always encrypted (their events are not kept) | `calendars.json` |
 | Where the files on the shelf are, not the files themselves | `shelf.json` |
 | How long each app was in front and in the background, for two weeks unless you choose longer (up to 2 years) | `screentime.json`, and `screentime-older.json` for all but the last two weeks |
-| On how many days you opened the island, to ask you once for a star on GitHub (the copy from the Store: for a rating there) | `rating.json` |
 
 Copies from password managers are encrypted, so only your Windows account can
 read them. You can also leave them out, in Settings. The copy from the Store
@@ -542,16 +541,6 @@ usually say no. Here is how it works:
    issues together. Small ones are checked and merged much sooner.
 4. Fill in the pull request template and follow
    [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Sponsors
-
-PixelPerch is free here and stays free. If you or your company want to help pay
-for the work, you can
-[sponsor it on GitHub](https://github.com/sponsors/Rover1218). If you
-want, your name (from $100 a month) or your logo (from $500 a month) goes here
-with a link while you sponsor.
-
-Sponsors don't decide what gets built: see [GOVERNANCE.md](GOVERNANCE.md).
 
 ## Licence
 

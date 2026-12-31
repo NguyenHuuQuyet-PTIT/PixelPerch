@@ -48,13 +48,10 @@ Bottom	아래쪽
 Brightness	밝기
 Built-in screen	내장 화면
 Click	클릭
-Click here to give it a star on GitHub	여기를 클릭해 GitHub에서 별을 눌러 주세요
-Click here to rate it in the Microsoft Store	여기를 클릭해 Microsoft Store에서 평가해 주세요
 Ctrl+Shift+Space	Ctrl+Shift+Space
 Cut	잘라내기
 Device Manager	장치 관리자
 Disk Management	디스크 관리
-Do you like PixelPerch?	PixelPerch가 마음에 드시나요?
 Empty Recycle Bin	휴지통 비우기
 Environment variables	환경 변수
 Group Policy	그룹 정책
@@ -780,7 +777,6 @@ When several apps have music, the island shows this one	여러 앱에서 음악�
 Which assistants the AI tab shows	AI 탭에 표시할 어시스턴트
 Pop up when Windows' banners are off	Windows 알림 배너를 꺼도 팝업 표시
 Turn off an app's banners in Windows to see it only here	아일랜드에서만 알림을 보려면 Windows에서 해당 앱의 알림 배너를 끄세요
-Support PixelPerch	PixelPerch 후원하기
 Start on the dock	독에 시작 단추
 Off: it opens a new window, as on Windows' taskbar	끄기: Windows 작업 표시줄처럼 새 창을 엽니다
 Off: the Windows key still opens Start	끄기: Windows 키로 계속 시작을 열 수 있습니다

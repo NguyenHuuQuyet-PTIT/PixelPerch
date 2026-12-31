@@ -48,13 +48,10 @@ Bottom	नीचे
 Brightness	चमक
 Built-in screen	बिल्ट-इन स्क्रीन
 Click	क्लिक करें
-Click here to give it a star on GitHub	GitHub पर इसे स्टार देने के लिए यहाँ क्लिक करें
-Click here to rate it in the Microsoft Store	Microsoft Store में रेटिंग देने के लिए यहाँ क्लिक करें
 Ctrl+Shift+Space	Ctrl+Shift+Space
 Cut	काटें
 Device Manager	डिवाइस मैनेजर
 Disk Management	डिस्क प्रबंधन
-Do you like PixelPerch?	क्या आपको PixelPerch पसंद है?
 Empty Recycle Bin	रीसायकल बिन खाली करें
 Environment variables	एनवायरनमेंट वैरिएबल
 Group Policy	समूह नीति
@@ -780,7 +777,6 @@ When several apps have music, the island shows this one	कई ऐप में 
 Which assistants the AI tab shows	AI टैब कौन से असिस्टेंट दिखाता है
 Pop up when Windows' banners are off	Windows के बैनर बंद होने पर भी सूचनाएँ दिखाएँ
 Turn off an app's banners in Windows to see it only here	सूचनाएँ सिर्फ़ आइलैंड पर देखने के लिए Windows में उस ऐप के बैनर बंद करें
-Support PixelPerch	PixelPerch का समर्थन करें
 Start on the dock	डॉक पर Start
 Off: it opens a new window, as on Windows' taskbar	बंद: Windows टास्कबार की तरह नई विंडो खुलती है
 Off: the Windows key still opens Start	बंद: Windows कुंजी से Start अब भी खुलता है

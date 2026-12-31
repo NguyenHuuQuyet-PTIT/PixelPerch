@@ -48,13 +48,10 @@ Bottom	Снизу
 Brightness	Яркость
 Built-in screen	Встроенный экран
 Click	Клик
-Click here to give it a star on GitHub	Нажмите здесь, чтобы поставить звезду на GitHub
-Click here to rate it in the Microsoft Store	Нажмите здесь, чтобы оценить в Microsoft Store
 Ctrl+Shift+Space	Ctrl+Shift+Пробел
 Cut	Вырезать
 Device Manager	Диспетчер устройств
 Disk Management	Управление дисками
-Do you like PixelPerch?	Вам нравится PixelPerch?
 Empty Recycle Bin	Очистить корзину
 Environment variables	Переменные среды
 Group Policy	Групповая политика
@@ -780,7 +777,6 @@ When several apps have music, the island shows this one	Если музыку в
 Which assistants the AI tab shows	Какие ассистенты показывает вкладка ИИ
 Pop up when Windows' banners are off	Показывать уведомления и без баннеров Windows
 Turn off an app's banners in Windows to see it only here	Отключите баннеры приложения в Windows, чтобы видеть уведомления только на острове
-Support PixelPerch	Поддержать PixelPerch
 Start on the dock	«Пуск» на доке
 Off: it opens a new window, as on Windows' taskbar	Выкл.: он открывает новое окно, как на панели задач Windows
 Off: the Windows key still opens Start	Выкл.: клавиша Windows по-прежнему открывает «Пуск»

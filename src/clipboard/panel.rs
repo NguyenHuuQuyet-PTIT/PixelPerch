@@ -217,7 +217,7 @@ impl ClipPanel {
             Captured::Text(t) if accept_text(&t) => ClipItem { kind: classify_text(&t), text: Some(t), ..self.item(id, ClipKind::Text) },
             Captured::Text(_) => return,
             Captured::Image(bytes) => {
-                let png = match imaging::to_png(&bytes) {
+                let png = match imaging::to_png(bytes) {
                     Ok(p) if p.len() <= MAX_IMAGE_BYTES => p,
                     Ok(_) => return,
                     Err(e) => {

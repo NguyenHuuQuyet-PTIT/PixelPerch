@@ -48,13 +48,10 @@ Bottom	Inferior
 Brightness	Brillo
 Built-in screen	Pantalla integrada
 Click	Hacer clic
-Click here to give it a star on GitHub	Haga clic aquí para darle una estrella en GitHub
-Click here to rate it in the Microsoft Store	Haga clic aquí para valorarlo en Microsoft Store
 Ctrl+Shift+Space	Ctrl+Mayús+Espacio
 Cut	Cortar
 Device Manager	Administrador de dispositivos
 Disk Management	Administración de discos
-Do you like PixelPerch?	¿Le gusta PixelPerch?
 Empty Recycle Bin	Vaciar Papelera de reciclaje
 Environment variables	Variables de entorno
 Group Policy	Directiva de grupo
@@ -780,7 +777,6 @@ When several apps have music, the island shows this one	Si varias apps reproduce
 Which assistants the AI tab shows	Qué asistentes muestra la pestaña IA
 Pop up when Windows' banners are off	Mostrar avisos aunque Windows no muestre banners
 Turn off an app's banners in Windows to see it only here	Desactiva los banners de la app en Windows para ver sus avisos solo en la isla
-Support PixelPerch	Apoyar PixelPerch
 Start on the dock	Inicio en el dock
 Off: it opens a new window, as on Windows' taskbar	Desactivado: abre una ventana nueva, como en la barra de tareas de Windows
 Off: the Windows key still opens Start	Desactivado: la tecla Windows sigue abriendo Inicio

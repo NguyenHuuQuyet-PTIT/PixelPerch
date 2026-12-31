@@ -84,11 +84,13 @@ pub struct Dashboard {
     timer: Option<super::listener::Stop>,
     pin_timer: Option<super::listener::Stop>,
     reset_seen: [[i64; PROVIDERS.len()]; 2],
+    retry_reset: [[bool; PROVIDERS.len()]; 2],
     pin_generation: u64,
     requested: [Option<Instant>; 2],
     forced: [[Option<Instant>; PROVIDERS.len()]; 2],
     pending: [[bool; PROVIDERS.len()]; 2],
-    // An unchanged local tool may still be running across a mode edit.
+    // An unchanged local tool may still be running across a mode edit or
+    // the transition from a collapsed pin to a full scheduled refresh.
     carried: [Option<u64>; PROVIDERS.len()],
     source_generation: [u64; 2],
 }
@@ -251,6 +253,7 @@ impl Dashboard {
                     self.reports[0][i] = None;
                     self.carried[i] = None;
                     self.reset_seen[0][i] = 0;
+                    self.retry_reset[0][i] = false;
                     self.forced[0][i] = None;
                 }
             }
@@ -285,8 +288,7 @@ impl Dashboard {
                 self.carried[i].get_or_insert(generation);
                 self.pending[0][i] = true;
             } else if self.imported[i].is_none() && (previous[i] != self.modes[i] || pending[i]) {
-                self.pending[0][i] = true;
-                refresh(tx, false, self.source_generation[0], Some(provider), self.modes, false);
+                self.refresh_one(tx, provider, false, false, now());
             }
         }
     }
@@ -414,8 +416,7 @@ impl Dashboard {
                         && self.forced[1][i].is_none_or(|at| at.elapsed().as_secs() >= 5)
                     {
                         self.forced[1][i] = Some(Instant::now());
-                        self.pending[1][i] = true;
-                        refresh(tx, true, self.source_generation[1], Some(id), self.modes, true);
+                        self.refresh_one(tx, id, true, true, now());
                     }
                 }
             }
@@ -431,7 +432,6 @@ impl Dashboard {
             let at = Instant::now();
             for p in PROVIDERS.into_iter().filter(|&p| selected(p)) {
                 self.forced[source][p as usize] = Some(at);
-                self.pending[source][p as usize] = true;
             }
             self.refresh_slots(tx, self.web, only, true);
             return;
@@ -453,11 +453,24 @@ impl Dashboard {
             let web = i == 1;
             if left == 0 {
                 if !web {
-                    self.carried.fill(None);
+                    let at = now();
+                    for p in PROVIDERS {
+                        let j = p as usize;
+                        // Don't launch a second CLI alongside a pin or
+                        // recent manual read. Bound this grace period in
+                        // case a thread failed to start or send its result.
+                        if self.pending[0][j] && self.modes[j].feed(false).is_none()
+                            && self.imported[j].is_none() && at.abs_diff(self.reset_seen[0][j]) < 60
+                        {
+                            self.carried[j].get_or_insert(self.source_generation[0]);
+                        } else {
+                            self.carried[j] = None;
+                        }
+                    }
                 }
                 self.source_generation[i] = next_generation();
                 self.requested[i] = Some(Instant::now());
-                self.pending[i] = self.slots(web);
+                self.pending[i] = self.carried.map(|generation| !web && generation.is_some());
                 self.refresh_slots(tx, web, None, manual && i == source);
             }
             first = first.min(if left > 0 {
@@ -523,11 +536,32 @@ impl Dashboard {
         PROVIDERS.map(|id| web || self.imported[id as usize].is_none())
     }
 
+    // A request only covers deadlines already reached when it starts.
+    // A response can arrive seconds later, on the other side of a reset.
+    fn begin_read(&mut self, provider: Provider, web: bool, at: i64) {
+        let (slot, i) = (web as usize, provider as usize);
+        self.pending[slot][i] = true;
+        self.reset_seen[slot][i] = at;
+        self.retry_reset[slot][i] = false;
+    }
+
+    fn refresh_one(&mut self, tx: &EventSender, provider: Provider, web: bool, manual: bool, at: i64) {
+        self.begin_read(provider, web, at);
+        refresh(tx, web, self.source_generation[web as usize], Some(provider), self.modes, manual);
+    }
+
     // A manual app import shadows its own provider. Avoid running an
     // invisible CLI or opening its usage page until the import is removed.
-    fn refresh_slots(&self, tx: &EventSender, web: bool, only: Option<Provider>, manual: bool) {
+    fn refresh_slots(&mut self, tx: &EventSender, web: bool, only: Option<Provider>, manual: bool) {
         let generation = self.source_generation[web as usize];
-        let enabled = self.slots(web);
+        let mut enabled = self.slots(web);
+        let at = now();
+        for p in PROVIDERS {
+            enabled[p as usize] &= web || self.carried[p as usize].is_none();
+            if enabled[p as usize] && only.is_none_or(|id| id == p) {
+                self.begin_read(p, web, at);
+            }
+        }
         if enabled.iter().all(|&v| v) {
             refresh(tx, web, generation, only, self.modes, manual);
         } else {
@@ -545,16 +579,26 @@ impl Dashboard {
         if !web && self.imported[i].is_some() {
             return None;
         }
+        if self.retry_reset[web as usize][i] {
+            return Some(self.reset_seen[web as usize][i]);
+        }
         let snapshot = self.source(provider, web)?.as_ref().ok()?;
         let after = self.reset_seen[web as usize][i].max(snapshot.at);
         snapshot.limits.iter().filter_map(|w| w.reset).filter(|&t| t > after).min()
     }
 
     fn arm_reset(&self) {
+        // Still wake to hide an expired value, even during a slow read.
+        // Once elapsed, let receive() rearm it instead of waking in a loop.
+        let at = now();
+        let deadline = |provider: Provider, web: bool| {
+            self.next_reset(provider, web)
+                .filter(|&t| t > at || !self.pending[web as usize][provider as usize])
+        };
         if let Some(timer) = &self.timer {
             let next = PROVIDERS
                 .iter()
-                .flat_map(|&p| [self.next_reset(p, false), self.next_reset(p, true)])
+                .flat_map(|&p| [deadline(p, false), deadline(p, true)])
                 .flatten()
                 .min();
             timer.arm(next);
@@ -564,7 +608,7 @@ impl Dashboard {
             let reset = if !pin.web && self.imported[pin.provider as usize].is_some() {
                 snapshot.and_then(|s| s.limits.iter().find(|w| w.minutes == pin.period && w.label == pin.group)?.reset)
             } else {
-                self.next_reset(pin.provider, pin.web)
+                deadline(pin.provider, pin.web)
             };
             timer.arm(ttl.into_iter().chain(reset).min());
         }
@@ -577,12 +621,8 @@ impl Dashboard {
             let i = provider as usize;
             for web in [false, true] {
                 let slot = web as usize;
-                if self.next_reset(provider, web).is_some_and(|t| t <= at) {
-                    self.reset_seen[slot][i] = at;
-                    if !self.pending[slot][i] {
-                        self.pending[slot][i] = true;
-                        refresh(tx, web, self.source_generation[slot], Some(provider), self.modes, false);
-                    }
+                if !self.pending[slot][i] && self.next_reset(provider, web).is_some_and(|t| t <= at) {
+                    self.refresh_one(tx, provider, web, false, at);
                 }
             }
         }
@@ -604,9 +644,16 @@ impl Dashboard {
                 self.pin_timer = None;
                 return true;
             }
-            self.reset_seen[web as usize][provider as usize] = now();
+            // Keep the read tied to the source, not the transient pin timer.
+            // Reopening the dashboard must not discard a running command.
+            let available = !self.pending[web as usize][provider as usize];
+            if available {
+                self.begin_read(provider, web, now());
+            }
             self.watch_pin(tx);
-            refresh(tx, web, self.pin_generation, Some(provider), self.modes, false);
+            if available {
+                refresh(tx, web, self.source_generation[web as usize], Some(provider), self.modes, false);
+            }
             return true;
         }
         false
@@ -635,7 +682,22 @@ impl Dashboard {
             if !r.web {
                 self.carried[r.provider as usize] = None;
             }
-            self.pending[r.web as usize][r.provider as usize] = false;
+            let (slot, i) = (r.web as usize, r.provider as usize);
+            let at = now();
+            if self.pending[slot][i] && let Some(reset) = self.next_reset(r.provider, r.web).filter(|&t| t <= at) {
+                // A pre-reset request may return a stale window, only its
+                // weekly sibling, or an error. Retry the missing window once.
+                let updated = r.result.as_ref().ok().filter(|s| s.at >= reset);
+                let missing = |w: &Limit| {
+                    w.reset.is_some_and(|time| (reset..=at).contains(&time))
+                        && !updated.is_some_and(|s| s.limits.iter().any(|v| {
+                            v.label == w.label && v.minutes == w.minutes && !s.expired(v, at)
+                        }))
+                };
+                let old = self.source(r.provider, r.web).and_then(|v| v.as_ref().ok());
+                self.retry_reset[slot][i] = old.is_some_and(|s| s.limits.iter().any(missing));
+            }
+            self.pending[slot][i] = false;
         }
         let cache = &mut self.reports[r.web as usize][r.provider as usize];
         // Once a named Usage pane closes, keep its reading for its real lifetime.
@@ -845,8 +907,7 @@ impl Dashboard {
                 {
                     self.replace_manual(p, None);
                     if self.timer.is_some() && !self.pending[0][p as usize] {
-                        self.pending[0][p as usize] = true;
-                        refresh(tx, false, self.source_generation[0], Some(p), self.modes, false);
+                        self.refresh_one(tx, p, false, false, now());
                     }
                 }
             }
@@ -874,7 +935,7 @@ impl Dashboard {
                         group: w.label.clone(),
                     };
                     self.pin = (self.pin.as_ref() != Some(&pin)).then_some(pin);
-                    if self.timer.is_none() || (!self.web && self.imported[provider as usize].is_some()) {
+                    if self.timer.is_none() {
                         self.watch_pin(tx);
                     }
                 }
@@ -1036,8 +1097,11 @@ impl Dashboard {
         let shift = width - 504. * k;
         let right = |offset: f32, w: f32| rect(x + shift + offset * k, y, w * k, 26.);
         p.round_rect(right(163., 110.), 10., tint(ink, 13));
-        switch(p, hits, right(163., 70.), tr("Auto"), Choice::Source(false), !self.web);
-        switch(p, hits, right(233., 40.), tr("Web"), Choice::Source(true), self.web);
+        // These switches select a view. Both feeds keep refreshing automatically.
+        let app = tr("App");
+        let app_width = if app.chars().count() > 6 { 70. } else { 55. };
+        switch(p, hits, right(163., app_width), app, Choice::Source(false), !self.web);
+        switch(p, hits, right(163. + app_width, 110. - app_width), tr("Web"), Choice::Source(true), self.web);
         if self.detail.is_none() {
             p.round_rect(right(279., 146.), 10., tint(ink, 13));
             switch(
@@ -2170,6 +2234,65 @@ mod tests {
     }
 
     #[test]
+    fn a_read_started_before_reset_is_retried_once_if_the_elapsed_window_is_still_missing() {
+        let id = Provider::Gemini;
+        let at = now();
+        let snapshot = |t, limits| Ok(Snapshot { at: t, limits });
+        let expired = || sample(300, 1., at);
+        let weekly = || sample(10080, 42., at + 600);
+        for (result, retry) in [
+            (snapshot(at, vec![expired(), weekly()]), true),
+            (snapshot(at, vec![weekly()]), true),
+            (Err(Failure::Timeout), true),
+            (snapshot(at, vec![sample(300, 96., at + 300), weekly()]), false),
+        ] {
+            let (tx, rx) = EventSender::new(Default::default());
+            let mut d = Dashboard { visible: true, ..Default::default() };
+            d.reports[0][3] = Some(snapshot(at - 40, vec![expired(), weekly()]));
+            d.begin_read(id, false, at - 2);
+            d.refresh_resets(&tx, at);
+            assert!(rx.try_recv().is_err(), "must not overlap a pending read");
+            let report = Report { provider: id, web: false, generation: 0, result };
+            assert!(d.receive(&report));
+            d.refresh_resets(&tx, at);
+            assert_eq!(rx.try_iter().count(), if retry { 1 } else { 0 });
+            assert!(d.receive(&report));
+            d.refresh_resets(&tx, at + 1);
+            assert!(rx.try_recv().is_err(), "a stale service cannot create a loop");
+        }
+    }
+
+    #[test]
+    fn reopening_does_not_lose_a_reset_read_started_by_a_pin() {
+        let (tx, rx) = EventSender::new(Default::default());
+        let id = Provider::Gemini;
+        let mut d = Dashboard {
+            visible: true,
+            requested: [Some(Instant::now()); 2],
+            source_generation: [next_generation(), next_generation()],
+            ..Default::default()
+        };
+        d.reports[0][3] = Some(Ok(Snapshot::new(vec![sample(300, 4., now() + 60)])));
+        d.choose(Choice::Pin(id, 0), &tx);
+        assert!(d.wake(d.pin_generation, &tx));
+        let AppEvent::AiQuota(mut report) = rx.try_recv().unwrap() else { panic!("expected a pin read") };
+        assert_eq!(report.generation, d.source_generation[0]);
+        // The rest of the app sources are also due. Use test browser
+        // slots so no real CLI is invoked outside the pinned local source.
+        d.modes[..3].fill(Mode::Profile);
+        d.requested[0] = Some(Instant::now() - Duration::from_secs(91));
+        d.open(&tx);
+        assert!(d.pin_timer.is_none());
+        assert_ne!(d.source_generation[0], report.generation);
+        assert_eq!(d.carried[3], Some(report.generation));
+        assert!(!rx.try_iter().any(|e| matches!(e, AppEvent::AiQuota(Report { provider: Provider::Gemini, web: false, .. }))));
+        report.result = Ok(Snapshot::new(vec![sample(300, 99., now() + 1800)]));
+        assert!(d.receive(&report));
+        assert_eq!(d.indicator().unwrap().badge.as_deref(), Some("GM 99%"));
+        assert!(!d.pending[0][3]);
+    }
+
+    #[test]
     fn switching_sources_reuses_recent_requests_and_stops_when_closed() {
         let mut d = Dashboard {
             visible: true,
@@ -2309,6 +2432,17 @@ mod tests {
                 shot::take("quota-sizing", w as u32, h as u32, |p| {
                     d.draw(p, rect(0., 0., w, h), &mut hits, &mut Brands::default());
                 });
+                let views: Vec<_> = hits.iter().filter_map(|hit| match hit.action {
+                    Action::Quota(Choice::Source(web)) => Some((web, hit.rect)),
+                    _ => None,
+                }).collect();
+                assert_eq!(views.len(), 2);
+                assert!(!views[0].0 && views[1].0);
+                assert!(views[0].1.x + views[0].1.w <= views[1].1.x + 0.01);
+                for (web, r) in views {
+                    let hit = crate::ui::hit::hit_test(&hits, r.x + r.w / 2., r.y + r.h / 2.).unwrap();
+                    assert!(matches!(hit.action, Action::Quota(Choice::Source(v)) if v == web));
+                }
                 let cards: Vec<_> = hits
                     .iter()
                     .filter(|hit| matches!(hit.action, Action::Quota(Choice::Details(_))))

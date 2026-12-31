@@ -54,12 +54,6 @@ Problems are reported in private, as [SECURITY.md](SECURITY.md) explains. The
 maintainer checks the report, fixes it and releases the fix. The report can then
 be made public, with credit to the person who found it if they'd like.
 
-## Money
-
-The version on GitHub is free and stays free. The Microsoft Store's copy costs a
-small one-time price and has the same features. Sponsors help pay for the work;
-they don't decide what gets built or merged.
-
 ## Behaviour
 
 Everyone follows the [code of conduct](CODE_OF_CONDUCT.md). The maintainer looks

@@ -23,7 +23,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{HSTRING, Result, w};
 
-use crate::calendar::dates::Day;
 use crate::i18n::{tr, trf};
 use crate::config::{self, ClockDate, Config, ConfigHolder, Dodge, FollowMode};
 use crate::events::{
@@ -43,7 +42,6 @@ use crate::setup::identity::Outcome;
 use crate::popups::{self as popup, PopupKind, PopupQueue};
 use crate::preview::{Preview, Signal};
 use crate::presence::{HoverDwell, Presence, ToggleDecision, catch_zone, closed_click_through, hover_zone, opens_on_hover, presence, rest_size_for, should_pin_lyrics, toggle_action, unseen};
-use crate::rating::{self, Rating};
 use crate::render::device::{NEXT_REST_MS, RESTS, RenderDevice};
 use crate::render::island::IslandVisual;
 use crate::search::panel::SearchAction;
@@ -247,8 +245,6 @@ pub struct App {
     popups: PopupQueue,
     /// Popups that wait until the island can show them.
     waiting: Vec<PopupKind>,
-    /// Counts the days until the Store's copy asks for a rating.
-    rating: Rating,
     audio: Option<AudioWatch>,
     bluetooth: Option<BluetoothWatch>,
     /// Wi-Fi networks joined and left, while their popup is on (#74).
@@ -602,11 +598,6 @@ fn app_of_popup(popup: Option<&PopupKind>) -> Option<(&str, &str)> {
     }
 }
 
-/// Whether a click on `popup` does something; other popups let it through.
-fn takes_click(popup: Option<&PopupKind>) -> bool {
-    app_of_popup(popup).is_some() || popup == Some(&PopupKind::Rate)
-}
-
 fn panel_ids(cfg: &Config) -> Vec<PanelId> {
     // The dock's battery opens Windows' quick settings instead.
     let windows_quick = cfg.taskbar.enabled && cfg.taskbar.battery == crate::config::BatteryOpens::Windows;
@@ -737,7 +728,6 @@ impl App {
             text_cursor: Default::default(),
             popups: PopupQueue::default(),
             waiting: Vec::new(),
-            rating: Rating::new(),
             audio: None,
             bluetooth: None,
             wifi: None,
@@ -1279,7 +1269,7 @@ impl App {
     /// Whether a click on the closed island or the popup does something.
     fn takes_clicks(&mut self) -> bool {
         if self.size.is_popup() {
-            takes_click(self.current_popup(Self::now_ms()))
+            app_of_popup(self.current_popup(Self::now_ms())).is_some()
         } else {
             !closed_click_through(self.cfg.current.island.open_on, false, self.idle_hidden())
         }
@@ -1702,9 +1692,6 @@ impl App {
             self.dwell = HoverDwell::default();
         }
         self.rest_later();
-        if self.rating.used_on(Day::today().number()) {
-            self.waiting.push(PopupKind::Rate);
-        }
     }
 
     fn rest_later(&mut self) {
@@ -2330,9 +2317,7 @@ impl App {
             let on = self.target_rect.contains(pt.x, pt.y);
             overlay::set_click_through(self.hwnd(), !(on && self.takes_clicks()));
         }
-        // The pointer on its way to click the question doesn't open the island over it.
-        let asking = self.popups.current(now) == Some(&PopupKind::Rate);
-        if !asking && opens_on_hover(self.cfg.current.island.open_on) && self.dwell.update(inside, now, delay) {
+        if opens_on_hover(self.cfg.current.island.open_on) && self.dwell.update(inside, now, delay) {
             self.open_from_closed();
             return;
         }
@@ -3012,12 +2997,9 @@ impl App {
             }
             WM_LBUTTONUP if self.size.is_popup() => {
                 let popup = self.current_popup(Self::now_ms());
-                if takes_click(popup) {
-                    match app_of_popup(popup) {
-                        // Checked and opened as a shell item, never as a command line.
-                        Some((id, name)) => crate::search::running::go_to(id, name),
-                        None => crate::controls::system::open(rating::PAGE),
-                    }
+                if let Some((id, name)) = app_of_popup(popup) {
+                    // Checked and opened as a shell item, never as a command line.
+                    crate::search::running::go_to(id, name);
                     self.waiting.extend(self.popups.clear());
                     unsafe {
                         let _ = KillTimer(Some(self.hwnd()), TIMER_POPUP);
@@ -3772,16 +3754,9 @@ mod tests {
         assert_eq!(app_of_popup(Some(&notice("com.squirrel.Discord.Discord"))), Some(("com.squirrel.Discord.Discord", "App")));
         assert_eq!(app_of_popup(Some(&notice(""))), None, "nothing known to open");
         assert_eq!(app_of_popup(Some(&PopupKind::Error("x".into()))), None);
+        assert_eq!(app_of_popup(Some(&PopupKind::Caps(true))), None);
+        assert_eq!(app_of_popup(Some(&PopupKind::Reminder { what: "Meeting".into(), when: "10:00".into() })), None);
         assert_eq!(app_of_popup(None), None);
-    }
-
-    #[test]
-    fn only_a_known_app_and_the_rating_question_take_a_click() {
-        assert!(takes_click(Some(&PopupKind::Rate)));
-        assert!(takes_click(Some(&notice("a.b"))));
-        assert!(!takes_click(Some(&notice(""))));
-        assert!(!takes_click(Some(&PopupKind::Caps(true))));
-        assert!(!takes_click(None));
     }
 
     #[test]

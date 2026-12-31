@@ -4,6 +4,40 @@ What changed in each version of PixelPerch, newest first: the notes of each rele
 
 The setup and portable links in every entry download the [latest PixelPerch AI release](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest). Notes through 1.4.2 describe the [original PixelPerch project](https://github.com/Rover1218/PixelPerch).
 
+# 1.11.0 (2026-12-31)
+
+**PixelPerch AI 1.11.0** giữ hai thẻ **App** và **Web** cho GPT · Codex, Claude, Antigravity và Gemini Apps. Cả hai thẻ tự cập nhật. Chọn thẻ để xem nguồn bạn quan tâm.
+
+## Which file do I need?
+
+| Máy Windows | Bản cài đặt | Bản chạy trực tiếp |
+|---|---|---|
+| Intel hoặc AMD x64 | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) |
+| ARM64, gồm Snapdragon | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip) |
+
+- Windows 10 phiên bản 2004 trở lên hoặc Windows 11. Nếu dùng bản ZIP, giải nén toàn bộ vào thư mục mới rồi chạy `pixelperch.exe`.
+- Thoát bản gốc trước khi mở PixelPerch AI. Trình cài tạo thư mục và lối tắt riêng. Hai bản dùng chung cơ chế nhận thông báo của Windows. Nếu bản gốc đang giữ quyền này, bản AI sẽ giữ nguyên đăng ký của bản gốc.
+- Các tệp `update.json` và `update-arm64.json` dành cho trình cập nhật. Bản fork dùng khóa ký cập nhật riêng. Các tệp EXE chưa được ký Authenticode.
+
+## Hạn mức và giờ đặt lại
+
+- **App** ưu tiên số còn hạn từ máy. Nếu nguồn cục bộ chưa có số hợp lệ, thẻ có thể hiện kết quả trình duyệt với nhãn **Web**. Hai tài khoản có thể khác nhau. Kỳ đã ghim giữ nguyên nguồn.
+- Khi đang xem hoặc ghim, ứng dụng yêu cầu cập nhật ở mốc đặt lại mà dịch vụ cung cấp. Nếu lượt đọc trước kéo dài qua mốc đó và trả số cũ, ứng dụng thử lại một lần. Thời gian phản hồi phụ thuộc dịch vụ và kết nối. Ứng dụng không tự điền 100% khi chưa có kết quả.
+- Khi dán ảnh lớn từ bảng tạm, PixelPerch giải mã trực tiếp vào vùng nhớ đích, giữ kích thước và dữ liệu điểm ảnh. Các ảnh PNG đã có sẵn được dùng lại. Giữ nguyên 110 chủ đề và ba kiểu hiển thị hạn mức.
+- Cài đặt gọn hơn. Ứng dụng bỏ lời nhắc sau bảy ngày và ngừng đếm số ngày mở thanh.
+
+![Hai thẻ App và Web, dữ liệu minh họa](https://raw.githubusercontent.com/NguyenHuuQuyet-PTIT/PixelPerch/v1.11.0/docs/pictures/ai-quota-both.png)
+
+## Kết nối trình duyệt
+
+1. Chọn **AI → Hạn mức AI → Web → thẻ dịch vụ**. Nếu đổi thư mục chạy, chọn **Chuyển kết nối sang đây** khi được hỏi.
+2. Nạp lại tiện ích **1.7.1** trong Chrome, Edge hoặc Brave. Nếu đổi thư mục, gỡ tiện ích cũ rồi tải thư mục `extensions\ai-quota` mới.
+3. Chọn **Web → Bật cả 4** hoặc chỉ bật dịch vụ cần dùng. Cấp quyền trang, đăng nhập và giữ trình duyệt mở. Khi thiếu số, bấm **Đồng bộ** rồi mở bảng hạn mức trong tab được đưa tới. Trang cần hiển thị kỳ và phần trăm rõ ràng.
+
+![Tiện ích với dữ liệu minh họa](https://raw.githubusercontent.com/NguyenHuuQuyet-PTIT/PixelPerch/v1.11.0/docs/pictures/ai-extension.png)
+
+[Hướng dẫn tiếng Việt](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/blob/v1.11.0/docs/AI-QUOTA.vi.md) · [Quyền riêng tư](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/blob/v1.11.0/PRIVACY.md)
+
 # 1.10.0 (2026-12-31)
 
 **PixelPerch AI 1.10.0** tự theo dõi GPT · Codex, Claude, Antigravity và Gemini Apps. Đã bỏ theo dõi hạn mức Grok. Lối tắt mở trợ lý vẫn có trong trình khởi chạy. Giữ 110 chủ đề và ba kiểu hiển thị hạn mức.
@@ -288,7 +322,6 @@ Chọn **Mới** rồi dùng mũi tên để duyệt từng trang, rê chuột �
 - **Screen time by month and year**: a month is a calendar, a year has a bar for each month, and you see how much more or less it was than the one before. It is kept for 2 weeks as until now, or longer if you choose so in Settings, Tabs, "Keep screen time". Thanks @Omer-Gever (#407)
 - **The clock beside the song**: with the title or lyrics on the closed island, turn on "Clock while music plays" in Settings, Music, and the time stays at the end. Thanks @JAnoxill (#409)
 - **Sums with a decimal comma** in Search: `1,5*2` gives 3. Thanks @MSelcukAkbas (#381)
-- **One small question:** after you have used the island on seven days, PixelPerch asks once if you like it, and never again. A click opens its page on GitHub for a star, or in the copy from the Microsoft Store, the rating there.
 
 ## Security
 - **The dock ignores fake "a window is minimising" messages.** Another program on your PC could send one to make the dock crash or change its memory. Thanks @SWAN-HTET-NAING for reporting it privately ([GHSA-grp4-h77j-fgxm](https://github.com/Rover1218/PixelPerch/security/advisories/GHSA-grp4-h77j-fgxm))
@@ -579,7 +612,6 @@ New:
 - **Vietnamese** (thanks, nguyendangphiks95-web) and **Turkish** (#22, #32).
 - **A portable zip** with each release, for running without installing (#31).
 - **A "Mono" grey theme** and a Windows-blue Start option.
-- **Support PixelPerch**: if you'd like to buy me a coffee, there's a link at the bottom of Settings. ❤️
 
 Fixes:
 

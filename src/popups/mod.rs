@@ -32,9 +32,6 @@ pub enum PopupKind {
     Reminder { what: String, when: String },
     /// `aumid`: the app it came from, opened by a click (empty: unknown).
     Notification { app: String, title: String, body: String, aumid: String },
-    /// Asks once for a rating in the Store, or a star on GitHub; a click opens
-    /// the page for it (`rating.rs`).
-    Rate,
     /// Something the Tools tab has done (or couldn't do).
     Note { glyph: char, title: String, detail: String },
 }
@@ -50,7 +47,7 @@ impl PopupKind {
         match self {
             PopupKind::Error(_) => ERROR_MS,
             PopupKind::Timer { .. } => TIMER_MS,
-            PopupKind::Reminder { .. } | PopupKind::Rate => REMINDER_MS,
+            PopupKind::Reminder { .. } => REMINDER_MS,
             PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } => LONG_MS,
             _ => configured,
         }
@@ -60,7 +57,7 @@ impl PopupKind {
     pub fn size(&self) -> SizeClass {
         match self {
             PopupKind::Volume { .. } | PopupKind::Brightness(_) | PopupKind::Mic(_) | PopupKind::Caps(_) => SizeClass::Level,
-            PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Error(_) | PopupKind::Timer { .. } | PopupKind::Reminder { .. } | PopupKind::Notification { .. } | PopupKind::Rate | PopupKind::Note { .. } => {
+            PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Error(_) | PopupKind::Timer { .. } | PopupKind::Reminder { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } => {
                 SizeClass::Popup
             },
         }
@@ -73,7 +70,7 @@ impl PopupKind {
 
     /// Waits until it can be seen, when the island is hidden or open.
     pub fn can_wait(&self) -> bool {
-        matches!(self, PopupKind::Reminder { .. } | PopupKind::Rate)
+        matches!(self, PopupKind::Reminder { .. })
     }
 
     /// `other` takes its place; two reminders both show.
@@ -111,12 +108,12 @@ impl PopupQueue {
         }
     }
 
-    /// The popup to show at `now_ms`, advancing past expired ones.
-    pub fn current(&mut self, now_ms: u64) -> Option<&PopupKind> {
+    #[cfg(test)]
+    fn current(&mut self, now_ms: u64) -> Option<&PopupKind> {
         self.current_allowed(now_ms, |_| true)
     }
 
-    /// As `current`, but checks `allow` before a waiting popup starts showing:
+    /// Skip expired popups and check `allow` before a waiting popup starts showing.
     /// Do Not Disturb may have come on while a notification waited. One dropped
     /// takes none of the time of the next. Already-showing popups are not
     /// re-checked on every redraw frame.
@@ -133,7 +130,7 @@ impl PopupQueue {
         self.showing()
     }
 
-    /// The popup that shows, as `current` last left it.
+    /// The popup that shows, as `current_allowed` last left it.
     pub fn showing(&self) -> Option<&PopupKind> {
         self.showing.as_ref().map(|(k, _)| k)
     }
@@ -213,10 +210,6 @@ pub fn popup_content(k: &PopupKind) -> PopupContent {
         PopupKind::Notification { app, title, body, .. } => {
             let (head, line) = notification_lines(app, title, body);
             ('\u{EA8F}', head, line, None)
-        }
-        PopupKind::Rate => {
-            let ask = if crate::store::STORE { tr("Click here to rate it in the Microsoft Store") } else { tr("Click here to give it a star on GitHub") };
-            ('\u{E734}', tr("Do you like PixelPerch?").into(), ask.into(), None)
         }
         PopupKind::Note { glyph, title, detail } => (*glyph, title.clone(), detail.clone(), None),
     };
@@ -368,36 +361,6 @@ mod tests {
         q.push(r("next"), 0, 1000);
         assert_eq!(q.clear(), [r("next")]);
         assert_eq!(q.current(0), None);
-    }
-
-    #[test]
-    fn the_rating_question_waits_until_it_can_be_seen_and_stays_long_enough_to_click() {
-        let mut q = PopupQueue::default();
-        q.push(PopupKind::Caps(true), 0, 1000);
-        q.push(PopupKind::Rate, 0, 1000);
-        assert_eq!(q.clear(), [PopupKind::Rate]);
-        q.push(PopupKind::Rate, 0, 1000);
-        assert_eq!(q.current(REMINDER_MS - 1), Some(&PopupKind::Rate));
-        assert_eq!(q.current(REMINDER_MS + 1), None);
-        assert_eq!(PopupKind::Rate.size(), SizeClass::Popup);
-    }
-
-    /// Run alone with NP_SHOTS set: it changes the app's language.
-    #[test]
-    #[ignore = "pictures to look at"]
-    fn picture_the_rating_question_in_every_language() {
-        use crate::i18n::{Lang, set};
-        const H: f32 = 64.0;
-        let rows = Lang::ALL.len() as f32 / 2.0;
-        crate::ui::painter::shot::take("popup-rate", 780, (rows * H) as u32, |p| {
-            for (i, lang) in Lang::ALL.into_iter().enumerate() {
-                set(lang);
-                let r = RectF { x: (i % 2) as f32 * 390.0 + 5.0, y: (i / 2) as f32 * H + 2.0, w: 380.0, h: 60.0 };
-                p.round_rect(r, 28.0, Rgba(0, 0, 0, 0xFF));
-                draw(p, r, &PopupKind::Rate);
-            }
-        });
-        set(Lang::En);
     }
 
     #[test]

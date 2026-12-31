@@ -48,13 +48,10 @@ Bottom	底部
 Brightness	亮度
 Built-in screen	内置屏幕
 Click	点击
-Click here to give it a star on GitHub	点击此处，在 GitHub 上点个星
-Click here to rate it in the Microsoft Store	点击此处，在 Microsoft Store 中评分
 Ctrl+Shift+Space	Ctrl+Shift+Space
 Cut	剪切
 Device Manager	设备管理器
 Disk Management	磁盘管理
-Do you like PixelPerch?	喜欢 PixelPerch 吗？
 Empty Recycle Bin	清空回收站
 Environment variables	环境变量
 Group Policy	组策略
@@ -780,7 +777,6 @@ When several apps have music, the island shows this one	多个应用同时播放
 Which assistants the AI tab shows	AI 标签页显示哪些助手
 Pop up when Windows' banners are off	关闭 Windows 通知横幅后仍弹出提醒
 Turn off an app's banners in Windows to see it only here	在 Windows 中关闭该应用的通知横幅，即可只在灵动岛查看提醒
-Support PixelPerch	支持 PixelPerch
 Start on the dock	在程序坞上显示“开始”
 Off: it opens a new window, as on Windows' taskbar	关闭：像 Windows 任务栏一样打开新窗口
 Off: the Windows key still opens Start	关闭：仍可用 Windows 键打开“开始”

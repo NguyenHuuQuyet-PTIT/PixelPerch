@@ -1,6 +1,6 @@
 # PixelPerch · AI quota
 
-Optional Manifest V3 companion **1.7.0** for [PixelPerch AI](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest) **1.10.0** on Windows. Supports
+Optional Manifest V3 companion **1.7.1** for [PixelPerch AI](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest) **1.11.0** on Windows. Supports
 ChatGPT / Codex, Claude, Antigravity and Gemini Apps.
 The interface follows the browser language (Vietnamese or English).
 [Hướng dẫn có ảnh](../../docs/AI-QUOTA.vi.md)
@@ -32,7 +32,7 @@ The interface follows the browser language (Vietnamese or English).
 
 ## Automatic readings
 
-Auto prefers a fresh local reading. If one is unavailable, it can show a
+**App** automatically prefers a fresh local reading. If one is unavailable, it can show a
 labelled Web result for the browser account. No setup beyond the initial
 site permission and sign-in is needed for supported pages. An open panel
 or pin requests new data at the reported reset. An expired percentage stays

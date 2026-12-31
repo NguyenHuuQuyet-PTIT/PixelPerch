@@ -11,7 +11,7 @@ use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
 use windows::core::Result;
 
-use crate::clipboard::watch::dib_from_bgra;
+use crate::clipboard::watch::dib_header;
 
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
 
@@ -20,12 +20,12 @@ pub fn is_png(bytes: &[u8]) -> bool {
 }
 
 /// PNG bytes for an encoded image (returned as-is when already PNG).
-pub fn to_png(bytes: &[u8]) -> Result<Vec<u8>> {
-    if is_png(bytes) {
-        return Ok(bytes.to_vec());
+pub fn to_png(bytes: Vec<u8>) -> Result<Vec<u8>> {
+    if is_png(&bytes) {
+        return Ok(bytes);
     }
     unsafe {
-        let (wic, frame) = decode(bytes)?;
+        let (wic, frame) = decode(&bytes)?;
         let stream = CreateStreamOnHGlobal(Default::default(), true)?;
         let encoder = wic.CreateEncoder(&GUID_ContainerFormatPng, std::ptr::null())?;
         encoder.Initialize(&stream, WICBitmapEncoderNoCache)?;
@@ -76,9 +76,21 @@ pub fn png_to_dib(png: &[u8]) -> Result<Vec<u8>> {
         frame.GetSize(&mut w, &mut h)?;
         let conv = wic.CreateFormatConverter()?;
         conv.Initialize(&frame, &GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, None, 0.0, WICBitmapPaletteTypeMedianCut)?;
-        let mut px = vec![0u8; (w * h * 4) as usize];
-        conv.CopyPixels(std::ptr::null(), w * 4, &mut px)?;
-        Ok(dib_from_bgra(w, h, &px))
+        // Decode straight into the DIB and flip its rows in place. A second
+        // full BGRA buffer for a 3840 x 2160 picture would cost 31.6 MiB.
+        let stride = w.checked_mul(4).ok_or_else(windows::core::Error::empty)?;
+        let bytes = stride.checked_mul(h).filter(|&n| n != 0).ok_or_else(windows::core::Error::empty)? as usize;
+        let mut dib = dib_header(w, h, bytes);
+        let header = dib.len();
+        dib.resize(header + bytes, 0);
+        let rows = &mut dib[header..];
+        conv.CopyPixels(std::ptr::null(), stride, rows)?;
+        let stride = stride as usize;
+        let (top, bottom) = rows.split_at_mut(h as usize / 2 * stride);
+        for (a, b) in top.chunks_exact_mut(stride).zip(bottom.rchunks_exact_mut(stride)) {
+            a.swap_with_slice(b);
+        }
+        Ok(dib)
     }
 }
 
@@ -99,7 +111,7 @@ mod tests {
         // 2x1: red then green, opaque (BGRA).
         let px = [0, 0, 255, 255, 0, 255, 0, 255];
         let bmp = bmp_from_dib(&dib_from_bgra(2, 1, &px)).unwrap();
-        let png = to_png(&bmp).unwrap();
+        let png = to_png(bmp).unwrap();
         assert!(is_png(&png));
         let dib = png_to_dib(&png).unwrap();
         assert_eq!(dib, dib_from_bgra(2, 1, &px));
@@ -108,13 +120,36 @@ mod tests {
     #[test]
     fn png_input_is_kept_as_is() {
         com();
-        let png = to_png(&bmp_from_dib(&dib_from_bgra(1, 1, &[9, 8, 7, 255])).unwrap()).unwrap();
-        assert_eq!(to_png(&png).unwrap(), png);
+        let png = to_png(bmp_from_dib(&dib_from_bgra(1, 1, &[9, 8, 7, 255])).unwrap()).unwrap();
+        let original = png.clone();
+        let buffer = png.as_ptr();
+        let stored = to_png(png).unwrap();
+        assert_eq!(stored.as_ptr(), buffer);
+        assert_eq!(stored, original);
+    }
+
+    #[test]
+    fn decoding_into_the_dib_preserves_every_row_and_alpha() {
+        use crate::render::picture;
+        com();
+        let wic = picture::factory().unwrap();
+        for (w, h) in [(3, 1), (5, 4), (13, 7), (257, 122)] {
+            let mut px = Vec::new();
+            for i in 0..w * h {
+                if i % 7 == 0 {
+                    px.extend_from_slice(&[0, 0, 0, 128]);
+                } else {
+                    px.extend_from_slice(&[i as u8, (i / w) as u8, (i % w) as u8, 255]);
+                }
+            }
+            let png = picture::encode(&wic, w, h, &px, picture::Format::Png).unwrap();
+            assert_eq!(png_to_dib(&png).unwrap(), dib_from_bgra(w, h, &px));
+        }
     }
 
     #[test]
     fn garbage_is_an_error() {
         com();
-        assert!(to_png(b"not an image").is_err());
+        assert!(to_png(b"not an image".to_vec()).is_err());
     }
 }

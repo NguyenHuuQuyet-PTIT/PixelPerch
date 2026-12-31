@@ -75,7 +75,14 @@ async function doJob(id, force, gen) {
   const key = 'status-' + id;
   const previous = recent.get(id);
   if (!current() || !due(previous, force, now())) return;
-  const outcome = await collect(chrome, id, current, undefined, target, previous?.route);
+  const started = now();
+  let outcome = await collect(chrome, id, current, undefined, target, previous?.route);
+  // A quota can expire while the snapshot is on its way to the native
+  // host. The desktop request at the boundary is coalesced with this job.
+  // Give it one fresh read, even if the first reply arrived after reset.
+  if (current() && outcome.state === 'ok' && started < outcome.reset && outcome.reset <= now()) {
+    outcome = await collect(chrome, id, current, undefined, target, outcome.route);
+  }
   if (current() && ['login', 'unreadable', 'error'].includes(outcome.state) && await allowed(chrome, id) && current()) {
     // Only a small, fixed error code crosses the native channel. Never send
     // a redirect address, browser message, tab title or captured page text.

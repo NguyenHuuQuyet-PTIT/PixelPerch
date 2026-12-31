@@ -48,13 +48,10 @@ Bottom	下
 Brightness	明るさ
 Built-in screen	内蔵ディスプレイ
 Click	クリック
-Click here to give it a star on GitHub	ここをクリックして GitHub でスターを付ける
-Click here to rate it in the Microsoft Store	ここをクリックして Microsoft Store で評価
 Ctrl+Shift+Space	Ctrl+Shift+Space
 Cut	切り取り
 Device Manager	デバイス マネージャー
 Disk Management	ディスクの管理
-Do you like PixelPerch?	PixelPerch を気に入っていただけましたか?
 Empty Recycle Bin	ごみ箱を空にする
 Environment variables	環境変数
 Group Policy	グループ ポリシー
@@ -780,7 +777,6 @@ When several apps have music, the island shows this one	複数のアプリで音
 Which assistants the AI tab shows	AI タブに表示するアシスタント
 Pop up when Windows' banners are off	Windows の通知バナーがオフでもポップアップを表示
 Turn off an app's banners in Windows to see it only here	通知をアイランドだけに表示するには、Windows でそのアプリの通知バナーをオフにします
-Support PixelPerch	PixelPerch を支援
 Start on the dock	ドックにスタート
 Off: it opens a new window, as on Windows' taskbar	オフ: Windows のタスクバーのように新しいウィンドウを開きます
 Off: the Windows key still opens Start	オフ: Windows キーでスタートは引き続き開きます

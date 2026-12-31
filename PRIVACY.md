@@ -3,7 +3,7 @@
 ## AI quota in this fork
 
 The **AI → AI quota** dashboard checks local and connected Web sources.
-Auto shows a labelled Web result if a fresh local result is missing. It
+The App view shows a labelled Web result if a fresh local result is missing. It
 does not infer that the two accounts are the same. Local checks run
 while the panel is visible (normally every 90 seconds) or for a session pin
 (every three minutes while hidden). Codex and Antigravity can contact OpenAI
@@ -101,7 +101,6 @@ PC.
 | Files you put on the shelf | to drag them out again | only where they are, not the files |
 | Screenshots you take, wallpapers you pick | to show and use them | until you delete them |
 | The last things you opened from Search, and from the dock's own Start and Search if you use them | to offer them again | the last 10 of each |
-| On how many days you opened the island | to ask you once for a star on GitHub, or in the copy from the Microsoft Store for a rating there | the number, the last day, and that it has asked |
 
 All of it is in the app's own data folder on your PC, and so are your settings,
 with the place you typed for the weather.

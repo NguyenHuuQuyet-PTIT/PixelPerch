@@ -48,13 +48,10 @@ Bottom	Bas
 Brightness	Luminosité
 Built-in screen	Écran intégré
 Click	Cliquer
-Click here to give it a star on GitHub	Cliquez ici pour lui donner une étoile sur GitHub
-Click here to rate it in the Microsoft Store	Cliquez ici pour l'évaluer dans le Microsoft Store
 Ctrl+Shift+Space	Ctrl+Maj+Espace
 Cut	Couper
 Device Manager	Gestionnaire de périphériques
 Disk Management	Gestion des disques
-Do you like PixelPerch?	Vous aimez PixelPerch ?
 Empty Recycle Bin	Vider la Corbeille
 Environment variables	Variables d’environnement
 Group Policy	Stratégie de groupe
@@ -780,7 +777,6 @@ When several apps have music, the island shows this one	Si plusieurs application
 Which assistants the AI tab shows	Les assistants que montre l'onglet IA
 Pop up when Windows' banners are off	Afficher les alertes même sans bannière Windows
 Turn off an app's banners in Windows to see it only here	Désactivez les bannières de l’application dans Windows pour voir ses alertes uniquement dans l’îlot
-Support PixelPerch	Soutenir PixelPerch
 Start on the dock	Démarrer sur le dock
 Off: it opens a new window, as on Windows' taskbar	Désactivé : il ouvre une nouvelle fenêtre, comme sur la barre des tâches de Windows
 Off: the Windows key still opens Start	Désactivé : la touche Windows ouvre toujours Démarrer

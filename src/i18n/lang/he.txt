@@ -80,8 +80,6 @@ Clear all?	לנקות הכול?
 Clear sky	שמיים בהירים
 Clear unpinned?	לנקות את מה שלא הוצמד?
 Clear?	לנקות?
-Click here to give it a star on GitHub	לחצו כאן כדי לתת לו כוכב ב-GitHub
-Click here to rate it in the Microsoft Store	לחצו כאן כדי לדרג ב-Microsoft Store
 Click one to show or hide it in the AI tab	לחץ על אחד כדי להציג או להסתיר אותו בכרטיסיית הבינה המלאכותית
 Click to add	לחץ כדי להוסיף
 Clicking an item also pastes it where you were typing	לחיצה על פריט גם מדביקה אותו במקום שבו הקלדת
@@ -143,7 +141,6 @@ Disconnect	התנתק
 Disconnected	מנותק
 Disk Management	ניהול דיסקים
 Display	תצוגה
-Do you like PixelPerch?	אוהבים את PixelPerch?
 Down and up beside the icon, every second	הורדה והעלאה ליד הסמל, בכל שנייה
 Drag all	גרור הכול
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	גרור על אזור או לחץ על חלון  ·  Enter מצלם הכול  ·  Esc
@@ -578,7 +575,6 @@ Sticky keys aren't available	מקשים דביקים אינם זמינים
 Stopped; the rest wasn't converted	נעצר; השאר לא הומר
 Storage	אחסון
 Sunset	שקיעה
-Support PixelPerch	תמוך ב-PixelPerch
 Synced lyrics	מילים מסונכרנות
 System properties	מאפייני מערכת
 Tabs	כרטיסיות

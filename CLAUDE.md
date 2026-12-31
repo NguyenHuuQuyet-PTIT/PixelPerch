@@ -24,7 +24,7 @@ The installer uses the same name for its folder, shortcut and uninstall entry.
 Installing unpacks the connector files without registering them. The updater
 uses the fork's own feed and public key. Both architectures use Python 3 for
 the portable archive. Keep the private signing key outside the repository.
-Gemini Apps has its own limits, independent of Antigravity. Auto prefers
+Gemini Apps has its own limits, independent of Antigravity. The App view prefers
 a fresh local reading and labels a Web fallback. Keep both sources separate.
 Read app and Paste show a preview. Allow app reading is opt-in for
 visible native Usage labels only. Keep clipboard actions out of workers.
@@ -119,8 +119,10 @@ What a tab keeps goes through `kept.rs`: a JSON file written whole or not at
 all, and put aside as `.bad` when it can't be read. Text is typed into a
 `Field` (one line) or a `TextBox` (several, with selection and undo).
 
-**Memory.** 15 seconds after the island closes, `RenderDevice::rest` hands back
-what Direct2D, the driver and the heaps keep (`TIMER_REST` in `app.rs`). Tabs
+**Memory.** 15 seconds after the island closes, `TIMER_REST` evicts unused
+icons, text formats and thumbnails. `RenderDevice::rest` runs in bounded
+passes while the island stays collapsed. Converting PNG back to a DIB uses
+one full-size output buffer and swaps its rows in place. Tabs
 that read a lot wait a moment after opening (`OPEN_FIRST` in `wallpaper/mod.rs`,
 `settled` in `taskmgr/sampler.rs`), so turning past them reads nothing. The GPU's
 temperature comes from Windows (`gpu_temperature` in `taskmgr/sys.rs`):
@@ -432,12 +434,6 @@ run it by emulation. What is different from the setup's copy, and why:
   so, knowing that policy 10.2.8 asks for official ways and that night light,
   nearby sharing, energy saver, airplane mode and mono audio have none. If
   Microsoft objects, let that tile open its page in Windows' Settings.
-- **It asks once for a rating** (`rating.rs`, `PopupKind::Rate`; the owner asked for
-  it on 2026-12-24): when the island closes on the seventh day it was opened. The
-  question shows for 12 seconds, a click opens the Store's rating window, and it
-  never comes again. Never offer anything in return for a rating. The copy from
-  GitHub asks the same way for a star there (the owner asked for it on
-  2026-12-26).
 - **It is told before it is removed or updated**: `WM_ENDSESSION` with
   `ENDSESSION_CLOSEAPP`. Then it quits and gives Windows' taskbar back
   (`is_being_closed`). The watchdog can't: Windows ends it too. After an update

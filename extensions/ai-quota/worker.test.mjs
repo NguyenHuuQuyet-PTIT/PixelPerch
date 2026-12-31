@@ -214,6 +214,31 @@ test('worker respects opt-in, port lifetime, profile destination, cooldown and s
   poll();
   await advance();
   assert.equal(visits.length, beforeExpiry + 1, 'same elapsed deadline cannot trigger a refresh loop');
+  // The native acknowledgement crosses reset. Multiple requests received
+  // during this one read should produce exactly one post-reset visit.
+  await advance(31000);
+  const crossing = Math.floor(Date.now() / 1000) + 3;
+  const begin = visits.length;
+  api.scripting.executeScript = async () => [{
+    result: { provider: 'gemini', limits: [{ minutes: 300, left: 1, label: '', reset: crossing }] },
+  }];
+  const send = api.runtime.sendNativeMessage;
+  api.runtime.sendNativeMessage = async (...args) => {
+    api.runtime.sendNativeMessage = send;
+    await new Promise(resolve => setTimeout(resolve, 4000));
+    return send(...args);
+  };
+  await rpc('refresh', { ids: ['gemini'] });
+  await advance();
+  await advance();
+  await advance(2000);
+  poll(); poll();
+  assert.equal(visits.length, begin + 1, 'no overlapping requests');
+  for (let i = 0; i < 7; i++) await advance();
+  poll();
+  await advance();
+  assert.equal(visits.length, begin + 2, 'one retry after a late response, with no loop');
+  assert.equal(data['status-gemini'].state, 'ok');
   const beforeRevoke = visits.length;
   await advance(31000);
   fail = true;

@@ -78,18 +78,24 @@ pub fn dropfiles_bytes(paths: &[String]) -> Vec<u8> {
     b
 }
 
-/// A bottom-up 32-bit `CF_DIB` (BITMAPINFOHEADER + rows) from top-down BGRA.
-pub fn dib_from_bgra(w: u32, h: u32, bgra: &[u8]) -> Vec<u8> {
-    let stride = w as usize * 4;
-    let mut d = Vec::with_capacity(DIB_HEADER + stride * h as usize);
+/// Leave room for the rows in the same allocation as BITMAPINFOHEADER.
+pub(super) fn dib_header(w: u32, h: u32, bytes: usize) -> Vec<u8> {
+    let mut d = Vec::with_capacity(DIB_HEADER + bytes);
     d.extend_from_slice(&(DIB_HEADER as u32).to_le_bytes());
     d.extend_from_slice(&(w as i32).to_le_bytes());
     d.extend_from_slice(&(h as i32).to_le_bytes());
     d.extend_from_slice(&1u16.to_le_bytes()); // planes
     d.extend_from_slice(&32u16.to_le_bytes()); // bit count
     d.extend_from_slice(&0u32.to_le_bytes()); // BI_RGB
-    d.extend_from_slice(&((stride * h as usize) as u32).to_le_bytes());
+    d.extend_from_slice(&(bytes as u32).to_le_bytes());
     d.extend_from_slice(&[0; 16]); // resolution, colours used/important
+    d
+}
+
+/// A bottom-up 32-bit CF_DIB from top-down BGRA.
+pub fn dib_from_bgra(w: u32, h: u32, bgra: &[u8]) -> Vec<u8> {
+    let stride = w as usize * 4;
+    let mut d = dib_header(w, h, stride * h as usize);
     for row in bgra.chunks_exact(stride).rev() {
         d.extend_from_slice(row);
     }
@@ -149,8 +155,15 @@ fn open(hwnd: HWND) -> bool {
     false
 }
 
-/// Bytes of a clipboard format (the clipboard must be open).
-fn bytes_of(fmt: u32) -> Option<Vec<u8>> {
+/// The clipboard must be open. Build the result directly from the locked
+/// bytes so a large bitmap never needs an intermediate copy.
+fn with_bytes<T>(fmt: u32, read: impl FnOnce(&[u8]) -> T) -> Option<T> {
+    struct Locked(HGLOBAL);
+    impl Drop for Locked {
+        fn drop(&mut self) {
+            let _ = unsafe { GlobalUnlock(self.0) };
+        }
+    }
     unsafe {
         let h = GetClipboardData(fmt).ok()?;
         let g = HGLOBAL(h.0);
@@ -159,9 +172,8 @@ fn bytes_of(fmt: u32) -> Option<Vec<u8>> {
         if p.is_null() {
             return None;
         }
-        let out = std::slice::from_raw_parts(p, size).to_vec();
-        let _ = GlobalUnlock(g);
-        Some(out)
+        let _lock = Locked(g);
+        Some(read(std::slice::from_raw_parts(p, size)))
     }
 }
 
@@ -201,35 +213,46 @@ pub fn files_in(drop: HDROP) -> Vec<String> {
     }
 }
 
+fn text_from_bytes(b: &[u8]) -> String {
+    let wide = b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|&u| u != 0);
+    char::decode_utf16(wide).map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER)).collect()
+}
+
 fn text() -> Option<String> {
-    let b = bytes_of(CF_UNICODETEXT.0 as u32)?;
-    let wide: Vec<u16> = b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|&u| u != 0).collect();
-    Some(String::from_utf16_lossy(&wide))
+    with_bytes(CF_UNICODETEXT.0 as u32, text_from_bytes)
 }
 
 fn read_open(paused: bool, keep_private: bool, skip: &[String]) -> Option<(Captured, bool, Option<String>)> {
     let can = format("CanIncludeInClipboardHistory");
-    let can_include = unsafe { IsClipboardFormatAvailable(can) }
-        .is_ok()
-        .then(|| bytes_of(can))
-        .flatten()
-        .and_then(|b| b.get(..4).map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]])));
-    let private = capture_decision(paused, &format_names(), can_include, keep_private)?;
     let has = |f: u32| unsafe { IsClipboardFormatAvailable(f) }.is_ok();
+    let can_include = if has(can) {
+        with_bytes(can, |b| b.get(..4).map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]]))).flatten()
+    } else {
+        None
+    };
+    let private = capture_decision(paused, &format_names(), can_include, keep_private)?;
     let png = format("PNG");
-    let got = if has(CF_HDROP.0 as u32) {
+    // Check the source before requesting the data. Even an ignored
+    // screenshot could otherwise make Windows render a full bitmap.
+    let app = owner_app();
+    let paths = has(CF_HDROP.0 as u32);
+    let encoded = !paths && has(png);
+    let image = !paths && (encoded || has(CF_DIB.0 as u32));
+    if !keep_copy(app.as_deref(), image, skip) {
+        return None;
+    }
+    let got = if paths {
         files().map(Captured::Files)
-    } else if has(png) {
-        bytes_of(png).map(Captured::Image)
-    } else if has(CF_DIB.0 as u32) {
-        bytes_of(CF_DIB.0 as u32).and_then(|d| bmp_from_dib(&d)).map(Captured::Image)
+    } else if encoded {
+        with_bytes(png, |bytes| Captured::Image(bytes.to_vec()))
+    } else if image {
+        with_bytes(CF_DIB.0 as u32, bmp_from_dib).flatten().map(Captured::Image)
     } else if has(CF_UNICODETEXT.0 as u32) {
         text().map(Captured::Text)
     } else {
         None
     };
-    let app = owner_app();
-    got.filter(|c| keep_copy(app.as_deref(), matches!(c, Captured::Image(_)), skip)).map(|c| (c, private, app))
+    got.map(|c| (c, private, app))
 }
 
 /// Whether there is text to paste.
@@ -367,6 +390,16 @@ mod tests {
 
     fn le32(b: &[u8], at: usize) -> u32 {
         u32::from_le_bytes(b[at..at + 4].try_into().unwrap())
+    }
+
+    #[test]
+    fn clipboard_text_keeps_unicode_and_stops_at_the_first_terminator() {
+        let words = "Tiếng Việt 🌅\r\nשָׁלוֹם";
+        let mut bytes: Vec<u8> = words.encode_utf16().chain([0xd800, 0, 65]).flat_map(u16::to_le_bytes).collect();
+        bytes.push(0xff);
+        assert_eq!(text_from_bytes(&bytes), format!("{words}\u{fffd}"));
+        assert_eq!(text_from_bytes(&[65, 0, 255]), "A");
+        assert_eq!(text_from_bytes(&[]), "");
     }
 
     #[test]

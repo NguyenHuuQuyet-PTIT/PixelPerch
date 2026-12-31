@@ -49,13 +49,10 @@ Bottom	Alt
 Brightness	Parlaklık
 Built-in screen	Dahili ekran
 Click	Tıkla
-Click here to give it a star on GitHub	GitHub'da yıldız vermek için buraya tıklayın
-Click here to rate it in the Microsoft Store	Microsoft Store'da puanlamak için buraya tıklayın
 Ctrl+Shift+Space	Ctrl+Shift+Space
 Cut	Kes
 Device Manager	Aygıt Yöneticisi
 Disk Management	Disk Yönetimi
-Do you like PixelPerch?	PixelPerch'ü beğendiniz mi?
 Empty Recycle Bin	Geri Dönüşüm Kutusu'nu boşalt
 Environment variables	Ortam değişkenleri
 Group Policy	Grup İlkesi
@@ -780,7 +777,6 @@ View account	Hesabı görüntüle
 View my benefits	Avantajlarımı görüntüle
 What you open here is kept for next time	Burada açtıkların bir dahaki sefere saklanır
 With the Windows key too	Windows tuşuyla da
-Support PixelPerch	PixelPerch'ü destekle
 Start on the dock	Dock'ta Başlat
 Off: it opens a new window, as on Windows' taskbar	Kapalı: Windows görev çubuğundaki gibi yeni bir pencere açar
 Off: the Windows key still opens Start	Kapalı: Windows tuşu Başlat'ı yine açar

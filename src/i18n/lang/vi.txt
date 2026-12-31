@@ -27,7 +27,7 @@ Alt+Space	Alt+Space
 Always	Luôn luôn
 Animation speed	Tốc độ hoạt ảnh
 Anime	Anime
-App	Ứng dụng
+App	App
 Appearance	Giao diện
 Apps listed in the Task Manager tab	Ứng dụng hiển thị trong tab Trình quản lý tác vụ
 Apps on each screen	Ứng dụng trên mỗi màn hình
@@ -47,13 +47,10 @@ Bottom	Dưới
 Brightness	Độ sáng
 Built-in screen	Màn hình tích hợp
 Click	Nhấp
-Click here to give it a star on GitHub	Nhấp vào đây để tặng sao trên GitHub
-Click here to rate it in the Microsoft Store	Nhấp vào đây để đánh giá trên Microsoft Store
 Ctrl+Shift+Space	Ctrl+Shift+Space
 Cut	Cắt
 Device Manager	Trình quản lý thiết bị
 Disk Management	Quản lý ổ đĩa
-Do you like PixelPerch?	Bạn có thích PixelPerch không?
 Empty Recycle Bin	Dọn sạch Thùng rác
 Environment variables	Biến môi trường
 Group Policy	Chính sách nhóm
@@ -780,7 +777,6 @@ View account	Xem tài khoản
 View my benefits	Xem quyền lợi của tôi
 What you open here is kept for next time	Những gì bạn mở ở đây được giữ lại cho lần sau
 With the Windows key too	Cả bằng phím Windows
-Support PixelPerch	Ủng hộ PixelPerch
 Start on the dock	Start trên dock
 Off: it opens a new window, as on Windows' taskbar	Tắt: mở một cửa sổ mới, như trên thanh tác vụ của Windows
 Off: the Windows key still opens Start	Tắt: phím Windows vẫn mở Start
