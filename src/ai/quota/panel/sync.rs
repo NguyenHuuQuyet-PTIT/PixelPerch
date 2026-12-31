@@ -26,7 +26,12 @@ impl Dashboard {
         // Use the selected account's browser if available. Never put an
         // account identifier, auth token or arbitrary URL into the messages.
         if !listener::show_usage(id, self.feed(id)) {
-            crate::controls::system::open(id.url());
+            if self.feed(id) == Feed::Profile {
+                // The system browser might be logged into a different account.
+                Self::guide();
+            } else {
+                crate::controls::system::open(id.url());
+            }
         }
         tx.send(AppEvent::CloseIsland);
     }
@@ -64,6 +69,8 @@ impl Dashboard {
         text(p, line(-34.), title, fit(p, title, 13., 650, r.w - 18.), 650, ink, Align::Center);
         let (hint, action, label) = match self.connection {
             _ if waiting => (tr("New data appears here automatically."), Choice::Cancel, ""),
+            _ if self.web_available(id) => (tr("App and Web stay separate."), Choice::Source(true), tr("View Web")),
+            LinkState::Previous => (tr("Another copy is connected."), Choice::Transfer, tr("Move link here")),
             LinkState::Off => (
                 tr("Only sites you enable can sync."),
                 Choice::Connect(true),
@@ -137,6 +144,11 @@ impl Dashboard {
                     tr("Disconnect the other copy first"),
                     tr("Only sites you enable can sync."),
                     Some((tr("Open setup guide"), Choice::Extension)),
+                ),
+                LinkState::Previous => (
+                    tr("Another copy is connected."),
+                    tr("Only sites you enable can sync."),
+                    Some((tr("Move link here"), Choice::Transfer)),
                 ),
                 LinkState::Off => (
                     tr("Connect Chrome, Edge or Brave on this PC"),

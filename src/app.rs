@@ -2073,6 +2073,7 @@ impl App {
         let theme = match self.tinted {
             Some(c) => crate::config::Theme {
                 tint: crate::render::music_tint(theme.tint, c),
+                tint_mid: theme.tint_mid.map(|mid| crate::render::music_tint(mid, c)),
                 tint_end: theme.tint_end.map(|end| crate::render::music_tint(end, c)),
                 ..theme
             },

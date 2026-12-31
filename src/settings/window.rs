@@ -1291,8 +1291,13 @@ impl View {
             } else {
                 p.circle(card.x + card.w - 16.0, y, 4.6, t.accent);
             }
-            let st = TextStyle { size: 12.0, weight: 600, color: t.text, ..TextStyle::default() };
-            p.text(&theme_name(name), RectF { x, y: card.y + 31.0, w: card.w - 17.0, h: 21.0 }, &st);
+            let label = theme_name(name);
+            let room = card.w - 17.0;
+            let mut st = TextStyle { size: 12.0, weight: 600, color: t.text, ..TextStyle::default() };
+            if label.chars().count() > 10 && p.text_width(&label, &st) > room {
+                st.size = 10.0;
+            }
+            p.text(&label, RectF { x, y: card.y + 31.0, w: room, h: 21.0 }, &st);
             if look == Look::Pressed {
                 p.round_rect(card, 9.0, translucent(t.text, 29));
             }
@@ -1501,10 +1506,18 @@ fn translucent(c: Rgba, alpha: u8) -> Rgba { Rgba(c.0, c.1, c.2, alpha) }
 
 fn theme_fill(p: &mut Painter, r: RectF, radius: f32, t: &Theme, alpha: u8) {
     let start = translucent(t.tint, alpha);
-    if let Some(end) = t.tint_end {
-        p.wash(r, radius, start, translucent(end, alpha), (r.x, r.y), (r.x + r.w, r.y));
-    } else {
-        p.round_rect(r, radius, start);
+    let left = (r.x, r.y);
+    let right = (r.x + r.w, r.y);
+    match (t.tint_mid, t.tint_end) {
+        (Some(mid), Some(end)) => {
+            // The first wash holds the middle colour through the right half.
+            // Fade the third colour in over it without a seam at the centre.
+            let centre = (r.x + r.w * 0.5, r.y);
+            p.wash(r, radius, start, translucent(mid, alpha), left, centre);
+            p.wash(r, radius, translucent(end, 0), translucent(end, alpha), centre, right);
+        }
+        (_, Some(end)) => p.wash(r, radius, start, translucent(end, alpha), left, right),
+        _ => p.round_rect(r, radius, start),
     }
 }
 
@@ -1779,6 +1792,21 @@ fn theme_name(name: &str) -> String {
         "tide" => k!("Tide"),
         "carnival" => k!("Carnival"),
         "mirage" => k!("Mirage"),
+        "rainbow" => k!("Rainbow"),
+        "lemonade" => k!("Lemonade"),
+        "butterfly" => k!("Butterfly"),
+        "opal" => k!("Opal"),
+        "confetti" => k!("Confetti"),
+        "peacock" => k!("Peacock"),
+        "dragon" => k!("Dragon"),
+        "magma" => k!("Magma"),
+        "meteor" => k!("Meteor"),
+        "royal" => k!("Royal"),
+        "kiwi" => k!("Kiwi"),
+        "snowdrop" => k!("Snowdrop"),
+        "paradise" => k!("Paradise"),
+        "supernova" => k!("Supernova"),
+        "laser" => k!("Laser"),
         _ => return capitalise(name),
     };
     tr(builtin).to_string()
@@ -1854,18 +1882,18 @@ mod tests {
     fn gallery_filters_use_the_effective_palette_and_keep_custom_themes() {
         let mut v = view("Appearance", Pointer::default());
         v.cfg.themes.insert("Blue".into(), v.cfg.themes["mist"].clone());
-        assert_eq!(v.gallery().len(), 96);
+        assert_eq!(v.gallery().len(), 111);
         v.theme_group = ThemeGroup::New;
         let latest = v.gallery();
-        assert_eq!(latest.len(), 20);
-        assert_eq!(latest.iter().filter(|&&key| is_light_theme(&v.cfg.themes[key])).count(), 10);
-        assert!(latest.iter().all(|&key| v.cfg.themes[key].tint_end.is_some()));
+        assert_eq!(latest.len(), 15);
+        assert_eq!(latest.iter().filter(|&&key| is_light_theme(&v.cfg.themes[key])).count(), 8);
+        assert!(latest.iter().all(|&key| v.cfg.themes[key].tint_mid.is_some() && v.cfg.themes[key].tint_end.is_some()));
         assert!(!latest.contains(&"Blue"));
         v.theme_group = ThemeGroup::Light;
         assert!(v.gallery().contains(&"Blue"));
         let n = v.gallery().len();
         v.theme_group = ThemeGroup::Dark;
-        assert_eq!(n + v.gallery().len(), 96);
+        assert_eq!(n + v.gallery().len(), 111);
     }
 
     #[test]
@@ -1912,9 +1940,9 @@ mod tests {
         let mut v = view("Appearance", Pointer::default());
         v.size.1 = 670.0;
         for (key, name, group) in [
-            ("prism", "themes", ThemeGroup::All),
-            ("galaxy", "themes-dark", ThemeGroup::New),
-            ("carnival", "themes-new", ThemeGroup::All),
+            ("rainbow", "themes", ThemeGroup::All),
+            ("meteor", "themes-dark", ThemeGroup::New),
+            ("laser", "themes-new", ThemeGroup::Dark),
         ] {
             v.theme_group = group;
             v.cfg.theme = key.into();

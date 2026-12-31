@@ -11,7 +11,10 @@ Keep Web and App profile files separate. Only explicit Use Web may mirror
 the same feed to App. Native registration is opt-in. A connection waits on
 installation-scoped Windows events. An active view or pin requests fresh
 readings and the extension also refreshes on enable or a user gesture.
-Browser writes wake the active feed. Site permissions are optional. Keep
+The dashboard schedules both sources. Browser writes wake the matching slots.
+A permitted home or usage navigation can retry a missing or stale reading.
+Keep this separate from reading tab contents and from evidence of sign-in.
+Only an explicit transfer can replace a recognized old portable link. Site permissions are optional. Keep
 the stable extension ID, registration origin and tests in sync. Validate
 all readings and failure codes before saving. Run the Node tests with
 `node --test extensions/ai-quota/*.test.mjs`. Use the synthetic shot test
@@ -34,7 +37,7 @@ Sync options. Never open a foreground tab from a background refresh. Show
 requests carry only a service ID and a flag. The extension chooses the
 allowlisted URL and never clicks or closes this user-owned tab. Keep the
 offline guide in docs/CONNECT-AI.html in both sets of companion files.
-Appearance has 95 built-in themes. Keep custom entries visible in the full
+Appearance has 110 built-in themes. Keep custom entries visible in the full
 gallery and verify the new, light and dark filters with picture_ai_themes.
 Appearance includes a theme gallery, quota colour and layout controls. A quota
 panel opts into resuming after hover collapse, including when a notification

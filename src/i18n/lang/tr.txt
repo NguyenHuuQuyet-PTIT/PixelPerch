@@ -999,3 +999,22 @@ No automatic reading yet	Henüz otomatik veri alınmadı
 Disconnect browser	Tarayıcı bağlantısını kes
 New data appears here automatically.	Yeni veriler burada otomatik olarak görünür.
 Sync in browser	Tarayıcıda eşitle
+Rainbow	Gökkuşağı
+Lemonade	Limonata
+Butterfly	Kelebek
+Opal	Opal
+Confetti	Konfeti
+Peacock	Tavus kuşu
+Dragon	Ejderha
+Magma	Magma
+Meteor	Göktaşı
+Royal	Kraliyet
+Kiwi	Kivi
+Snowdrop	Kardelen
+Paradise	Cennet
+Supernova	Süpernova
+Laser	Lazer
+App and Web stay separate.	Uygulama ve Web ayrı kalır.
+View Web	Web’i göster
+Another copy is connected.	Başka bir kopya bağlı.
+Move link here	Bağlantıyı buraya taşı

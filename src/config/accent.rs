@@ -136,7 +136,12 @@ mod tests {
             let t = &cfg.themes[key];
             for desktop in [Rgba(0, 0, 0, 255), Rgba(255, 255, 255, 255)] {
                 for step in 0..=10 {
-                    let tint = mix(t.tint, t.tint_end.unwrap_or(t.tint), step as f32 / 10.);
+                    let end = t.tint_end.unwrap_or(t.tint);
+                    let tint = match t.tint_mid {
+                        Some(mid) if step <= 5 => mix(t.tint, mid, step as f32 / 5.),
+                        Some(mid) => mix(mid, end, (step - 5) as f32 / 5.),
+                        None => mix(t.tint, end, step as f32 / 10.),
+                    };
                     let bg = mix(desktop, tint, f32::from(t.tint.3) / 255.);
                     assert!(contrast(t.text, bg) >= 7.0, "{key} text at {step}");
                     assert!(contrast(t.subtext, bg) >= 4.5, "{key} secondary text at {step}");
@@ -167,6 +172,10 @@ mod tests {
         let presets: Vec<_> = cfg.themes.iter().filter(|(key, _)| key.as_str() != WALLPAPER_THEME).collect();
         let squared = |a, b| oklab(a).into_iter().zip(oklab(b)).map(|(x, y)| (x - y).powi(2)).sum::<f32>();
         for (i, &(left, a)) in presets.iter().enumerate() {
+            if let Some(mid) = a.tint_mid {
+                let linear_mid = mix(a.tint, a.tint_end.expect("third stop"), 0.5);
+                assert!(squared(mid, linear_mid).sqrt() >= 0.10, "{left} should have a distinct centre");
+            }
             for &(right, b) in &presets[..i] {
                 // Equal weight to each edge. A smaller contribution from
                 // the accent and translucency distinguishes glass finishes.

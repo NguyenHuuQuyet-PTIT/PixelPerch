@@ -15,15 +15,20 @@ Later dates include the day and month. A dash means the reading or reset
 time is unavailable. Only a reported zero is shown as **0%**. Pin either
 period, or open a service for its countdown and last update time.
 
-### Connect a browser in PixelPerch AI 1.8.0
+### Connect a browser in PixelPerch AI 1.9.0
 
 1. Choose **Web → a service → Connect and open guide**. This registers the
    local connection and opens the guide and extension folder. If already
-   registered, choose **Open setup guide**.
-2. Load the bundled extension **1.5.0** in Chrome, Edge or Brave. If upgrading
+   registered, choose **Open setup guide**. If all three browsers are linked
+   to the same recognized older portable copy, choose **Move link here**
+   to switch to the new folder. Load the new extension from this folder.
+2. Load the bundled extension **1.6.0** in Chrome, Edge or Brave. If upgrading
    in place, reload the extension. Choose **Web** in its popup, allow only
    the services you want and keep that browser profile open.
-3. Choose **Sync in browser** or **Sync** on a connected Web card. Sign in
+3. Open the dashboard. App and Web refresh together in separate slots.
+   Returning to a supported home or usage page after sign-in can trigger
+   a retry even with the dashboard closed. If the reading is missing,
+   choose **Sync in browser** or **Sync** on a connected Web card. Sign in
    and display usage in the tab that opens. For up to 90 seconds the
    extension checks that tab while it is active. It never clicks or closes
    this tab. After setup, open AI quota or pin a limit for automatic checks.
@@ -35,7 +40,7 @@ Vietnamese. Choose **Sync options → Open usage** to check the site or
 
 App mode can refresh signed-in Codex and Antigravity tools, a Claude Desktop
 record or the optional Claude Code connector. If local data is missing, a
-browser sync can help. To select the source, open **App → a service → Sync
+**View Web** opens the available Web result for this service. To select the source, open **App → a service → Sync
 options**, use the arrows and choose **Use this source**. Options include a
 visible Windows usage panel, **Use Web** for the same account and limits,
 and **App profile** for a separate signed-in browser profile. Each card labels
@@ -46,10 +51,10 @@ its source. Browser data is never silently merged into the app reading.
 ![Quota dashboard with illustrative readings](docs/pictures/ai-quota.png)
 
 <details>
-<summary>95 themes and three quota layouts</summary>
+<summary>110 themes and three quota layouts</summary>
 
-Choose **Settings → Appearance → New** to preview 20 new two-colour gradients,
-10 light and 10 dark. Another 55 existing palettes have been refined.
+Choose **Settings → Appearance → New** to preview 15 new three-colour gradients,
+eight light and seven dark. Try Rainbow, Meteor or Laser.
 Filter by light or dark, pick a separate quota palette, and switch
 between rings, bars and a two-period table. New installations start with Mist.
 

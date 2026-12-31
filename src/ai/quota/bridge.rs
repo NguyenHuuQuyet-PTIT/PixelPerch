@@ -229,9 +229,11 @@ struct ClaudeLimits {
     seven_day: Option<Window>,
 }
 #[derive(Deserialize)]
-struct Window {
-    used_percentage: f64,
-    resets_at: Option<i64>,
+#[serde(untagged)]
+enum Window {
+    Usage { used_percentage: f64, resets_at: Option<i64> },
+    // A malformed optional window must not erase a valid sibling.
+    Invalid(serde::de::IgnoredAny),
 }
 
 fn claude(input: impl Read) -> Option<Snapshot> {
@@ -240,20 +242,44 @@ fn claude(input: impl Read) -> Option<Snapshot> {
     if data.len() as u64 > MAX_STATUS {
         return None;
     }
-    let w = serde_json::from_slice::<ClaudeStatus>(&data).ok()?.rate_limits;
+    claude_snapshot(&data, super::now())
+}
+
+fn claude_snapshot(data: &[u8], at: i64) -> Option<Snapshot> {
+    let w = serde_json::from_slice::<ClaudeStatus>(data).ok()?.rate_limits;
     let limits = [(300, w.five_hour), (10080, w.seven_day)]
         .into_iter()
         .filter_map(|(minutes, value)| {
-            let window = value?;
+            let Window::Usage {
+                used_percentage,
+                resets_at,
+            } = value?
+            else {
+                return None;
+            };
+            if !(0.0..=100.0).contains(&used_percentage) {
+                return None;
+            }
+            // Normalize only absolute Unix timestamps. Preserve an elapsed
+            // deadline to prevent statusLine from refreshing stale usage.
+            let reset = match resets_at {
+                None => None,
+                Some(t @ 1..=253_402_300_799) => Some(t),
+                Some(t @ 1_000_000_000_000..=9_999_999_999_999) => Some(t / 1000),
+                _ => return None,
+            };
+            if reset.is_some_and(|t| t > super::latest_reset(at, minutes)) {
+                return None;
+            }
             Some(Limit {
                 minutes,
                 label: String::new(),
-                left: 100.0 - window.used_percentage,
-                reset: window.resets_at,
+                left: 100.0 - used_percentage,
+                reset,
             })
         })
         .collect::<Vec<_>>();
-    valid(Provider::Claude, &limits).then(|| Snapshot::new(limits))
+    valid(Provider::Claude, &limits).then_some(Snapshot { at, limits })
 }
 
 fn extension_origin(arg: &str) -> bool {
@@ -282,7 +308,9 @@ pub fn handle(args: &[String]) -> bool {
                 .map(|w| format!("{} {:.0}%", if w.minutes == 300 { "5h" } else { "7d" }, w.left))
                 .collect::<Vec<_>>()
                 .join("  ");
-            let _ = writeln!(std::io::stdout().lock(), "Claude  {summary}");
+            if !summary.is_empty() {
+                let _ = writeln!(std::io::stdout().lock(), "Claude  {summary}");
+            }
         }
         return true;
     }
@@ -392,8 +420,9 @@ mod tests {
     #[test]
     fn claude_keeps_only_valid_subscription_fields() {
         let payload = br#"{"cwd":"discarded","rate_limits":{"five_hour":{"used_percentage":13.5,"resets_at":1893456000},"seven_day":{"used_percentage":100}}}"#;
-        let s = claude(&payload[..]).unwrap();
+        let s = claude_snapshot(payload, 1_893_455_000).unwrap();
         assert_eq!(s.limits[0].left, 86.5);
+        assert_eq!(s.limits[0].reset, Some(1_893_456_000));
         assert_eq!(s.limits[1].left, 0.0);
         assert!(!serde_json::to_string(&s).unwrap().contains("discarded"));
         for invalid in [
@@ -402,6 +431,52 @@ mod tests {
             r#"{"rate_limits":{"seven_day":null}}"#,
         ] {
             assert!(claude(invalid.as_bytes()).is_none());
+        }
+    }
+
+    #[test]
+    fn claude_status_line_preserves_past_and_future_absolute_deadlines() {
+        let at = 1_800_000_000;
+        let payload = br#"{"rate_limits":{
+            "five_hour":{"used_percentage":42.5,"resets_at":1799999999981},
+            "seven_day":{"used_percentage":10,"resets_at":1800000321}
+        }}"#;
+        let s = claude_snapshot(payload, at).unwrap();
+        assert_eq!(s.at, at);
+        assert_eq!((s.limits[0].left, s.limits[0].reset), (57.5, Some(at - 1)));
+        assert!(s.expired(&s.limits[0], at));
+        assert_eq!((s.limits[1].left, s.limits[1].reset), (90., Some(at + 321)));
+        assert!(!s.expired(&s.limits[1], at));
+        assert!(s.expired(&s.limits[1], at + 321));
+    }
+
+    #[test]
+    fn claude_bad_window_never_discards_or_fills_another_period() {
+        use serde_json::json;
+        let at = 1_800_000_000_i64;
+        let good = json!({"used_percentage": 12.75, "resets_at": at * 1000 + 90559});
+        for bad in [
+            json!(null),
+            json!("error"),
+            json!([]),
+            json!({}),
+            json!({"used_percentage": 105}),
+            json!({"used_percentage": -1}),
+            json!({"used_percentage": "0"}),
+            json!({"used_percentage": 50, "resets_at": "now"}),
+            json!({"used_percentage": 50, "resets_at": 0}),
+            json!({"used_percentage": 50, "resets_at": at * 1_000_000}),
+            json!({"used_percentage": 50, "resets_at": at + 604816}),
+        ] {
+            for (short, week, minutes) in [(&good, &bad, 300), (&bad, &good, 10080)] {
+                let payload = json!({"rate_limits":{"five_hour":short,"seven_day":week}});
+                let s = claude_snapshot(payload.to_string().as_bytes(), at).unwrap();
+                assert_eq!(s.limits.len(), 1);
+                assert_eq!(
+                    (s.limits[0].minutes, s.limits[0].left, s.limits[0].reset),
+                    (minutes, 87.25, Some(at + 90))
+                );
+            }
         }
     }
 }

@@ -999,3 +999,22 @@ No automatic reading yet	Chưa nhận được hạn mức
 Disconnect browser	Ngắt trình duyệt
 New data appears here automatically.	Khi có số liệu mới, bảng sẽ tự cập nhật.
 Sync in browser	Đồng bộ trên trình duyệt
+Rainbow	Cầu vồng
+Lemonade	Chanh đá
+Butterfly	Cánh bướm
+Opal	Ngọc opal
+Confetti	Pháo giấy
+Peacock	Đuôi công
+Dragon	Rồng thiêng
+Magma	Dung nham
+Meteor	Sao băng
+Royal	Hoàng gia
+Kiwi	Kiwi
+Snowdrop	Hoa tuyết
+Paradise	Thiên đường
+Supernova	Siêu tân tinh
+Laser	Tia laser
+App and Web stay separate.	Hạn mức ứng dụng và Web được lưu riêng.
+View Web	Xem Web
+Another copy is connected.	Bản cũ đang kết nối.
+Move link here	Chuyển kết nối sang đây

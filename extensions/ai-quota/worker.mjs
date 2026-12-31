@@ -1,6 +1,6 @@
 //! The native port sleeps until PixelPerch asks for fresh limits. No ongoing
 //! site polling. A retry alarm reconnects after an app upgrade or a late setup.
-import { host, ids, allowed, collect, due, showUsage } from './sync.mjs';
+import { host, ids, allowed, collect, due, landing, showUsage } from './sync.mjs';
 
 const retry = 'pixelperch-reconnect';
 const now = () => Math.floor(Date.now() / 1000);
@@ -9,6 +9,8 @@ const jobs = new Map();
 const running = new Map();
 const guided = new Map();
 const recent = new Map();
+const returning = new Map();
+const deferred = new Set();
 let changes = Promise.resolve();
 
 async function updateBadge() {
@@ -24,6 +26,34 @@ function queue(id, force = false) {
   }
 }
 
+// Retry when an enabled site finishes navigating after sign-in. Chrome only
+// provides URLs for permitted sites. Never persist a URL or inspect this tab.
+function afterLanding(id) {
+  if (!connected || !active.includes(id) || returning.has(id) || jobs.has(id)) return;
+  if (running.has(id) || guided.has(id)) {
+    deferred.add(id);
+    return;
+  }
+  const previous = recent.get(id);
+  if (previous?.state === 'ok' && !due(previous, false, now())) return;
+  const gen = generation;
+  const delay = due(previous, true, now()) ? 0 : Math.max(0, (previous.at + 30) * 1000 - Date.now());
+  returning.set(id, setTimeout(async () => {
+    returning.delete(id);
+    if (gen === generation && await allowed(chrome, id) && gen === generation && recent.get(id) === previous) queue(id, true);
+  }, delay));
+}
+
+function resumeLanding(id) {
+  if (!running.has(id) && !guided.has(id) && deferred.delete(id)) afterLanding(id);
+}
+
+chrome.tabs.onUpdated.addListener((_tabId, change, tab) => {
+  if (!connected || !tab?.active || tab.incognito || change.status !== 'complete') return;
+  const id = landing(tab.url);
+  if (id) afterLanding(id);
+});
+
 function pump() {
   // Bound the cost of loading heavyweight AI sites to one background tab per profile.
   for (const [id, force] of jobs) {
@@ -31,7 +61,7 @@ function pump() {
     if (running.has(id)) continue;
     jobs.delete(id);
     running.set(id, generation);
-    doJob(id, force, generation).catch(() => {}).finally(() => { running.delete(id); pump(); });
+    doJob(id, force, generation).catch(() => {}).finally(() => { running.delete(id); resumeLanding(id); pump(); });
   }
 }
 
@@ -62,16 +92,22 @@ async function guide(id, gen) {
   try {
     const outcome = await showUsage(chrome, id, current, target);
     if (!outcome || !current()) return;
+    if (outcome.state === 'landed') { deferred.add(id); return; }
+    deferred.delete(id);
     const status = { at: now(), ...outcome };
     recent.set(id, status);
     await chrome.storage.local.set({ ['status-' + id]: status });
   } finally {
     if (guided.get(id) === gen) guided.delete(id);
+    resumeLanding(id);
   }
 }
 
 function disconnect() {
   generation++;
+  for (const timer of returning.values()) clearTimeout(timer);
+  returning.clear();
+  deferred.clear();
   guided.clear();
   jobs.clear();
   connected = false;

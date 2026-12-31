@@ -174,6 +174,14 @@ fn now() -> i64 {
     chrono::Utc::now().timestamp()
 }
 
+// A provider's clock may be a few seconds ahead of Windows. In particular
+// agy can report an unused week ending exactly one week from server time.
+// Allow skew only when validating the upper bound. Never shift the actual
+// reset or keep an expired percentage visible for a grace period.
+fn latest_reset(at: i64, minutes: u32) -> i64 {
+    at.saturating_add(i64::from(minutes) * 60 + 15)
+}
+
 fn local(provider: Provider, mode: Mode) -> Result<Snapshot, Failure> {
     let native = match provider {
         Provider::Codex => codex::read().map(Snapshot::new),

@@ -179,6 +179,12 @@ test('explicit reset offsets and seconds are interpreted identically across all 
   // 2026-12-29 14:00 UTC. Use a matching on-screen period and percentage.
   const pairs = [
     [codex, '5h: 83% left • Resets at 2026-12-29T16:30:00.000Z', 9000],
+    [claude, 'Current session • Resets today at 4:30 PM (GMT)\n17% used', 9000],
+    [gemini, '5 giờ\nCòn lại 83%\nĐặt lại hôm nay lúc 23:30 (UTC+7)', 9000],
+    [codex, '5h\n83% left\nResets on 29 Dec 2026 at 16:30 UTC', 9000],
+    [codex, '5h\n83% left\nNext reset today at 02:30 UTC+11', 5400],
+    [gemini, '5 giờ\nCòn lại 83%\nĐặt lại ngày mai lúc 00:30 UTC+7', 12600],
+    [grok, 'Weekly Grok Limit: 17% used\nResets tomorrow at 2:30 AM GMT+11', 91800],
     [claude, 'Current session\nResets Dec 29, 2026 at 4:30 PM UTC\n17% used', 9000],
     [agy, 'Gemini Models\n5-hour limit\n83% remaining\nReset: 2026-12-29 22:15 +05:45', 9000],
     [gemini, '5 giờ\nCòn lại 83%\nĐặt lại lúc 23:30 ngày 29/12/2026 GMT+7', 9000],
@@ -218,12 +224,51 @@ test('use a unique visible time element only when tied to the reset label', () =
   assert.equal(withTimes(time('4:30 PM', '2026-12-29T16:30:00')), undefined);
 });
 
+test('visible precise timestamps resolve within-minute readings and expired rows', () => {
+  function tagged(label, date) {
+    const text = '5h\n83% left\nResets ' + label + '\nWeekly\n17% used';
+    const scope = panel(text);
+    scope.querySelectorAll = selector => selector === 'time[datetime]' ? [{
+      innerText: label, checkVisibility: visible, getAttribute: name => name === 'datetime' ? date : null,
+    }] : [];
+    return read(codex, text, [scope]).limits;
+  }
+  const precise = '2026-12-29T14:00:37.850Z';
+  assert.equal(tagged('2026-12-29 14:00 UTC', precise)[0].reset, now + 37);
+  assert.equal(tagged('in 1 min', precise)[0].reset, now + 37);
+  assert.equal(tagged('in 2 min', precise)[0].reset, undefined);
+  assert.equal(tagged('in 00:00:37', precise)[0].reset, now + 37);
+  assert.equal(tagged('in 00:00:40', precise)[0].reset, undefined);
+  assert.equal(tagged('2026-12-29 14:00:48 UTC', precise)[0].reset, undefined);
+  assert.equal(tagged('2026-12-29 15:00 UTC', precise)[0].reset, undefined);
+  assert.deepEqual(tagged('1:59 PM', '2026-12-29T13:59:59Z'), [{ minutes: 10080, label: '', left: 83 }]);
+});
+
+test('expired dates and zero countdowns never turn into fresh percentages', () => {
+  for (const value of ['at 2026-12-29T13:59:59Z', '2026-12-29T14:00:00Z', 'in 00:00:00', 'in 0s', 'in 0m', 'in 0h', 'in\n0m 0s']) {
+    const text = '5h\n13% left\nResets ' + value;
+    assert.equal(read(codex, text), null, value);
+    assert.deepEqual(read(codex, text + '\nWeekly\n0% left\nResets in 5m').limits,
+      [{ minutes: 10080, label: '', left: 0, reset: now + 300 }], value);
+    assert.equal(read(grok, 'Weekly Grok Limit: 17% used\nResets ' + value), null, value);
+  }
+  assert.equal(read(codex, '5h\n13% left\nResets in 0s\n5h: 13% left'), null);
+  assert.deepEqual(read(claude, 'Current session\nResets in 0m\n14% used\nWeekly limits\nAll models\n75% used').limits,
+    [{ minutes: 10080, label: '', left: 25 }]);
+  assert.deepEqual(read(agy, 'Gemini Models\n5h\n80% left · Resets in 0s\nClaude and GPT models\n5h\n23% used').limits,
+    [{ minutes: 300, label: 'Claude/GPT', left: 77 }]);
+  assert.deepEqual(read(gemini, null, [panel('5 giờ\nCòn lại 33%\nHạn mức tuần\nĐặt lại sau 0 giây\nCòn lại 2%', 'Usage limits')]).limits,
+    [{ minutes: 300, label: '', left: 33 }]);
+});
+
 test('do not invent a date or zone, use an out-of-period time or normalize invalid clocks', () => {
+  assert.equal(read(codex, '5h\n83% left\nResets 2026-12-29T19:00:01Z').limits[0].reset,
+    Date.parse('2026-12-29T19:00:01Z') / 1000);
   for (const body of [
     'tomorrow at 9 AM', '14:30 UTC', '12/29/2026 14:30 UTC', 'Dec 29, 2026 4:30 PM',
-    '2026-12-29T15:00', '2026-12-29T15:00:00+14:01', '2026-12-29T13:59:59Z',
-    '2026-12-29T19:00:01Z', '2026-12-29 14:60 UTC', '2026-12-29 14:30 UTC+0:60',
-    'in 4 hours', 'in 4h 60m', 'in 00:05', 'in 00:65:00', 'in 1m 60s', 'in 0s',
+    '2026-12-29T15:00', '2026-12-29T15:00:00+14:01', 'today at 13:59', 'today at 4:30 PM (PST)',
+    '2026-12-29T19:00:16Z', '2026-12-29 14:60 UTC', '2026-12-29 14:30 UTC+0:60',
+    'in 4 hours', 'in 4h 60m', 'in 00:05', 'in 00:65:00', 'in 1m 60s', 'tomorrow at 2:30 AM GMT+11',
   ]) {
     const value = read(codex, '5h\n83% left\nResets ' + body).limits[0];
     assert.deepEqual(value, { minutes: 300, label: '', left: 83 }, body);

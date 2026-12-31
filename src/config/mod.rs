@@ -257,8 +257,10 @@ impl Default for IslandCfg {
 pub struct Theme {
     pub backdrop: Backdrop,
     pub tint: Rgba,
-    /// Optional right edge of a built-in two-colour island. Both edges
-    /// inherit the same opacity, including the user's opacity override.
+    /// Extra stops in built-in gradients inherit the base tint's opacity,
+    /// including any user override.
+    #[serde(skip)]
+    pub tint_mid: Option<Rgba>,
     #[serde(skip)]
     pub tint_end: Option<Rgba>,
     pub text: Rgba,
@@ -281,6 +283,7 @@ impl Default for Theme {
         Self {
             backdrop: Backdrop::Glass,
             tint: Rgba(0x1C, 0x1C, 0x1E, 0x80),
+            tint_mid: None,
             tint_end: None,
             text: WHITE,
             subtext: WHITE_DIM,
@@ -348,7 +351,7 @@ fn wallpaper_theme() -> Theme {
 }
 
 /// Stable identifiers keep existing preferences and user overrides intact.
-pub const GALLERY: [&str; 84] = [
+pub const GALLERY: [&str; 99] = [
     "mist",
     "mint",
     "sakura",
@@ -433,17 +436,33 @@ pub const GALLERY: [&str; 84] = [
     "tide",
     "carnival",
     "mirage",
+    "rainbow",
+    "lemonade",
+    "butterfly",
+    "opal",
+    "confetti",
+    "peacock",
+    "dragon",
+    "magma",
+    "meteor",
+    "royal",
+    "kiwi",
+    "snowdrop",
+    "paradise",
+    "supernova",
+    "laser",
 ];
 
 /// First entry of the latest collection in the gallery.
-pub const NEW_THEMES_START: usize = 64;
+pub const NEW_THEMES_START: usize = 84;
 
 fn builtin_themes() -> [(&'static str, Theme); 11 + GALLERY.len()] {
+    let rgb = |value: u32, a| Rgba((value >> 16) as u8, (value >> 8) as u8, value as u8, a);
     let palette = |tint: u32, end: u32, text: u32, subtext: u32, accent: u32| {
-        let rgb = |value: u32, a| Rgba((value >> 16) as u8, (value >> 8) as u8, value as u8, a);
         Theme {
             backdrop: Backdrop::Glass,
             tint: rgb(tint, 0xED),
+            tint_mid: None,
             tint_end: (tint != end).then(|| rgb(end, 255)),
             text: rgb(text, 255),
             subtext: rgb(subtext, 255),
@@ -458,6 +477,10 @@ fn builtin_themes() -> [(&'static str, Theme); 11 + GALLERY.len()] {
         t.tint.3 = 255;
         t
     };
+    let trio = |start, mid, end, text, subtext, accent| Theme {
+        tint_mid: Some(rgb(mid, 255)),
+        ..contrast(start, end, text, subtext, accent)
+    };
     let glass = |(r, g, b), accent| Theme { tint: Rgba(r, g, b, 0xB8), accent, ..Theme::default() };
     [
         (WALLPAPER_THEME, wallpaper_theme()),
@@ -471,6 +494,7 @@ fn builtin_themes() -> [(&'static str, Theme); 11 + GALLERY.len()] {
             Theme {
                 backdrop: Backdrop::Glass,
                 tint: Rgba(0xF2, 0xF2, 0xF7, 0xB3),
+                tint_mid: None,
                 tint_end: None,
                 text: INK,
                 subtext: INK_DIM,
@@ -567,6 +591,21 @@ fn builtin_themes() -> [(&'static str, Theme); 11 + GALLERY.len()] {
         (GALLERY[81], contrast(0x11354B, 0x00474A, 0xEAFFFF, 0xBAF9FC, 0x52CEFF)), // Tide
         (GALLERY[82], contrast(0x621038, 0x381453, 0xFFF4EE, 0xFFD6EA, 0xFF8AAA)), // Carnival
         (GALLERY[83], contrast(0x413951, 0x122536, 0xFFF4E2, 0xE8D5CD, 0xF1E891)), // Mirage
+        (GALLERY[84], trio(0xFABFD5, 0xFFF786, 0x8BF4ED, 0x22133E, 0x443054, 0x7020BB)), // Rainbow
+        (GALLERY[85], trio(0x96FFD2, 0xE2FF79, 0xFFBDCD, 0x122912, 0x294531, 0x0F6343)), // Lemonade
+        (GALLERY[86], trio(0xC0C0FF, 0x9AFFF9, 0xFDD398, 0x150F29, 0x392255, 0x7A24C0)), // Butterfly
+        (GALLERY[87], trio(0xA3D0DE, 0xFFBBF4, 0xE6ECFF, 0x0C1935, 0x173B56, 0x044892)), // Opal
+        (GALLERY[88], trio(0xFFDE75, 0xF8B9FF, 0x9EEBFF, 0x2C103F, 0x462354, 0xB72191)), // Confetti
+        (GALLERY[89], trio(0x00393B, 0x0A1159, 0x00556C, 0xE8FFFF, 0xB1FFFF, 0x4FFEED)), // Peacock
+        (GALLERY[90], trio(0x183211, 0x094858, 0x510637, 0xF5FFDD, 0xB7F7E0, 0xE9F76A)), // Dragon
+        (GALLERY[91], trio(0x5A1213, 0x18081F, 0x7D1625, 0xFFF7DD, 0xFFDFCA, 0xFFBC5C)), // Magma
+        (GALLERY[92], trio(0x01174F, 0x562048, 0x00494E, 0xE8FBFF, 0xBDF0FF, 0x99FFFF)), // Meteor
+        (GALLERY[93], trio(0x301531, 0x483302, 0x26145A, 0xFFF8E8, 0xFFF4D1, 0xFAD088)), // Royal
+        (GALLERY[94], trio(0xDBFF96, 0xFCB8D1, 0xC1EFFF, 0x202201, 0x39401B, 0x4B7619)), // Kiwi
+        (GALLERY[95], trio(0xAACCF8, 0xFFFFAD, 0xE1B8FE, 0x100E2B, 0x2E2957, 0x4A38C6)), // Snowdrop
+        (GALLERY[96], trio(0xDDFF79, 0x7CFFF3, 0xFFBAA8, 0x142520, 0x173C32, 0x0D5A75)), // Paradise
+        (GALLERY[97], trio(0x502950, 0x113854, 0x6A1826, 0xFFF8FF, 0xE6DAFF, 0xEEAFFF)), // Supernova
+        (GALLERY[98], trio(0x0A4A54, 0x3D1853, 0x164319, 0xE8FFF5, 0xC5F4F0, 0x70FF8C)), // Laser
     ]
 }
 
@@ -1678,12 +1717,20 @@ speed = \"quick\"
         let c = parse("theme = \"mint\"\n[ai]\nquota_appearance = \"auto\"\nquota_layout = \"bars\"\n[themes.mint]\ntint = \"#123456\"").unwrap();
         assert_eq!(c.active_theme().tint, Rgba(0x12, 0x34, 0x56, 255));
         assert_eq!((c.ai.quota_appearance, c.ai.quota_layout), (QuotaAppearance::Auto, QuotaLayout::Bars));
-        assert_eq!(c.themes.len(), 95);
+        assert_eq!(c.themes.len(), 110);
         assert_eq!(Config::default().ai.quota_appearance, QuotaAppearance::Light);
         let mut names = c.theme_names();
         names.sort_unstable();
         names.dedup();
         assert_eq!(names.len(), c.themes.len());
+    }
+
+    #[test]
+    fn a_user_palette_replaces_all_stops_of_a_new_gradient() {
+        let c = parse("theme = 'rainbow'\n[themes.rainbow]\ntint = '#224466'").unwrap();
+        let theme = c.active_theme();
+        assert_eq!(theme.tint, Rgba(34, 68, 102, 255));
+        assert_eq!((theme.tint_mid, theme.tint_end), (None, None));
     }
 
     #[test]

@@ -999,3 +999,22 @@ No automatic reading yet	Ainda sem leituras automáticas
 Disconnect browser	Desconectar navegador
 New data appears here automatically.	Novos dados aparecem aqui automaticamente.
 Sync in browser	Sincronizar no navegador
+Rainbow	Arco-íris
+Lemonade	Limonada
+Butterfly	Borboleta
+Opal	Opala
+Confetti	Confete
+Peacock	Pavão
+Dragon	Dragão
+Magma	Magma
+Meteor	Meteoro
+Royal	Real
+Kiwi	Kiwi
+Snowdrop	Floco de neve
+Paradise	Paraíso
+Supernova	Supernova
+Laser	Laser
+App and Web stay separate.	O app e a Web ficam separados.
+View Web	Ver Web
+Another copy is connected.	Outra cópia está conectada.
+Move link here	Mover conexão para cá

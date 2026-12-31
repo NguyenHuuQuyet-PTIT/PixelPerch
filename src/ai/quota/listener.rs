@@ -102,15 +102,23 @@ pub(super) enum Wake {
     Changed(Provider, Feed),
 }
 
-pub(super) fn clock(web: bool, modes: Modes) -> (Stop, Clock) {
+pub(super) fn clock(modes: Modes) -> (Stop, Clock) {
+    clock_for(modes, std::env::current_exe().as_deref().ok())
+}
+
+fn clock_for(modes: Modes, path: Option<&Path>) -> (Stop, Clock) {
     let (tx, cancel) = mpsc::channel();
     let mut slots = Vec::new();
-    if let Ok(exe) = std::env::current_exe() {
+    if let Some(exe) = path {
         for provider in PROVIDERS {
-            let Some(feed) = modes[provider as usize].feed(web) else { continue };
-            // A cancelled thread may still hold the previous handle briefly.
-            if let Some(handle) = event_handle(Some(&updated(&exe, provider, feed)), false) {
-                slots.push((handle, provider, feed));
+            for feed in [Feed::Web, Feed::Profile] {
+                if feed == Feed::Profile && modes[provider as usize].feed(false) != Some(feed) {
+                    continue;
+                }
+                // A cancelled thread may still hold the previous handle briefly.
+                if let Some(handle) = event_handle(Some(&updated(exe, provider, feed)), false) {
+                    slots.push((handle, provider, feed));
+                }
             }
         }
     }
@@ -133,7 +141,7 @@ impl Clock {
                 Wake::Cancel
             };
         };
-        let mut handles = [HANDLE::default(); PROVIDERS.len() + 1];
+        let mut handles = [HANDLE::default(); PROVIDERS.len() * 2 + 1];
         handles[0] = HANDLE(stop.as_raw_handle());
         for (i, (handle, ..)) in self.slots.iter().enumerate() {
             handles[i + 1] = HANDLE(handle.as_raw_handle());
@@ -181,7 +189,9 @@ pub(super) fn watch(services: &[Provider], feed: Feed, interactive: bool, out: &
     let Some(stop) = create(Some(&base)) else {
         return super::bridge::reply(out, serde_json::json!({"ready":false}));
     };
-    let Some(closed) = create(None).map(Arc::new) else { return Ok(()) };
+    let Some(closed) = create(None).map(Arc::new) else {
+        return Ok(());
+    };
     let mut handles = vec![HANDLE(stop.as_raw_handle()), HANDLE(closed.as_raw_handle())];
     let mut channels = Vec::new();
     for &provider in services {
@@ -230,11 +240,17 @@ mod tests {
     use windows::Win32::System::Threading::WaitForSingleObject;
 
     #[test]
-    fn inactive_feeds_do_not_wake_the_panel_and_a_switch_cancels_the_wait() {
+    fn web_and_enabled_profiles_share_one_cancellable_wait() {
         let mut modes = [super::super::Mode::Local; PROVIDERS.len()];
         modes[Provider::Gemini as usize] = super::super::Mode::Profile;
-        let (stop, clock) = clock(false, modes);
+        let exe = std::env::temp_dir().join(format!("test-clock-{}.exe", std::process::id()));
+        let (stop, clock) = clock_for(modes, Some(&exe));
+        let changed = |p, f| notify(&updated(&exe, p, f));
         changed(Provider::Gemini, Feed::Web);
+        assert!(matches!(
+            clock.wait(Duration::from_millis(30)),
+            Wake::Changed(Provider::Gemini, Feed::Web)
+        ));
         changed(Provider::Codex, Feed::Profile);
         assert!(matches!(clock.wait(Duration::ZERO), Wake::Tick));
         changed(Provider::Gemini, Feed::Profile);

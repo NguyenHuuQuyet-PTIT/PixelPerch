@@ -999,3 +999,22 @@ No automatic reading yet	自動取得したデータはまだありません
 Disconnect browser	ブラウザーを切断
 New data appears here automatically.	新しいデータはここに自動で表示されます。
 Sync in browser	ブラウザーで同期
+Rainbow	虹
+Lemonade	レモネード
+Butterfly	蝶
+Opal	オパール
+Confetti	紙吹雪
+Peacock	孔雀
+Dragon	龍
+Magma	マグマ
+Meteor	流星
+Royal	ロイヤル
+Kiwi	キウイ
+Snowdrop	待雪草
+Paradise	楽園
+Supernova	超新星
+Laser	レーザー
+App and Web stay separate.	アプリとウェブのデータは別々です。
+View Web	ウェブを表示
+Another copy is connected.	別のコピーが接続されています。
+Move link here	接続をこちらに移す

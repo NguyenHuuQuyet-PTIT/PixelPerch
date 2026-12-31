@@ -15,10 +15,7 @@ fn locations() -> Vec<PathBuf> {
     if let Some(path) = std::env::var_os("APPDATA").map(PathBuf::from).filter(|p| p.is_absolute()) {
         roots.push(path.join("Claude"));
     }
-    if let Some(local) = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-    {
+    if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).filter(|p| p.is_absolute()) {
         // MSIX redirects Roaming into its package. Only look one level down.
         for folder in ["Packages", "Claude-Data"] {
             let Ok(entries) = fs::read_dir(local.join(folder)) else {
@@ -159,6 +156,24 @@ mod tests {
         assert_eq!((report.limits[1].minutes, report.limits[1].left), (10080, 0.0));
         assert!(report.limits.iter().all(|w| w.reset.is_none() && report.expired(w, NOW)));
         assert!(!serde_json::to_string(&report).unwrap().contains("private"));
+    }
+
+    #[test]
+    fn millisecond_order_is_preserved_without_inventing_reset_times() {
+        // Two samples in one second are distinct. A seconds or microseconds
+        // timestamp cannot replace the latest genuine millisecond sample.
+        let data = r#"{"version":2,"samples":[
+            {"t":1799999999999,"u":{"fh":30}},
+            {"t":1799999999001,"u":{"fh":50,"sd":50}},
+            {"t":1800000000,"u":{"fh":99}},
+            {"t":1800000000000000,"u":{"fh":100}}
+        ]}"#;
+        let report = parse(data).unwrap();
+        assert_eq!(report.at, NOW - 1);
+        assert_eq!(report.limits.len(), 1);
+        assert_eq!((report.limits[0].left, report.limits[0].reset), (70., None));
+        assert!(!report.expired(&report.limits[0], NOW + 898));
+        assert!(report.expired(&report.limits[0], NOW + 899));
     }
 
     #[test]

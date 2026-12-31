@@ -2,7 +2,19 @@
 //! browser, network, file I/O, timers for site navigation or profile needed.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { host, ids, sites } from './sync.mjs';
+import { host, ids, sites, landing } from './sync.mjs';
+
+test('only provider home and usage routes can signal a retry', () => {
+  for (const id of ids) for (const url of sites[id].urls) assert.equal(landing(url), id);
+  assert.equal(landing('https://claude.ai/new'), 'claude');
+  assert.equal(landing('https://chatgpt.com/'), 'codex');
+  assert.equal(landing('https://gemini.google.com/u/1/app'), 'gemini');
+  for (const url of [undefined, 'https://claude.ai/login', 'https://claude.ai/chat/123',
+    'https://gemini.google.com/app/thread', 'https://grok.com/c/thread', 'https://chatgpt.com.evil.test/',
+    'https://test@chatgpt.com/', 'http://claude.ai/new', 'https://chatgpt.com/auth/callback']) {
+    assert.equal(landing(url), undefined);
+  }
+});
 
 function signal() {
   const callbacks = new Set();
@@ -131,9 +143,64 @@ test('worker respects opt-in, port lifetime, profile destination, cooldown and s
   assert.equal(visits.at(-1), sites.gemini.urls[0]);
   assert.equal(tabs.get(visits.length).active, true);
   assert.equal(reports.at(-1).target, 'profile');
+  const home = (url, overrides = {}) => api.tabs.onUpdated.emit(900, { status: 'complete' }, { url, active: true, ...overrides });
+  const url = 'https://gemini.google.com/app';
+  home(url);
+  await advance();
+  assert.equal(visits.length, count + 1, 'current reading needs no retry');
+  await advance(31000);
+  fail = true;
+  await rpc('refresh', { ids: ['gemini'] });
+  await advance();
+  fail = false;
+  const failedAt = visits.length;
+  home(url, { active: false });
+  home(url, { incognito: true });
+  home('https://claude.ai/new');
+  home('https://gemini.google.com/app/private');
+  await advance(31000);
+  assert.equal(visits.length, failedAt);
+  home(url);
+  home(url);
+  await advance();
+  await advance();
+  assert.equal(visits.length, failedAt + 1);
+  assert.equal(reports.at(-1).target, 'profile');
+  assert.equal(reports.at(-1).limits[0].left, 71);
+  assert.equal(tabs.size, 1, 'only the earlier guided tab remains');
+  // The user can finish signing in while the original inactive tab is
+  // redirecting to Login. Retry once, even if two Home events arrived.
+  await advance(31000);
+  await rpc('refresh', { ids: ['gemini'] });
+  await advance(1);
+  const background = tabs.get(visits.length);
+  assert.equal(background.active, false);
+  background.url = 'https://gemini.google.com/login';
+  home(url);
+  home(url);
+  for (let i = 0; i < 5; i++) await advance(1000);
+  assert.equal(data['status-gemini'].state, 'login');
+  const beforeRetry = visits.length;
+  await advance(28000);
+  assert.equal(visits.length, beforeRetry);
+  await advance(3000);
+  await advance(1000);
+  assert.equal(data['status-gemini'].state, 'ok');
+  assert.equal(visits.length, beforeRetry + 1);
+  const beforeRevoke = visits.length;
+  await advance(31000);
+  fail = true;
+  await rpc('refresh', { ids: ['gemini'] });
+  await advance();
+  fail = false;
+  home(url);
+  await advance(5000);
+  assert.equal(visits.length, beforeRevoke + 1, '30 second floor');
   access.clear();
   api.permissions.onRemoved.emit();
   await advance();
+  await advance(40000);
+  assert.equal(visits.length, beforeRevoke + 1, 'revocation cancels the delayed retry');
   assert.equal((await rpc('status')).connected, false);
   assert.equal(ports[1].ended, true);
   assert.deepEqual(data.enabled, []);

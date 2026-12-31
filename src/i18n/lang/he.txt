@@ -1000,3 +1000,22 @@ No automatic reading yet	עדיין אין קריאה אוטומטית
 Disconnect browser	ניתוק הדפדפן
 New data appears here automatically.	נתונים חדשים יופיעו כאן אוטומטית.
 Sync in browser	סנכרון בדפדפן
+Rainbow	קשת בענן
+Lemonade	לימונדה
+Butterfly	פרפר
+Opal	אופל
+Confetti	קונפטי
+Peacock	טווס
+Dragon	דרקון
+Magma	מאגמה
+Meteor	מטאור
+Royal	מלכותי
+Kiwi	קיווי
+Snowdrop	גלנטוס
+Paradise	גן עדן
+Supernova	סופרנובה
+Laser	לייזר
+App and Web stay separate.	היישום והאתר נשארים נפרדים.
+View Web	הצגת האתר
+Another copy is connected.	עותק אחר מחובר.
+Move link here	העברת החיבור לכאן

@@ -999,3 +999,22 @@ No automatic reading yet	Noch keine automatischen Daten
 Disconnect browser	Browser trennen
 New data appears here automatically.	Neue Daten erscheinen hier automatisch.
 Sync in browser	Im Browser abgleichen
+Rainbow	Regenbogen
+Lemonade	Limonade
+Butterfly	Schmetterling
+Opal	Opal
+Confetti	Konfetti
+Peacock	Pfau
+Dragon	Drache
+Magma	Magma
+Meteor	Meteor
+Royal	Königlich
+Kiwi	Kiwi
+Snowdrop	Schneeglöckchen
+Paradise	Paradies
+Supernova	Supernova
+Laser	Laser
+App and Web stay separate.	App und Web bleiben getrennt.
+View Web	Web anzeigen
+Another copy is connected.	Eine andere Kopie ist verbunden.
+Move link here	Verbindung hierher verschieben

@@ -56,7 +56,7 @@ def main():
                               "Trong Cài đặt → Giao diện, chọn chủ đề, màu và kiểu hiển thị hạn mức.\r\n"
                               "Chọn Cả hai để xem phần trăm còn lại và giờ đặt lại từng kỳ 5 giờ và 7 ngày.\r\n"
                               "Thiết lập tự động một lần ở Web → một dịch vụ → Kết nối và mở hướng dẫn.\r\n"
-                              "Tải thư mục extensions\\ai-quota vào Chrome, Edge hoặc Brave. Đăng nhập, bật các dịch vụ và cấp quyền.\r\n"
+                              "Tải thư mục extensions\\ai-quota vào Chrome, Edge hoặc Brave. Đăng nhập, bật các dịch vụ và cấp quyền. Nếu vừa chuyển kết nối, tải tiện ích từ thư mục mới.\r\n"
                               "Giữ trình duyệt mở. Mở docs\\AI-QUOTA.vi.md để chọn nguồn cho từng app hoặc kết nối một tài khoản riêng.\r\n"
                               "Bản mới nhất https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest\r\n").encode("utf-8-sig")
     json.loads(files["extensions/ai-quota/manifest.json"])

@@ -999,3 +999,22 @@ No automatic reading yet	아직 자동으로 읽은 데이터가 없습니다
 Disconnect browser	브라우저 연결 해제
 New data appears here automatically.	새 데이터가 여기에 자동으로 표시됩니다.
 Sync in browser	브라우저에서 동기화
+Rainbow	무지개
+Lemonade	레모네이드
+Butterfly	나비
+Opal	오팔
+Confetti	꽃가루
+Peacock	공작
+Dragon	용
+Magma	마그마
+Meteor	유성
+Royal	왕실
+Kiwi	키위
+Snowdrop	설강화
+Paradise	낙원
+Supernova	초신성
+Laser	레이저
+App and Web stay separate.	앱과 웹 데이터는 별도로 유지됩니다.
+View Web	웹 보기
+Another copy is connected.	다른 복사본이 연결되어 있습니다.
+Move link here	연결을 여기로 이동

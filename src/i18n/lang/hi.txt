@@ -999,3 +999,22 @@ No automatic reading yet	अभी तक अपने आप डेटा न�
 Disconnect browser	ब्राउज़र डिसकनेक्ट करें
 New data appears here automatically.	नया डेटा यहाँ अपने आप दिखेगा।
 Sync in browser	ब्राउज़र में सिंक करें
+Rainbow	इंद्रधनुष
+Lemonade	नींबू पानी
+Butterfly	तितली
+Opal	ओपल
+Confetti	रंगीन कतरन
+Peacock	मोर
+Dragon	ड्रैगन
+Magma	मैग्मा
+Meteor	उल्का
+Royal	शाही
+Kiwi	कीवी
+Snowdrop	हिमपुष्प
+Paradise	स्वर्ग
+Supernova	सुपरनोवा
+Laser	लेज़र
+App and Web stay separate.	ऐप और वेब अलग रहते हैं।
+View Web	वेब देखें
+Another copy is connected.	दूसरी प्रति जुड़ी है।
+Move link here	कनेक्शन यहाँ लाएँ

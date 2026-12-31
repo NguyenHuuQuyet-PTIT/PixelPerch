@@ -12,7 +12,8 @@ pub(super) fn read() -> Result<Vec<Limit>, Failure> {
     if !supports_usage(&super::run(&exe, &["--version"], b"")?) {
         return Err(Failure::Unsupported);
     }
-    parse(&super::run(&exe, &["usage", "--json"], b"")?)
+    let output = super::run(&exe, &["usage", "--json"], b"")?;
+    parse(&output, super::now())
 }
 
 fn supports_usage(version: &str) -> bool {
@@ -49,7 +50,7 @@ fn executable() -> Option<PathBuf> {
         .find(|exe| exe.is_file())
 }
 
-fn parse(output: &str) -> Result<Vec<Limit>, Failure> {
+fn parse(output: &str, at: i64) -> Result<Vec<Limit>, Failure> {
     let data: Value = serde_json::from_str(output).map_err(|_| Failure::Unavailable)?;
     if data["status"] != "SUCCESS" {
         let error = data["error"].as_str().unwrap_or_default().to_ascii_lowercase();
@@ -78,9 +79,12 @@ fn parse(output: &str) -> Result<Vec<Limit>, Failure> {
             continue;
         };
         for bucket in buckets {
-            let Some(limit) = window(label, bucket) else { continue };
+            let Some(limit) = window(label, bucket, at) else { continue };
             if let Some(other) = limits.iter_mut().find(|l| l.label == label && l.minutes == limit.minutes) {
-                if limit.left < other.left {
+                // Some responses contain both sides of a reset. Compare
+                // percentages only among readings with the same freshness.
+                let expired = |v: &Limit| v.reset.is_some_and(|r| r <= at);
+                if (expired(&limit), limit.left) < (expired(other), other.left) {
                     *other = limit;
                 }
             } else {
@@ -95,7 +99,7 @@ fn parse(output: &str) -> Result<Vec<Limit>, Failure> {
     Ok(limits)
 }
 
-fn window(label: &str, bucket: &Value) -> Option<Limit> {
+fn window(label: &str, bucket: &Value, at: i64) -> Option<Limit> {
     // A 5h window may still say 100% when a spent weekly quota disables it.
     if bucket["disabled"] == true || !bucket["remaining_amount"].is_null() {
         return None;
@@ -114,8 +118,11 @@ fn window(label: &str, bucket: &Value) -> Option<Limit> {
     let reset = bucket["reset_time"]
         .as_str()
         .and_then(|time| chrono::DateTime::parse_from_rfc3339(time).ok())
+        .filter(|time| time.offset().local_minus_utc().unsigned_abs() <= 14 * 3600)
         .map(|time| time.timestamp())
-        .filter(|seconds| *seconds > 0); // Epoch zero means the window hasn't started.
+        // Epoch zero means the window hasn't started. Keep real past
+        // deadlines so the dashboard can mark those buckets expired.
+        .filter(|&seconds| seconds > 0 && (minutes == 0 || seconds <= super::latest_reset(at, minutes)));
     Some(Limit {
         label: label.into(),
         minutes,
@@ -128,6 +135,7 @@ fn window(label: &str, bucket: &Value) -> Option<Limit> {
 mod tests {
     use super::*;
     use serde_json::json;
+    const NOW: i64 = 1_893_452_400; // 2029-12-31 23:00 UTC
 
     fn usage(groups: Value) -> Result<Vec<Limit>, Failure> {
         parse(
@@ -137,6 +145,7 @@ mod tests {
                 "command": {"name": "usage", "data": {"groups": groups}}
             })
             .to_string(),
+            NOW,
         )
     }
 
@@ -146,6 +155,10 @@ mod tests {
         let limits = read().unwrap();
         assert!(!limits.is_empty());
         assert!(limits.iter().all(|limit| (0.0..=100.0).contains(&limit.left)));
+        let at = super::super::now();
+        let upcoming = limits.iter().filter(|limit| limit.reset.is_some_and(|t| t > at)).count();
+        println!("Antigravity windows {} with future reset {upcoming}", limits.len());
+        assert!(limits.iter().any(|limit| limit.reset.is_none_or(|t| t > at)));
     }
 
     #[test]
@@ -211,6 +224,43 @@ mod tests {
     }
 
     #[test]
+    fn old_bucket_never_masks_a_lower_priority_current_reading() {
+        let limits = usage(json!([{"name":"Gemini Models", "buckets":[
+            {"window":"5h", "remaining_fraction":0, "reset_time":"2029-12-31T23:00:00Z"},
+            {"window":"5h", "remaining_fraction":0.75, "reset_time":"2030-01-01T07:00:00.125+07:00"},
+            {"window":"5h", "remaining_fraction":0.01, "reset_time":"2029-12-31T22:59:59Z"}
+        ]}]))
+        .unwrap();
+        assert_eq!(limits.len(), 1);
+        assert_eq!((limits[0].left, limits[0].reset), (75.0, Some(NOW + 3600)));
+    }
+
+    #[test]
+    fn a_full_week_reported_by_a_slightly_faster_server_keeps_its_exact_reset() {
+        let limits = usage(json!([{"name":"Gemini Models", "buckets":[
+            {"window":"weekly", "remaining_fraction":1.0, "reset_time":"2030-01-07T23:00:02Z"}
+        ]}]))
+        .unwrap();
+        assert_eq!(limits[0].reset, Some(NOW + 604_802));
+    }
+
+    #[test]
+    fn invalid_or_out_of_window_resets_never_become_a_clock() {
+        for time in [
+            "2030-02-30T03:00:00Z",
+            "2030-01-01T02:30:00",
+            "2030-01-01T04:00:16Z",
+            "2030-01-01T15:00:00+15:00",
+        ] {
+            let limits = usage(json!([{"name":"Gemini", "buckets":[
+                {"window":"5h", "remaining_fraction":0.5, "reset_time":time}
+            ]}]))
+            .unwrap();
+            assert_eq!((limits[0].left, limits[0].reset), (50., None), "{time}");
+        }
+    }
+
+    #[test]
     fn counts_and_invalid_or_unrelated_data_are_never_shown_as_percentages() {
         let result = usage(json!([
             {"name":"Unknown", "buckets":[{"remaining_fraction":1}]},
@@ -223,9 +273,9 @@ mod tests {
             ]}
         ]));
         assert!(matches!(result, Err(Failure::Unsupported)));
-        assert!(matches!(parse("not json"), Err(Failure::Unavailable)));
+        assert!(matches!(parse("not json", NOW), Err(Failure::Unavailable)));
         assert!(matches!(
-            parse(r#"{"status":"ERROR","error":"Please sign in"}"#),
+            parse(r#"{"status":"ERROR","error":"Please sign in"}"#, NOW),
             Err(Failure::SignIn)
         ));
     }

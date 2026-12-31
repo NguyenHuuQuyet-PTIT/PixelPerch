@@ -999,3 +999,22 @@ No automatic reading yet	Автоматических данных пока не
 Disconnect browser	Отключить браузер
 New data appears here automatically.	Новые данные появятся здесь автоматически.
 Sync in browser	Синхронизировать в браузере
+Rainbow	Радуга
+Lemonade	Лимонад
+Butterfly	Бабочка
+Opal	Опал
+Confetti	Конфетти
+Peacock	Павлин
+Dragon	Дракон
+Magma	Магма
+Meteor	Метеор
+Royal	Королевский
+Kiwi	Киви
+Snowdrop	Подснежник
+Paradise	Рай
+Supernova	Сверхновая
+Laser	Лазер
+App and Web stay separate.	Приложение и веб-версия разделены.
+View Web	Веб-версия
+Another copy is connected.	Подключена другая копия.
+Move link here	Перенести подключение сюда

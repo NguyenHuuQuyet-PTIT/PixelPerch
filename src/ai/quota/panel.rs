@@ -31,6 +31,7 @@ pub enum Choice {
     Options,
     Rotate(bool),
     Connect(bool),
+    Transfer,
     Mode(Mode),
     Accept,
     Cancel,
@@ -88,6 +89,8 @@ pub struct Dashboard {
     requested: [Option<Instant>; 2],
     forced: [[Option<Instant>; PROVIDERS.len()]; 2],
     pending: [[bool; PROVIDERS.len()]; 2],
+    // An unchanged local tool may still be running across a mode edit.
+    carried: [Option<u64>; PROVIDERS.len()],
     source_generation: [u64; 2],
 }
 
@@ -249,6 +252,7 @@ impl Dashboard {
                 if next[i] != self.modes[i] {
                     self.replace_manual(provider, None);
                     self.reports[0][i] = None;
+                    self.carried[i] = None;
                     self.forced[0][i] = None;
                 }
             }
@@ -265,8 +269,9 @@ impl Dashboard {
         let previous = self.modes;
         let requested = self.requested[0];
         let pending = self.pending[0];
+        let generation = self.source_generation[0];
         self.configure(cfg);
-        if self.web || previous == self.modes || self.timer.is_none() {
+        if previous == self.modes || self.timer.is_none() {
             return;
         }
         self.close();
@@ -278,9 +283,12 @@ impl Dashboard {
         }
         for provider in PROVIDERS {
             let i = provider as usize;
-            if self.imported[i].is_none() && (previous[i] != self.modes[i] || pending[i]) {
+            if previous[i] == self.modes[i] && pending[i] && self.modes[i].feed(false).is_none() {
+                self.carried[i].get_or_insert(generation);
                 self.pending[0][i] = true;
-                refresh(tx, false, self.generation, Some(provider), self.modes, false);
+            } else if self.imported[i].is_none() && (previous[i] != self.modes[i] || pending[i]) {
+                self.pending[0][i] = true;
+                refresh(tx, false, self.source_generation[0], Some(provider), self.modes, false);
             }
         }
     }
@@ -319,6 +327,10 @@ impl Dashboard {
     }
 
     fn register(&mut self, command: Option<bool>, tx: &EventSender) {
+        self.register_with(tx, move || super::registration::apply(command));
+    }
+
+    fn register_with(&mut self, tx: &EventSender, operation: impl FnOnce() -> LinkState + Send + 'static) {
         if self.connection == LinkState::Busy {
             return;
         }
@@ -327,7 +339,7 @@ impl Dashboard {
         self.link_generation = id;
         let tx = tx.clone();
         crate::net::spawn("quota-link", move || {
-            tx.send(AppEvent::AiQuotaConnection(id, super::registration::apply(command)));
+            tx.send(AppEvent::AiQuotaConnection(id, operation()));
         });
     }
 
@@ -382,9 +394,7 @@ impl Dashboard {
 
         // The extension signals every write. The slower scheduled check also
         // covers newly connected browsers and elapsed reset times.
-        let interval = if self.web { 30 } else { 90 };
         let source = self.web as usize;
-        let age = self.requested[source].map(|t| t.elapsed().as_secs()).unwrap_or(interval);
         let opened = self.timer.is_none();
         if manual && !opened && self.requested[source].is_some() {
             // A click in Details never runs an unrelated CLI or opens other
@@ -404,52 +414,78 @@ impl Dashboard {
                 self.forced[source][p as usize] = Some(at);
                 self.pending[source][p as usize] = true;
             }
-            self.refresh_slots(tx, self.source_generation[source], only, true);
+            self.refresh_slots(tx, self.web, only, true);
             return;
         }
-        if !opened && age < interval {
+        // A single cancellable wait covers both views. Each source has its own
+        // cadence and generation so switching tabs never restarts a CLI.
+        let remaining = [0, 1].map(|i| {
+            let interval = if i == 0 { 90_u64 } else { 30 };
+            interval.saturating_sub(self.requested[i].map_or(interval, |t| t.elapsed().as_secs()))
+        });
+        if !opened && !remaining.contains(&0) {
             return;
         }
-        let (stop, wait) = clock(self.web, self.modes);
+        let (stop, wait) = clock(self.modes);
         self.timer = Some(stop);
-        if age >= interval {
-            self.generation = next_generation();
-            self.source_generation[source] = self.generation;
-            self.requested[source] = Some(Instant::now());
-            self.pending[source] = self.automatic_slots();
-            self.refresh_slots(tx, self.generation, None, manual);
-        } else {
-            self.generation = self.source_generation[source];
+        let mut first = 90;
+        for (i, left) in remaining.into_iter().enumerate() {
+            let web = i == 1;
+            if left == 0 {
+                if !web {
+                    self.carried.fill(None);
+                }
+                self.source_generation[i] = next_generation();
+                self.requested[i] = Some(Instant::now());
+                self.pending[i] = self.slots(web);
+                self.refresh_slots(tx, web, None, manual && i == source);
+            }
+            first = first.min(if left > 0 {
+                left
+            } else if web {
+                30
+            } else {
+                90
+            });
         }
-        let tx = tx.clone();
+        self.generation = self.source_generation[source];
+        let generations = self.source_generation;
         let generation = self.generation;
-        let first = interval
-            .saturating_sub(self.requested[source].map(|t| t.elapsed().as_secs()).unwrap_or(0))
-            .max(1);
+        let tx = tx.clone();
         let modes = self.modes;
-        let web = self.web;
         crate::net::spawn("quota-watch", move || {
             let deadline = Instant::now() + Duration::from_secs(first);
-            let read = |provider, feed| {
+            let read = |provider: Provider, feed, reopening: bool| {
                 let result = super::bridge::browser_reading(provider, feed);
-                tx.send(AppEvent::AiQuota(Report {
-                    provider,
-                    web,
-                    generation,
-                    result,
-                }));
+                for (i, generation) in generations.into_iter().enumerate() {
+                    let web = i == 1;
+                    if (reopening && remaining[i] == 0) || modes[provider as usize].feed(web) != Some(feed) {
+                        continue;
+                    }
+                    tx.send(AppEvent::AiQuota(Report {
+                        provider,
+                        web,
+                        generation,
+                        result: result.clone(),
+                    }));
+                }
             };
-            if opened && age < interval {
-                // A response may have arrived while the island was collapsed.
+            if opened {
+                // A browser write may have arrived while collapsed. Do not
+                // start another page load or run a second local command.
                 for provider in PROVIDERS {
-                    if let Some(feed) = modes[provider as usize].feed(web) {
-                        read(provider, feed);
+                    let mode = modes[provider as usize];
+                    if remaining[1] > 0 || (remaining[0] > 0 && mode == Mode::Shared) {
+                        read(provider, super::Feed::Web, true);
+                    }
+                    if remaining[0] > 0 && mode == Mode::Profile {
+                        read(provider, super::Feed::Profile, true);
                     }
                 }
             }
             loop {
                 match wait.wait(deadline.saturating_duration_since(Instant::now())) {
-                    Wake::Changed(provider, feed) => read(provider, feed),
+                    Wake::Changed(provider, feed) => read(provider, feed, false),
                     Wake::Cancel => return,
                     Wake::Tick => break,
                 }
@@ -458,21 +494,26 @@ impl Dashboard {
         });
     }
     fn automatic_slots(&self) -> [bool; PROVIDERS.len()] {
-        PROVIDERS.map(|id| self.web || self.imported[id as usize].is_none())
+        self.slots(self.web)
+    }
+
+    fn slots(&self, web: bool) -> [bool; PROVIDERS.len()] {
+        PROVIDERS.map(|id| web || self.imported[id as usize].is_none())
     }
 
     // A manual app import shadows its own provider. Avoid running an
     // invisible CLI or opening its usage page until the import is removed.
-    fn refresh_slots(&self, tx: &EventSender, generation: u64, only: Option<Provider>, manual: bool) {
-        let enabled = self.automatic_slots();
+    fn refresh_slots(&self, tx: &EventSender, web: bool, only: Option<Provider>, manual: bool) {
+        let generation = self.source_generation[web as usize];
+        let enabled = self.slots(web);
         if enabled.iter().all(|&v| v) {
-            refresh(tx, self.web, generation, only, self.modes, manual);
+            refresh(tx, web, generation, only, self.modes, manual);
         } else {
             for p in PROVIDERS
                 .into_iter()
                 .filter(|p| enabled[*p as usize] && only.is_none_or(|id| id == *p))
             {
-                refresh(tx, self.web, generation, Some(p), self.modes, manual);
+                refresh(tx, web, generation, Some(p), self.modes, manual);
             }
         }
     }
@@ -490,7 +531,7 @@ impl Dashboard {
                 self.pin_timer = None;
                 return true;
             }
-            if self.timer.is_none() || self.web != pin.web {
+            if self.timer.is_none() {
                 refresh(tx, pin.web, id, Some(pin.provider), self.modes, false);
             }
         }
@@ -509,12 +550,17 @@ impl Dashboard {
         let pinned = self.pin.as_ref().is_some_and(|p| p.provider == r.provider && p.web == r.web);
         if self.pin_timer.is_some() && pinned && r.generation == self.pin_generation {
             // The open view has its own, more frequent refresh.
-            if self.timer.is_some() && self.web == r.web {
+            if self.timer.is_some() {
                 return false;
             }
-        } else if self.source_generation[r.web as usize] != r.generation {
+        } else if self.source_generation[r.web as usize] != r.generation
+            && (r.web || self.carried[r.provider as usize] != Some(r.generation))
+        {
             return false;
         } else {
+            if !r.web {
+                self.carried[r.provider as usize] = None;
+            }
             self.pending[r.web as usize][r.provider as usize] = false;
         }
         let cache = &mut self.reports[r.web as usize][r.provider as usize];
@@ -535,7 +581,9 @@ impl Dashboard {
         {
             self.sync = false;
         }
-        (self.visible && self.web == r.web) || pinned
+        // A newly available Web reading changes the fallback action on
+        // the App card, never the App value itself or an existing pin.
+        (self.visible && (self.web == r.web || (r.web && self.local_missing(r.provider)))) || pinned
     }
 
     fn review(&mut self, snapshot: Option<Snapshot>) {
@@ -624,8 +672,13 @@ impl Dashboard {
                     self.options = None;
                     self.save_failed = false;
                     if self.browser_needed(id) {
+                        if self.local_missing(id) {
+                            self.choose(Choice::Source(true), tx);
+                        }
                         self.sync = true;
-                        self.register(None, tx);
+                        if self.connection != LinkState::Busy {
+                            self.register(None, tx);
+                        }
                         self.open_usage(id, tx);
                     } else {
                         self.sync = false;
@@ -656,6 +709,14 @@ impl Dashboard {
                 self.show_guide_after_link = on;
                 self.options = None;
                 self.register(Some(on), tx);
+            }
+            Choice::Transfer => {
+                if self.detail.is_some() && self.connection == LinkState::Previous {
+                    self.sync = true;
+                    self.show_guide_after_link = true;
+                    self.options = None;
+                    self.register_with(tx, super::registration::migrate);
+                }
             }
             Choice::Mode(mode) if !self.web && (self.sync || mode == Mode::Shared) => {
                 if let Some(id) = self.detail {
@@ -979,9 +1040,27 @@ impl Dashboard {
         self.preferred(s, t).map(|w| (s, w))
     }
 
+    fn local_missing(&self, id: Provider) -> bool {
+        let i = id as usize;
+        !self.web
+            && self.imported[i].is_none()
+            && !self.linked(id)
+            && !self.pending[0][i]
+            && !self.get(id).is_some_and(|r| super::fresh(r, now()))
+    }
+
+    fn web_available(&self, id: Provider) -> bool {
+        self.local_missing(id) && self.source(id, true).is_some_and(|r| super::fresh(r, now()))
+    }
+
     fn status(&self, provider: Provider) -> &'static str {
+        if self.web_available(provider) {
+            return tr("View Web");
+        }
         match self.get(provider) {
-            Some(Err(Failure::BrowserSync)) if self.requested[self.web as usize].is_some_and(|t| t.elapsed().as_secs() < 20) => tr("Checking…"),
+            Some(Err(Failure::BrowserSync)) if self.requested[self.web as usize].is_some_and(|t| t.elapsed().as_secs() < 20) => {
+                tr("Checking…")
+            }
             Some(Err(Failure::Unsupported)) if self.web || self.linked(provider) => tr("No clear percentage"),
             Some(Err(Failure::Missing)) if !self.web && self.modes[provider as usize] == Mode::Visible => tr("Show app usage"),
             Some(Err(e)) => problem(provider, self.web || self.linked(provider), *e),
@@ -1298,7 +1377,9 @@ impl Dashboard {
             _ => return None,
         };
         let bit = 1 << provider as usize;
-        let enabled = |feed: u8| if feed & bit == 0 { tr("Not connected") } else { tr("Connected") };
+        let enabled = |feed: u8| {
+            if feed & bit == 0 { tr("Not connected") } else { tr("Connected") }
+        };
         Some(format!(
             "{} · {}   {}/5     |     {} · {}   {}/5",
             tr("Web"),
@@ -1654,6 +1735,7 @@ mod tests {
         d.reports[1][id as usize] = Some(Err(Failure::Missing));
         for (state, expected) in [
             (LinkState::Off, Choice::Connect(true)),
+            (LinkState::Previous, Choice::Transfer),
             (LinkState::On, Choice::Extension),
             (LinkState::Watching { web: 1, profile: 31 }, Choice::Extension),
             (LinkState::Watching { web: 31, profile: 0 }, Choice::Sync),
@@ -1811,12 +1893,21 @@ mod tests {
         };
         d.open(&tx);
         let previous = d.generation;
+        d.pending[0][0] = true;
         let cfg = AiCfg {
             quota_linked: vec!["gemini".into()],
             ..Default::default()
         };
         d.reconfigure(&cfg, &tx);
         assert_ne!(d.generation, previous);
+        let original = Report {
+            provider: Provider::Codex,
+            web: false,
+            generation: previous,
+            result: Err(Failure::SignIn),
+        };
+        assert!(d.receive(&original));
+        assert!(!d.receive(&original));
         assert_eq!(d.pending[0], [false, false, false, true, false]);
         assert!(!d.wake(previous, &tx));
         d.pending[0].fill(false);
@@ -1884,6 +1975,48 @@ mod tests {
     }
 
     #[test]
+    fn both_sources_refresh_from_one_timer_without_merging_unrelated_accounts() {
+        let (tx, _rx) = EventSender::new(Default::default());
+        let mut d = Dashboard {
+            visible: true,
+            ..Default::default()
+        };
+        // Supply all local inputs by independent test profiles. Never run a real CLI.
+        d.modes.fill(Mode::Profile);
+        d.modes[3] = Mode::Local;
+        d.open(&tx);
+        assert!(d.requested.iter().all(Option::is_some));
+        let [app, web] = d.source_generation;
+        assert_ne!(app, web);
+        let id = Provider::Gemini;
+        assert!(d.receive(&Report {
+            provider: id,
+            web: false,
+            generation: app,
+            result: Err(Failure::Missing)
+        }));
+        let incoming = Report {
+            provider: id,
+            web: true,
+            generation: web,
+            result: Ok(Snapshot::new(vec![sample(300, 42., now() + 120)])),
+        };
+        assert!(d.receive(&incoming));
+        assert!(d.web_available(id));
+        assert!(matches!(d.get(id), Some(Err(Failure::Missing))));
+        d.choose(Choice::Pin(id, 0), &tx);
+        assert!(d.pin.is_none());
+        d.requested[1] = Some(Instant::now() - Duration::from_secs(31));
+        assert!(d.wake(d.generation, &tx));
+        assert_eq!(d.source_generation[0], app);
+        assert_ne!(d.source_generation[1], web);
+        assert!(!d.receive(&incoming));
+        d.choose(Choice::Source(true), &tx);
+        assert_eq!(d.reading(id, now()).unwrap().1.left, 42.);
+        d.close();
+    }
+
+    #[test]
     fn switching_sources_reuses_recent_requests_and_stops_when_closed() {
         let mut d = Dashboard {
             visible: true,
@@ -1939,7 +2072,7 @@ mod tests {
             weekly: true,
             detail: Some(Provider::Antigravity),
             page: 1,
-            requested: [None, Some(Instant::now())],
+            requested: [Some(Instant::now()); 2],
             source_generation: [0, 55],
             ..Default::default()
         };
@@ -2091,7 +2224,10 @@ mod tests {
         for hit in hits {
             assert!(matches!(hit.action, Action::Quota(_)));
             assert!(
-                hit.rect.x >= 0. && hit.rect.y >= 0. && hit.rect.x + hit.rect.w <= area.w + 0.01 && hit.rect.y + hit.rect.h <= area.h + 0.01
+                hit.rect.x >= 0.
+                    && hit.rect.y >= 0.
+                    && hit.rect.x + hit.rect.w <= area.w + 0.01
+                    && hit.rect.y + hit.rect.h <= area.h + 0.01
             );
         }
     }

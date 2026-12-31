@@ -23,7 +23,7 @@ const REQUESTS: &str = concat!(
 pub(super) fn read() -> Result<Vec<Limit>, Failure> {
     let exe = executable().ok_or(Failure::Missing)?;
     let output = super::run_until(&exe, &["app-server"], REQUESTS.as_bytes(), |line| reply(line).is_some())?;
-    parse(&output)
+    parse(&output, super::now())
 }
 
 fn executable() -> Option<PathBuf> {
@@ -84,7 +84,7 @@ fn reply(line: &str) -> Option<Value> {
     }
 }
 
-fn parse(output: &str) -> Result<Vec<Limit>, Failure> {
+fn parse(output: &str, at: i64) -> Result<Vec<Limit>, Failure> {
     let message = output.lines().find_map(reply).ok_or(Failure::Unavailable)?;
     let error = &message["error"];
     if !error.is_null() {
@@ -125,8 +125,15 @@ fn parse(output: &str) -> Result<Vec<Limit>, Failure> {
         let reset = match &window["resetsAt"] {
             Value::Null => None,
             n => match n.as_i64() {
-                // Unix seconds, not milliseconds.
-                Some(t @ 0..=253_402_300_799) => Some(t),
+                // The app server uses Unix seconds. Treat 13 digits as
+                // milliseconds only when the result fits a declared period.
+                // An elapsed reset must stay elapsed, even on a new read.
+                Some(t @ 0..=253_402_300_799) => (minutes == 0 || t <= super::latest_reset(at, minutes)).then_some(t),
+                Some(t @ 1_000_000_000_000..=9_999_999_999_999)
+                    if minutes > 0 && (t / 1000).abs_diff(at) <= u64::from(minutes) * 60 + 15 =>
+                {
+                    Some(t / 1000)
+                }
                 _ => continue,
             },
         };
@@ -138,16 +145,13 @@ fn parse(output: &str) -> Result<Vec<Limit>, Failure> {
             reset,
         });
     }
-    if limits.is_empty() {
-        Err(Failure::Unsupported)
-    } else {
-        Ok(limits)
-    }
+    if limits.is_empty() { Err(Failure::Unsupported) } else { Ok(limits) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    const NOW: i64 = 1_899_999_000;
 
     #[test]
     #[ignore = "asks the installed Codex client for the signed-in account's limits"]
@@ -155,6 +159,10 @@ mod tests {
         let windows = read().unwrap();
         assert!(!windows.is_empty());
         assert!(windows.iter().all(|w| (0.0..=100.0).contains(&w.left)));
+        let at = super::super::now();
+        let upcoming = windows.iter().filter(|limit| limit.reset.is_some_and(|t| t > at)).count();
+        println!("Codex windows {} with future reset {upcoming}", windows.len());
+        assert!(windows.iter().any(|limit| limit.reset.is_none_or(|t| t > at)));
     }
 
     #[test]
@@ -181,19 +189,46 @@ mod tests {
 {"method":"account/rateLimits/updated","params":{}}
 {"method":"server/request","id":2}
 {"id":2,"result":{"rateLimitsByLimitId":{"other":{"primary":{"usedPercent":99}},"codex":{"primary":{"usedPercent":17.5,"windowDurationMins":300,"resetsAt":1900000000},"secondary":{"usedPercent":100,"windowDurationMins":10080}}}}}"#;
-        let limits = parse(output).unwrap();
+        let limits = parse(output, NOW).unwrap();
         assert_eq!(limits.len(), 2);
-        assert_eq!(
-            (limits[0].left, limits[0].minutes, limits[0].reset),
-            (82.5, 300, Some(1900000000))
-        );
+        assert_eq!((limits[0].left, limits[0].minutes, limits[0].reset), (82.5, 300, Some(1900000000)));
         assert_eq!((limits[1].left, limits[1].minutes, limits[1].reset), (0.0, 10080, None));
     }
 
     #[test]
     fn an_older_server_can_leave_out_the_duration() {
-        let limits = parse(r#"{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":0}}}}"#).unwrap();
+        let limits = parse(r#"{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":0}}}}"#, NOW).unwrap();
         assert_eq!((limits[0].left, limits[0].minutes, limits[0].reset), (100.0, 0, None));
+    }
+
+    #[test]
+    fn keeps_a_current_week_when_the_first_window_has_already_reset() {
+        let snapshot = super::super::Snapshot {
+            at: NOW,
+            limits: parse(
+                &serde_json::json!({"id":2,"result":{"rateLimits":{
+                    "primary":{"usedPercent":75,"windowDurationMins":300,"resetsAt":1899999000},
+                    "secondary":{"usedPercent":27,"windowDurationMins":10080,"resetsAt":1_900_000_000_999_i64}
+                }}})
+                .to_string(),
+                NOW,
+            )
+            .unwrap(),
+        };
+        assert!(snapshot.expired(&snapshot.limits[0], NOW));
+        assert_eq!(snapshot.limits[1].reset, Some(1_900_000_000));
+        assert!(!snapshot.expired(&snapshot.limits[1], NOW));
+    }
+
+    #[test]
+    fn never_displays_a_deadline_beyond_the_declared_window() {
+        let output = serde_json::json!({"id":2,"result":{"rateLimits":{
+            "primary":{"usedPercent":23,"windowDurationMins":300,"resetsAt":253_402_300_799_i64},
+            "secondary":{"usedPercent":17,"windowDurationMins":10080,"resetsAt":1_909_999_000_000_i64}
+        }}});
+        let limits = parse(&output.to_string(), NOW).unwrap();
+        assert_eq!(limits.len(), 1);
+        assert_eq!((limits[0].left, limits[0].reset), (77., None));
     }
 
     #[test]
@@ -205,14 +240,14 @@ mod tests {
             r#"{"primary":{"usedPercent":"12"}}"#,
         ] {
             let output = format!(r#"{{"id":2,"result":{{"rateLimits":{snapshot}}}}}"#);
-            assert!(matches!(parse(&output), Err(Failure::Unsupported)));
+            assert!(matches!(parse(&output, NOW), Err(Failure::Unsupported)));
         }
     }
 
     #[test]
     fn missing_login_is_different_from_no_reply() {
         let error = r#"{"id":2,"error":{"code":-32600,"message":"chatgpt authentication required to read rate limits"}}"#;
-        assert!(matches!(parse(error), Err(Failure::SignIn)));
-        assert!(matches!(parse(r#"{"id":1,"result":{}}"#), Err(Failure::Unavailable)));
+        assert!(matches!(parse(error, NOW), Err(Failure::SignIn)));
+        assert!(matches!(parse(r#"{"id":1,"result":{}}"#, NOW), Err(Failure::Unavailable)));
     }
 }

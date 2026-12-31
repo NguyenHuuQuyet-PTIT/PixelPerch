@@ -156,7 +156,7 @@ fn duration(mut rest: &str) -> Option<u32> {
         last = unit;
         rest = rest[end..].trim_start();
     }
-    (last <= 60).then_some(total)
+    (last <= 60 || (total == 0 && last != u32::MAX)).then_some(total)
 }
 
 // Never apply the PC's current offset to a clock from another service.
@@ -188,9 +188,34 @@ fn with_zone(text: &str) -> Option<(&str, i64)> {
     Some((named.unwrap_or(body).trim_end(), sign * i64::from(3600 * h + 60 * m)))
 }
 
-fn absolute(text: &str, vietnamese: bool) -> Option<i64> {
+fn absolute(text: &str, vietnamese: bool, at: i64) -> Option<i64> {
+    let normalized;
+    let text = if let Some((date, zone)) = text.strip_suffix(')').and_then(|body| body.rsplit_once(" (")) {
+        if !zone.starts_with("utc") && !zone.starts_with("gmt") {
+            return None;
+        }
+        normalized = format!("{date} {zone}");
+        normalized.as_str()
+    } else {
+        text
+    };
     let (body, offset) = with_zone(text)?;
-    let (date, clock) = if body.contains('-') {
+    // "Today" and "tomorrow" belong to the displayed zone, which can
+    // already be a different calendar day from either UTC or Windows.
+    let relative = body
+        .strip_prefix("today ")
+        .map(|clock| (false, clock))
+        .or_else(|| body.strip_prefix("tomorrow ").map(|clock| (true, clock)))
+        .or_else(|| body.strip_prefix("hôm nay ").map(|clock| (false, clock)))
+        .or_else(|| body.strip_prefix("ngày mai ").map(|clock| (true, clock)));
+    let (date, clock) = if let Some((tomorrow, clock)) = relative {
+        let today = chrono::DateTime::from_timestamp(at.checked_add(offset)?, 0)?.date_naive();
+        let date = if tomorrow { today.succ_opt()? } else { today };
+        (
+            date,
+            clock.strip_prefix("at ").or_else(|| clock.strip_prefix("lúc ")).unwrap_or(clock),
+        )
+    } else if body.contains('-') {
         let (date, clock) = body.split_once(['t', ' '])?;
         (NaiveDate::parse_from_str(date, "%Y-%m-%d").ok()?, clock)
     } else if vietnamese && body.contains('/') {
@@ -203,9 +228,16 @@ fn absolute(text: &str, vietnamese: bool) -> Option<i64> {
         (NaiveDate::parse_from_str(date, "%d/%m/%Y").ok()?, clock)
     } else {
         let mut parts = body.splitn(4, ' ');
-        let month = parts.next()?;
-        let day = parts.next()?.trim_end_matches(',');
-        let year = parts.next()?.trim_end_matches(',');
+        let first = parts.next()?;
+        let second = parts.next()?;
+        let (month, day) = if digits(first, 1..=2).is_some() {
+            (second, first)
+        } else {
+            (first, second.strip_suffix(',').unwrap_or(second))
+        };
+        let year = parts.next()?;
+        let year = year.strip_suffix(',').unwrap_or(year);
+        digits(year, 4..=4)?;
         let clock = parts.next()?;
         let date = NaiveDate::parse_from_str(&format!("{month} {day} {year}"), "%B %d %Y").ok()?;
         (date, clock.strip_prefix("at ").unwrap_or(clock))
@@ -256,28 +288,34 @@ fn countdown(line: &str, window: u32, at: i64) -> Option<i64> {
     let body = reset_text(line)?;
     let epoch = if let Some(value) = body.strip_prefix("in ").or_else(|| body.strip_prefix("sau ")) {
         let value = value.replace(", ", " ").replace(" and ", " ").replace(" và ", " ");
-        at.checked_add(i64::from(duration(&value)?))?
+        let delay = duration(&value)?;
+        if delay > window.saturating_mul(60) {
+            return None;
+        }
+        return at.checked_add(i64::from(delay));
     } else {
         let value = ["at ", "on ", "vào lúc ", "vào ", "lúc "]
             .iter()
             .find_map(|p| body.strip_prefix(p))
             .unwrap_or(body);
-        absolute(value, !line.starts_with("reset") && !line.starts_with("next reset"))?
+        absolute(value, !line.starts_with("reset") && !line.starts_with("next reset"), at)?
     };
-    (epoch > at && epoch.abs_diff(at) <= u64::from(window) * 60).then_some(epoch)
+    // Preserve explicit elapsed resets. Dropping their timestamp would
+    // make an old percentage look current on each refresh.
+    (epoch > 0 && epoch <= super::latest_reset(at, window)).then_some(epoch)
 }
 
-fn split_reset(mut line: String) -> [String; 2] {
-    if line.len() <= 768
-        && let Some(percent) = line.find('%')
-    {
-        let start = percent + 1;
+fn split_reset(mut line: String, provider: Provider) -> [String; 2] {
+    if line.len() <= 768 {
+        let start = line.find('%').map_or(0, |percent| percent + 1);
         for (pos, c) in line[start..].char_indices() {
             if !matches!(c, ' ' | ',' | '·' | '•') {
                 continue;
             }
             let offset = start + pos + c.len_utf8();
-            if reset_text(&line[offset..]).is_some() {
+            if reset_text(&line[offset..]).is_some()
+                && (start > 0 || heading(line[..offset].trim_end_matches([' ', ',', '·', '•']), provider, true).is_some())
+            {
                 let reset = line.split_off(offset);
                 line.truncate(line.trim_end_matches([' ', ',', '·', '•']).len());
                 return [line, reset];
@@ -312,7 +350,7 @@ pub(super) fn parse(provider: Provider, input: &str, at: i64) -> Option<Snapshot
                 .to_lowercase()
                 .replace(['‐', '‑', '‒', '–', '—'], "-")
         })
-        .flat_map(split_reset)
+        .flat_map(|line| split_reset(line, provider))
         .filter(|s| !s.is_empty())
         .take_while(|s| {
             ![
@@ -457,6 +495,9 @@ mod tests {
         let now = 1_798_552_800; // 2026-12-29 14:00 UTC
         for (service, text, delta) in [
             (Provider::Codex, "5h: 83% left • Resets at 2026-12-29T16:30:00.000Z", 9000),
+            (Provider::Claude, "Current session • Resets today at 4:30 PM (GMT)\n17% used", 9000),
+            (Provider::Gemini, "5 giờ\nCòn lại 83%\nĐặt lại hôm nay lúc 23:30 (UTC+7)", 9000),
+            (Provider::Codex, "5h\n83% left\nResets on 29 Dec 2026 at 16:30 UTC", 9000),
             (
                 Provider::Claude,
                 "Current session\nResets Dec 29, 2026 at 4:30 PM UTC\n17% used",
@@ -510,8 +551,11 @@ mod tests {
             "Dec 29, 2026 4:30 PM",
             "2026-12-29T15:00",
             "2026-12-29T15:00:00+14:01",
-            "2026-12-29T13:59:59Z",
-            "2026-12-29T19:00:01Z",
+            "today at 4:30 PM",
+            "tomorrow at 4:30 PM (PST)",
+            "Dec 29, 26 4:30 PM GMT",
+            "Dec 29, 2026 4:30 PM (UTC+14:30)",
+            "2026-12-29T19:00:16Z",
             "2026-12-29 14:60 UTC",
             "2026-12-29 14:30 UTC+0:60",
             "2026-11-59T14:30Z",
@@ -520,7 +564,6 @@ mod tests {
             "in 00:05",
             "in 00:65:00",
             "in 1m 60s",
-            "in 0s",
         ] {
             let s = parse(Provider::Codex, &format!("5h\n83% left\nResets {body}"), now).unwrap();
             assert_eq!((s.limits[0].reset, s.limits[0].left), (None, 83.), "{body}");
@@ -534,6 +577,34 @@ mod tests {
             )
             .is_none()
         );
+    }
+
+    #[test]
+    fn exact_elapsed_deadlines_expire_only_their_own_period() {
+        let at = 1_798_552_800; // 2026-12-29 14:00 UTC
+        let s = parse(
+            Provider::Codex,
+            "5h\n83% left\nResets at 2026-12-29T13:59:59Z\nWeekly\n20% used\nResets in 22m",
+            at,
+        )
+        .unwrap();
+        assert_eq!(s.limits[0].reset, Some(at - 1));
+        assert!(s.expired(&s.limits[0], at));
+        assert_eq!(s.limits[1].reset, Some(at + 1320));
+        assert!(!s.expired(&s.limits[1], at));
+        assert_eq!(countdown("resets at 2026-12-29t14:00:00z", SESSION, at), Some(at));
+        for value in ["0s", "0m", "0h", "00:00:00"] {
+            assert_eq!(countdown(&format!("resets in {value}"), SESSION, at), Some(at));
+        }
+    }
+
+    #[test]
+    fn relative_days_use_the_explicit_offset_across_midnight() {
+        let at = 1_798_552_800; // Dec 29 14:00 UTC, Dec 30 01:00 at UTC+11
+        assert_eq!(countdown("resets today at 02:30 utc+11", SESSION, at), Some(at + 5400));
+        assert_eq!(countdown("đặt lại ngày mai lúc 00:30 gmt+7", SESSION, at), Some(at + 12600));
+        assert_eq!(countdown("resets tomorrow at 2:30 am utc+11", SESSION, at), None);
+        assert_eq!(countdown("resets tomorrow at 2:30 am utc+11", WEEK, at), Some(at + 91800));
     }
 
     #[test]
@@ -571,7 +642,6 @@ mod tests {
             "Resets Monday",
             "resets in 4h",
             "resets in 1h 91m",
-            "resets in 0m",
             "resets in 4294967295h 3m",
         ] {
             assert_eq!(countdown(value, 300, 10), None);

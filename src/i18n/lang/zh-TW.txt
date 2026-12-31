@@ -999,3 +999,22 @@ No automatic reading yet	尚未自動讀取到資料
 Disconnect browser	中斷瀏覽器連線
 New data appears here automatically.	新資料會自動顯示在這裡。
 Sync in browser	在瀏覽器中同步
+Rainbow	彩虹
+Lemonade	檸檬水
+Butterfly	蝴蝶
+Opal	蛋白石
+Confetti	彩紙
+Peacock	孔雀
+Dragon	飛龍
+Magma	熔岩
+Meteor	流星
+Royal	皇家
+Kiwi	奇異果
+Snowdrop	雪花蓮
+Paradise	樂園
+Supernova	超新星
+Laser	雷射
+App and Web stay separate.	應用程式和網頁版的資料仍分開儲存。
+View Web	查看網頁版
+Another copy is connected.	已有另一個版本連線。
+Move link here	將連線移至此處

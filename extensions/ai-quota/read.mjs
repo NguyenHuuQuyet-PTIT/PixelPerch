@@ -65,7 +65,7 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
   for (const source of text.split(/\r?\n/)) {
     const line = clean(source);
     if (!line) continue;
-    const split = line.length <= 512 && line.includes('%') && line.match(/^([^%]*%[^%]*?)[ ,·•]+((?:next reset|resets?|(?:sẽ )?(?:đặt lại|làm mới)|lần đặt lại tiếp theo)[: ].*)$/);
+    const split = line.length <= 512 && !resetLabel.test(line) && line.match(/^(.+?)[ ,·•]+((?:next reset|resets?|(?:sẽ )?(?:đặt lại|làm mới)|lần đặt lại tiếp theo)[: ].*)$/);
     if (split) lines.push(split[1], split[2]);
     else lines.push(line);
   }
@@ -90,7 +90,7 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
     if (!resetLabel.test(prefix) || !/^:? *(?:in|at|on|sau|vào lúc|lúc|vào)?$/.test(prefix.replace(resetLabel, '')) ||
         /%/.test(value) || resetLabel.test(value) || value.length > 120) continue;
     const combined = prefix + ' ' + value;
-    if (resetTime(combined, 10080)) lines.splice(i - 1, 2, combined);
+    if (resetTime(combined, 10080) !== undefined) lines.splice(i - 1, 2, combined);
   }
   // Accessible text is useful when the rendered meter is only a coloured
   // bar. Require its exact period heading in this panel and an explicit
@@ -133,6 +133,7 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
     while (j < lines.length && resetLabel.test(lines[j])) {
       if (lines[j].includes('%')) return null;
       const reset = resetTime(lines[j++], 10080);
+      if (reset <= now) return null;
       if (reset && limit.reset && reset !== limit.reset) return null;
       if (reset) limit.reset = reset;
     }
@@ -175,6 +176,7 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
   function absolute(value, vietnamese) {
     // Avoid Date.parse's local-time fallback, locale-dependent date order,
     // and automatic rollover of impossible dates such as 31 February.
+    value = value.replace(/ \(((?:utc|gmt)[^()]*)\)$/, ' $1');
     const zone = value.match(/(?:z|(?:utc|gmt)(?: *([+-])(\d{1,2})(?::?(\d\d))?)?|([+-])(\d\d):?(\d\d))$/);
     if (!zone) return;
     const hours = Number(zone[2] || zone[5] || 0), mins = Number(zone[3] || zone[6] || 0);
@@ -186,13 +188,26 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
     const vi = vietnamese && body.match(/^(?:ngày )?(\d{1,2})\/(\d{1,2})\/(\d{4}),? (?:lúc )?(.+)$/);
     const reverse = vietnamese && body.match(/^(.+?) (?:ngày )?(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
     const en = body.match(/^([a-z]{3,9}) (\d{1,2}),? (\d{4}),? (?:at )?(.+)$/);
+    const dayFirst = body.match(/^(\d{1,2}) ([a-z]{3,9}) (\d{4}),? (?:at )?(.+)$/);
+    const relative = body.match(/^(today|tomorrow|hôm nay|ngày mai) (?:at |lúc )?(.+)$/);
     if (iso) [, year, month, day, clock] = iso;
     else if (vi) [, day, month, year, clock] = vi;
     else if (reverse) [, clock, day, month, year] = reverse;
-    else if (en) {
-      [, , day, year, clock] = en;
+    else if (relative) {
+      // Calculate the displayed date in the provider's explicit offset.
+      // Never substitute the computer's local date for an unzoned clock.
+      const nextDay = /^(?:tomorrow|ngày mai)$/.test(relative[1]);
+      const local = new Date((now + offset * 60 + (nextDay ? 86400 : 0)) * 1000);
+      year = local.getUTCFullYear();
+      month = local.getUTCMonth() + 1;
+      day = local.getUTCDate();
+      clock = relative[2];
+    } else if (en || dayFirst) {
+      let monthName;
+      if (en) [, monthName, day, year, clock] = en;
+      else [, day, monthName, year, clock] = dayFirst;
       const names = 'january february march april may june july august september october november december'.split(' ');
-      month = names.findIndex(name => name === en[1] || name.slice(0, 3) === en[1]) + 1;
+      month = names.findIndex(name => name === monthName || name.slice(0, 3) === monthName) + 1;
     } else return;
     const time = clock.match(/^(\d{1,2}):(\d\d)(?::(\d\d)(?:\.\d{1,9})?)?(?: ?(am|pm))?$/);
     if (!time || Number(year) < 1970 || !Number(month) || Number(month) > 12 || Number(time[2]) > 59 || Number(time[3]) > 59) return;
@@ -208,27 +223,45 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
   function resetTime(line, minutes) {
     if (!resetLabel.test(line) || line.length > 160 || line.includes('%')) return;
     const body = line.replace(resetLabel, '').replace(/^:? *(?:(?:at|on|vào lúc|lúc|vào) )?/, '');
-    const bounded = epoch => epoch > now && epoch <= now + minutes * 60 ? epoch : undefined;
+    // A passed reset and an unknown date are distinct. Never refresh a
+    // percentage from an expired period by stripping its deadline.
+    // Tolerate a small server clock offset for an absolute timestamp.
+    // Never shift the reported instant or extend an expired reading.
+    const bounded = epoch => Number.isSafeInteger(epoch) && epoch <= now + minutes * 60 + 15 ? epoch : undefined;
+    const durationText = body.replace(/^(?:in|sau) /, '');
+    const key = [line, body, durationText].find(value => times.has(value));
+    const precise = key && bounded(absolute(times.get(key) || '', false));
+    if (precise <= now) return precise;
     if (/^(?:in|sau) /.test(body)) {
-      const duration = body.slice(body.indexOf(' ') + 1).replace(/, | (?:and|và) /g, ' ');
+      function countdown(seconds, resolution) {
+        if (!seconds) return now;
+        // A rounded countdown and a visible <time> must agree to within
+        // the displayed unit. Only the timestamp carries exact seconds.
+        if (precise && Math.abs(now + seconds - precise) >= resolution) return;
+        return precise ?? (seconds <= minutes * 60 ? now + seconds : undefined);
+      }
+      const duration = durationText.replace(/, | (?:and|và) /g, ' ');
       const clock = duration.match(/^(\d{1,3}):([0-5]\d):([0-5]\d)$/);
-      if (clock) return bounded(now + Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3]));
+      if (clock) return countdown(Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3]), 1);
       const match = duration.match(/^(?:(\d+) ?(?:days?|d|ngày) *)?(?:(\d+) ?(?:hours?|hrs?|h|giờ) *)?(?:(\d+) ?(?:minutes?|mins?|m|phút) *)?(?:(\d+) ?(?:seconds?|secs?|s|giây))?$/);
-      if (!match || !match[3] && !match[4]) return;
+      if (!match || !duration) return precise;
       const [days, h, m, s] = match.slice(1).map(n => Number(n || 0));
       if (match[1] && h > 23 || match[2] && m > 59 || match[3] && s > 59) return;
-      return bounded(now + days * 86400 + h * 3600 + m * 60 + s);
+      const seconds = days * 86400 + h * 3600 + m * 60 + s;
+      if (seconds && !match[3] && !match[4]) return precise;
+      return countdown(seconds, match[4] ? 1 : 60);
     }
     const stamp = absolute(body, !/^(?:next reset|reset)/.test(line));
-    const key = times.has(line) ? line : body;
-    if (times.has(key)) {
-      const precise = absolute(times.get(key) || '', false);
-      if (stamp && precise && stamp !== precise) return;
-      if (precise) return bounded(precise);
-    }
+    // A minute-only human label can refer to an exact second within it.
+    if (precise && stamp && Math.floor(stamp / 60) === Math.floor(precise / 60)
+        && !/\d:\d\d:\d\d/.test(body)) return precise;
+    if (stamp <= now) return stamp;
+    if (stamp && precise && stamp !== precise) return;
+    if (precise) return precise;
     return bounded(stamp);
   }
   const limits = new Map();
+  const expired = new Set();
   let label = '';
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -254,8 +287,11 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
       if (resetLabel.test(next)) {
         if (next.includes('%')) return null;
         const found = resetTime(next, minutes);
-        if (reset && found && found !== reset) return null;
-        reset = found || reset;
+        if (found <= now) reset = found;
+        else if (reset === undefined || reset > now) {
+          if (reset && found && found !== reset) return null;
+          reset = found ?? reset;
+        }
         i = k;
         continue;
       }
@@ -275,8 +311,12 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
       if (left !== null && accessible !== left) return null;
       left = accessible;
     }
-    if (left === null) continue;
     const key = label + ':' + minutes;
+    if (reset <= now) {
+      expired.add(key);
+      limits.delete(key);
+    }
+    if (left === null || expired.has(key)) continue;
     const previous = limits.get(key);
     if (previous && (previous.left !== left || previous.reset && reset && previous.reset !== reset)) return null;
     const limit = { minutes, left, label };

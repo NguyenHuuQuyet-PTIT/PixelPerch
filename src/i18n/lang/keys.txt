@@ -39,8 +39,10 @@ Amber
 Amethyst
 Animation speed
 Anime
+Another copy is connected.
 Another copy of PixelPerch handles notifications.
 App
+App and Web stay separate.
 App profile
 Appearance
 Apps
@@ -81,6 +83,7 @@ Brightness can't be changed on this screen
 Browser link ready
 Built-in screen
 Busy
+Butterfly
 CPU
 Calendar
 Calm
@@ -142,6 +145,7 @@ Colours of the island
 Colours of the quota panel
 Comet
 Compact status icons
+Confetti
 Connect
 Connect Chrome, Edge or Brave on this PC
 Connect Claude Code
@@ -200,6 +204,7 @@ Do you like PixelPerch?
 Down and up beside the icon, every second
 Drag all
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc
+Dragon
 Drive {}
 Drives
 Drizzle
@@ -348,12 +353,15 @@ Keep your browser open for automatic updates.
 Keeps the clock pill visible even when a fullscreen app is open
 Kept in the Tools tab
 Keyboard language
+Kiwi
 Lagoon
 Language
 Language and region
+Laser
 Last: {}
 Last: {} · {}
 Left
+Lemonade
 Length
 Less space between the status icons, without smaller icons
 LibreOffice couldn't convert that file
@@ -383,6 +391,7 @@ Lower shows more of what is behind the island and the dock
 Lyrics and colours while something plays
 Lyrics on closed island
 Macaron
+Magma
 Magnifier
 Main screen
 Make it…
@@ -393,6 +402,7 @@ Maximised and snapped windows stop below it
 Measuring…
 Melon
 Memory
+Meteor
 Microphone
 Microphone in use
 Microphone is muted
@@ -421,6 +431,7 @@ Moss
 Mostly clear
 Mouse
 Move
+Move link here
 Move to front
 Multitasking
 Music
@@ -526,6 +537,7 @@ Only sites you enable can sync.
 Only that screen's
 Onyx
 Opacity
+Opal
 Open
 Open Google Calendar's settings with the button below.
 Open Outlook's shared calendar settings with the button below.
@@ -557,6 +569,7 @@ Overview
 PC screen only
 Paired
 Paper
+Paradise
 Partly cloudy
 Paste
 Paste link
@@ -564,6 +577,7 @@ Paste on click
 Pause notch
 Paused
 Peach
+Peacock
 Pearl
 Permission wasn't given
 Photos
@@ -619,6 +633,7 @@ Quit
 Quota layout
 RAM
 Rain
+Rainbow
 Read a visible usage panel if local data is missing.
 Read app
 Read from the installed app or CLI.
@@ -646,6 +661,7 @@ Right
 Right-click an app to pin it here
 Rings
 Rose
+Royal
 Ruby
 Run as administrator
 Sage
@@ -711,6 +727,7 @@ Sky
 Slate
 Sleep
 Snow
+Snowdrop
 Solid when closed
 Some files are still in use: {}
 Song title on the closed island
@@ -738,6 +755,7 @@ Stopped; the rest wasn't converted
 Storage
 Sunrise
 Sunset
+Supernova
 Support PixelPerch
 Sync
 Sync in browser
@@ -867,6 +885,7 @@ Use this source
 VPN
 Velvet
 Version {}
+View Web
 View account
 View my benefits
 Violet

@@ -14,6 +14,20 @@ export const ids = Object.keys(sites);
 export const originFor = id => new URL(sites[id].urls[0]).origin + '/*';
 export const allowed = (api, id) => ids.includes(id) && api.permissions.contains({ origins: [originFor(id)] });
 
+// A landing page is a reason to retry a missing reading, never evidence of
+// login or account identity. Return only a provider ID. Do not inject here.
+export function landing(address) {
+  if (!URL.canParse(address)) return;
+  const { protocol, origin, pathname, username, password, hash } = new URL(address);
+  if (protocol !== 'https:' || username || password) return;
+  const route = usagePage(address);
+  if (route) return route.provider;
+  if (hash) return;
+  if (origin === 'https://claude.ai' && /^\/(?:new\/?)?$/.test(pathname)) return 'claude';
+  if (origin === 'https://chatgpt.com' && /^\/(?:codex\/?)?$/.test(pathname)) return 'codex';
+  if (origin === 'https://gemini.google.com' && /^\/(?:u\/\d+\/)?$/.test(pathname)) return 'gemini';
+}
+
 // Throttle the full page loads, even across worker restarts. Never advance a
 // reading's time on a cache hit. The desktop hides expired readings separately.
 export function due(previous, force, now) {
@@ -171,6 +185,9 @@ export async function showUsage(api, provider, current, target, pause = delay) {
     if (!before.active || before.status !== 'complete') continue;
     const address = before.url;
     const route = usagePage(address);
+    // The sign-in flow can finish at Home instead of returning to Usage.
+    // Leave this tab to the user, and retry in a separate inactive tab.
+    if (!route && landing(address) === provider) return { state: 'landed' };
     if (route?.provider !== provider) continue;
     try {
       const data = await execute(api, tab.id, readUsage, [route], 1300);

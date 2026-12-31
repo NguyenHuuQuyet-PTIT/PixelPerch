@@ -94,7 +94,7 @@ fn color(c: Rgba) -> Color {
 
 /// Relative coordinates keep the gradient attached to both edges through
 /// a resize. The compositor stretches it without an app-side animation.
-fn island_brush(c: &Compositor, start: Rgba, end: Option<Rgba>) -> Result<CompositionBrush> {
+fn island_brush(c: &Compositor, start: Rgba, theme: &Theme) -> Result<CompositionBrush> {
     let gradient = |mut end: Rgba| -> Result<CompositionBrush> {
         end.3 = start.3;
         let brush = c.CreateLinearGradientBrush()?;
@@ -103,10 +103,14 @@ fn island_brush(c: &Compositor, start: Rgba, end: Option<Rgba>) -> Result<Compos
         brush.SetEndPoint(Vector2 { x: 1.0, y: 0.5 })?;
         let stops = brush.ColorStops()?;
         stops.Append(&c.CreateColorGradientStopWithOffsetAndColor(0.0, color(start))?)?;
+        if let Some(mut mid) = theme.tint_mid {
+            mid.3 = start.3;
+            stops.Append(&c.CreateColorGradientStopWithOffsetAndColor(0.5, color(mid))?)?;
+        }
         stops.Append(&c.CreateColorGradientStopWithOffsetAndColor(1.0, color(end))?)?;
         brush.cast()
     };
-    if let Some(brush) = end.and_then(|end| gradient(end).ok()) {
+    if let Some(brush) = theme.tint_end.and_then(|end| gradient(end).ok()) {
         return Ok(brush);
     }
     c.CreateColorBrushWithColor(color(start))?.cast()
@@ -334,20 +338,20 @@ impl IslandVisual {
             // No blur behind (transparency effects off, or Windows 10): show
             // the desktop through a denser tint instead.
             Backdrop::Glass if !super::blur_behind() => {
-                let tint = island_brush(c, super::glass_tint(t.tint, t.chosen), t.tint_end)?;
+                let tint = island_brush(c, super::glass_tint(t.tint, t.chosen), t)?;
                 self.backdrop.SetBrush(None::<&CompositionBrush>)?;
                 self.tint.SetBrush(&tint)?;
                 self.shoulders.set_brushes(&tint, None)?;
             }
             Backdrop::Glass => {
                 let back: CompositionBrush = c.CreateHostBackdropBrush()?.cast()?;
-                let tint = island_brush(c, t.tint, t.tint_end)?;
+                let tint = island_brush(c, t.tint, t)?;
                 self.backdrop.SetBrush(&back)?;
                 self.tint.SetBrush(&tint)?;
                 self.shoulders.set_brushes(&back, Some(&tint))?;
             }
             Backdrop::Solid => {
-                let back = island_brush(c, t.tint, t.tint_end)?;
+                let back = island_brush(c, t.tint, t)?;
                 self.backdrop.SetBrush(&back)?;
                 self.tint.SetBrush(None::<&CompositionBrush>)?;
                 self.shoulders.set_brushes(&back, None)?;

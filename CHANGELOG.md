@@ -4,6 +4,44 @@ What changed in each version of PixelPerch, newest first: the notes of each rele
 
 The setup and portable links in every entry download the [latest PixelPerch AI release](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest). Notes through 1.4.2 describe the [original PixelPerch project](https://github.com/Rover1218/PixelPerch).
 
+# 1.9.0 (2026-12-31)
+
+**PixelPerch AI 1.9.0** kiểm tra Ứng dụng và Web cùng lúc, tự thử lại khi bạn quay về sau đăng nhập và tăng bộ sưu tập lên **110 chủ đề**. Hỗ trợ GPT · Codex, Claude, Antigravity, Gemini Apps và Grok.
+
+## Which file do I need?
+
+| Máy Windows | Bản cài đặt | Bản chạy trực tiếp |
+|---|---|---|
+| Intel hoặc AMD x64 | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) |
+| ARM64, gồm Snapdragon | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip) |
+
+- Windows 10 phiên bản 2004 trở lên hoặc Windows 11. Nếu dùng bản ZIP, giải nén toàn bộ vào thư mục mới rồi chạy `pixelperch.exe`.
+- Thoát bản gốc trước khi mở PixelPerch AI. Trình cài tạo thư mục và lối tắt riêng. Hai bản dùng chung cơ chế nhận thông báo của Windows. Nếu bản gốc đang giữ quyền này, bản AI sẽ giữ nguyên đăng ký của bản gốc.
+- Các tệp `update.json` và `update-arm64.json` dành cho trình cập nhật. Bản fork dùng khóa ký cập nhật riêng. Các tệp EXE chưa được ký Authenticode.
+
+## Đăng nhập và theo dõi
+
+1. Mở **AI → Hạn mức AI → Web → thẻ dịch vụ**. Chọn **Kết nối và mở hướng dẫn**. Nếu ba trình duyệt đang trỏ tới cùng một bản ZIP cũ được nhận diện, bạn có thể chọn **Chuyển kết nối sang đây**.
+2. Nạp tiện ích **1.6.0** trong Chrome, Edge hoặc Brave. Nếu đổi thư mục, gỡ tiện ích cũ rồi chọn thư mục mới. Nếu nâng cấp tại chỗ, nạp lại tiện ích. Đăng nhập và bật những dịch vụ bạn cần.
+3. Mở Hạn mức AI để nhận số liệu. Nếu còn thiếu, bấm **Đồng bộ trên trình duyệt** và mở bảng hạn mức trong tab vừa hiện. Tiện ích thử đọc trong tối đa 90 giây. Tài khoản cần có phần trăm và kỳ dùng được hỗ trợ.
+4. Với Ứng dụng, Codex và Antigravity có thể dùng công cụ trên máy. Claude dùng bản ghi Desktop phù hợp hoặc kết nối Claude Code. **Xem Web** đưa bạn đến dữ liệu Web riêng nếu máy chưa có số. Với Gemini và Grok, có thể chọn **Dùng Web** khi cùng tài khoản và hạn mức, hoặc dùng hồ sơ riêng. PixelPerch không tự xác nhận hai tài khoản giống nhau.
+
+![Kết nối trình duyệt](https://raw.githubusercontent.com/NguyenHuuQuyet-PTIT/PixelPerch/v1.9.0/docs/pictures/ai-sync-browser.png)
+
+## Giờ đặt lại và hoạt động nền
+
+- Kỳ đã đặt lại bị ẩn riêng, các kỳ còn hạn vẫn hiển thị. Hỗ trợ thêm mốc mili giây và nhãn thời gian có múi giờ. Dấu **—** nghĩa là nguồn thiếu dữ liệu rõ ràng.
+- Tiện ích có thể thử lại khi bạn về trang chính hoặc trang hạn mức của dịch vụ đã bật, kể cả khi đóng bảng. Mỗi hồ sơ dùng tối đa một tab nền tạm cùng lúc và có thể giữ một tiến trình chờ. Lượt truy cập có thể xuất hiện trong lịch sử trình duyệt. Tắt các dịch vụ trong tiện ích để ngừng theo dõi.
+- Chỉ số liệu và trạng thái cần thiết được chuyển tới PixelPerch trên máy. Tệp hạn mức cũ có thể còn sau khi ngắt kết nối.
+
+[Hướng dẫn tiếng Việt](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/blob/main/docs/AI-QUOTA.vi.md) · [Quyền riêng tư](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/blob/main/PRIVACY.md)
+
+## Thêm 15 chủ đề ba màu
+
+Mở **Cài đặt → Giao diện → Mới** để chọn 8 chủ đề sáng và 7 chủ đề tối. Có thể chọn màu và bố cục bảng hạn mức riêng.
+
+![Các chủ đề mới](https://raw.githubusercontent.com/NguyenHuuQuyet-PTIT/PixelPerch/v1.9.0/docs/pictures/ai-themes-dark.png)
+
 # 1.8.0 (2026-12-30)
 
 **PixelPerch AI 1.8.0** đơn giản hóa đồng bộ, giảm số tab nền và tăng bộ sưu tập lên **95 chủ đề**. Bản này hỗ trợ GPT · Codex, Claude, Antigravity, Gemini Apps và Grok.

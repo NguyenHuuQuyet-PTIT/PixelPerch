@@ -1,6 +1,6 @@
 # PixelPerch · AI quota
 
-Optional Manifest V3 companion **1.5.0** for [PixelPerch AI](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest) **1.8.0** on Windows. Supports
+Optional Manifest V3 companion **1.6.0** for [PixelPerch AI](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest) **1.9.0** on Windows. Supports
 ChatGPT / Codex, Claude, Antigravity, Gemini Apps and the Grok weekly total.
 The interface follows the browser language (Vietnamese or English).
 [Hướng dẫn có ảnh](../../docs/AI-QUOTA.vi.md)
@@ -18,7 +18,9 @@ The interface follows the browser language (Vietnamese or English).
 3. Sign into the sites you use in that browser profile. In the popup choose
    **Web**, then **Enable all five** or individual switches. Accept access
    for the chosen sites. Keep a normal browser window open.
-4. Choose **Sync in browser** or **Sync** on a connected Web card to
+4. The desktop checks both sources when the dashboard opens. Returning to
+   a supported home or usage page in your active tab can also retry a missing
+   or stale reading. If still missing, choose **Sync in browser** or **Sync** on a connected Web card to
    open the service in that profile. Sign in if needed and keep the
    usage panel visible in this new tab. The extension checks only this
    tab for this request, while active, for up to 90 seconds. You control
@@ -52,7 +54,9 @@ site with your browser session. Visits use the network and may appear in
 history. Only structured limits or a status code go back to PixelPerch on
 this PC. The extension neither extracts credentials nor sends prompts.
 With the panel closed and nothing pinned, no new scheduled reads are
-requested. Work already started can finish. The native host waits locally
+requested. The extension can still retry on an active navigation to an
+enabled service's home or usage view. It keeps no URLs and does not read
+the landing tab. Work already started can finish. The native host waits locally
 for signals while the extension is connected. Reconnection attempts do
 not load AI sites.
 
