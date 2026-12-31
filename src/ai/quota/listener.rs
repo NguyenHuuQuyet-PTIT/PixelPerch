@@ -1,5 +1,5 @@
 //! Sleep on Windows events while Chromium has an opt-in native port open.
-//! A request is just a provider and a manual-refresh bit. No URLs or commands
+//! A request identifies a provider and a fixed action. No URLs or commands
 //! can cross this channel. Each copy has its own events in this login session.
 use super::{Feed, Modes, PROVIDERS, Provider};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -38,6 +38,16 @@ fn notify(name: &str) -> bool {
 
 pub(super) fn request(provider: Provider, feed: Feed, force: bool) -> bool {
     std::env::current_exe().is_ok_and(|exe| notify(&event(&channel(&exe, feed), provider, force)))
+}
+
+fn interactive_event(base: &str, provider: Provider) -> String {
+    format!("{base}.{}.show", provider.name())
+}
+
+/// Only called by a click. A missing or old extension falls back to the
+/// system browser. Background checks can never signal this event.
+pub(super) fn show_usage(provider: Provider, feed: Feed) -> bool {
+    std::env::current_exe().is_ok_and(|exe| notify(&interactive_event(&channel(&exe, feed), provider)))
 }
 
 /// Look for a live browser subscription without waking it, opening a site or
@@ -164,7 +174,7 @@ fn event_handle(name: Option<&str>, exclusive: bool) -> Option<OwnedHandle> {
     }
 }
 
-pub(super) fn watch(services: &[Provider], feed: Feed, out: &mut impl Write) -> io::Result<()> {
+pub(super) fn watch(services: &[Provider], feed: Feed, interactive: bool, out: &mut impl Write) -> io::Result<()> {
     let base = channel(&std::env::current_exe()?, feed);
     // Only one browser profile may feed each slot at a time. Never silently
     // merge two sessions. Drop all handles on EOF or a setup/uninstall signal.
@@ -180,7 +190,14 @@ pub(super) fn watch(services: &[Provider], feed: Feed, out: &mut impl Write) -> 
                 return Ok(());
             };
             handles.push(HANDLE(owner.as_raw_handle()));
-            channels.push((owner, provider, force));
+            channels.push((owner, provider, Some(force)));
+        }
+        if interactive {
+            let Some(owner) = create(Some(&interactive_event(&base, provider))) else {
+                return Ok(());
+            };
+            handles.push(HANDLE(owner.as_raw_handle()));
+            channels.push((owner, provider, None));
         }
     }
     std::thread::Builder::new().name("quota-port".into()).spawn(move || {
@@ -198,7 +215,11 @@ pub(super) fn watch(services: &[Provider], feed: Feed, out: &mut impl Write) -> 
         let Some((_, provider, force)) = channels.get(i as usize) else {
             break;
         };
-        super::bridge::reply(out, serde_json::json!({"provider":provider, "force":force}))?;
+        let message = match force {
+            Some(force) => serde_json::json!({"provider":provider, "force":force}),
+            None => serde_json::json!({"provider":provider, "show":true}),
+        };
+        super::bridge::reply(out, message)?;
     }
     Ok(())
 }
@@ -262,7 +283,8 @@ mod tests {
                 .stdout(Stdio::piped())
                 .spawn()
                 .unwrap();
-            let body = serde_json::to_vec(&serde_json::json!({"watch":["gemini","claude"],"target":target})).unwrap();
+            let body =
+                serde_json::to_vec(&serde_json::json!({"watch":["gemini","claude"],"target":target,"interactive":target=="web"})).unwrap();
             let stdin = child.stdin.as_mut().unwrap();
             stdin.write_all(&(body.len() as u32).to_le_bytes()).unwrap();
             stdin.write_all(&body).unwrap();
@@ -302,6 +324,12 @@ mod tests {
         assert_eq!(subscriptions(&path, Feed::Web), expected);
         assert_eq!(subscriptions(&path, Feed::Profile), expected);
         assert!(w.try_recv().is_err() && a.try_recv().is_err());
+        let show = |feed, id| notify(&interactive_event(&channel(&path, feed), id));
+        assert!(!show(Feed::Profile, Provider::Gemini));
+        assert!(!show(Feed::Web, Provider::Grok));
+        assert!(show(Feed::Web, Provider::Gemini));
+        assert_eq!(w.recv_timeout(wait).unwrap(), serde_json::json!({"provider":"gemini","show":true}));
+        assert!(a.try_recv().is_err());
         let (mut conflict, c) = start("web");
         assert_eq!(c.recv_timeout(wait).unwrap()["ready"], false);
         exit(&mut conflict);

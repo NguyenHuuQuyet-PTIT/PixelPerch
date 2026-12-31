@@ -103,8 +103,8 @@ async function preview() {
         ? say('Saved. Open AI quota in PixelPerch.', 'Đã lưu. Mở Hạn mức AI trong PixelPerch.')
         : say('PixelPerch declined these limits.', 'PixelPerch không nhận các hạn mức này.');
     } catch {
-      message.textContent = say('No connection. Use Copy, then Paste in the Web tab.',
-        'Chưa kết nối. Bấm Sao chép, sau đó chọn Dán trong tab Web.');
+      message.textContent = say('Copy, then choose Web → Sync options → Import usage → Paste.',
+        'Bấm Sao chép, rồi chọn Web → Tùy chọn → Nhập số liệu → Dán.');
     } finally {
       send.hidden = true;
     }
@@ -115,8 +115,8 @@ const el = id => document.getElementById(id);
 el('manualTitle').textContent = say('Review a page manually', 'Xem và gửi thủ công');
 el('heading').textContent = say('Auto sync', 'Đồng bộ tự động');
 el('privacy').textContent = say(
-  'Allow selected sites to load their usage in temporary background tabs when enabled, opened or pinned. Only limits go to this PC.',
-  'Cho phép mở tab nền tạm khi bật, xem hoặc ghim hạn mức. Chỉ số liệu hạn mức được gửi về máy này.');
+  'One temporary background tab at a time. Only selected sites are checked. Limits and sync status stay on this PC.',
+  'Chỉ tải từng trang đã bật, mỗi lần một tab nền tạm. Hạn mức và trạng thái đồng bộ được lưu trên máy này.');
 el('for').textContent = say('Sync this profile to', 'Đồng bộ hồ sơ này vào');
 el('appProfile').textContent = say('App profile', 'Hồ sơ app');
 el('sync').textContent = say('Refresh now', 'Cập nhật ngay');
@@ -147,8 +147,9 @@ async function paint() {
   el('setup').textContent = live.conflict
     ? say('Another browser profile is already connected to this destination.',
       'Một hồ sơ trình duyệt khác đang dùng đích đồng bộ này.')
-    : say('In PixelPerch open AI quota → Web → any service → Sync → Connect.',
-      'Mở Hạn mức AI → Web → một dịch vụ → Đồng bộ → Kết nối trong PixelPerch.');
+    : !enabled.length ? say('Enable the services you use and allow site access.', 'Bật dịch vụ bạn dùng và cấp quyền truy cập trang.')
+    : say('In PixelPerch open AI quota → Web → a service → Connect and open guide.',
+      'Mở Hạn mức AI → Web → một dịch vụ → Kết nối và mở hướng dẫn trong PixelPerch.');
   const full = enabled.length === ids.length;
   el('all').textContent = full ? say('Disable all', 'Tắt tất cả') : say('Enable all five', 'Bật cả 5');
   el('all').dataset.off = String(full);
@@ -167,10 +168,21 @@ async function paint() {
     state.textContent = !on ? say('Off', 'Tắt') : !live.active.includes(id) ? say('Site access', 'Cấp quyền')
       : !live.connected ? say('Waiting', 'Chờ kết nối')
       : pending ? say('Checking…', 'Đang đọc…') : !last ? say('Ready', 'Sẵn sàng')
-      : last.state === 'ok' ? new Date(last.at * 1000).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false })
+      : last.state === 'ok' ? when(last)
       : status[last.state];
   }
   el('automatic').hidden = false;
+}
+
+function when(last) {
+  const now = Date.now();
+  if (last.at * 1000 + 900000 <= now || last.reset * 1000 <= now) return say('Out of date','Dữ liệu cũ');
+  const date = new Date((last.reset || last.at) * 1000);
+  const today = date.toDateString() === new Date(now).toDateString();
+  const stamp = date.toLocaleString(locale, {
+    hour: '2-digit', minute: '2-digit', hourCycle:'h23', ...(!today && {day:'2-digit', month:'2-digit'})
+  });
+  return (last.reset ? say('Reset ', 'Đặt lại ') : say('Read ', 'Đã đọc ')) + stamp;
 }
 
 async function setEnabled(selected, on) {

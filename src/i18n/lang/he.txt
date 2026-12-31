@@ -912,14 +912,9 @@ Show app usage	הצגת ניצול
 Browser link ready	הדפדפן מחובר
 Connect Chrome, Edge or Brave on this PC	חיבור Chrome, Edge או Brave במחשב הזה
 Disconnect the other copy first	יש לנתק תחילה את העותק השני
-Load the extension folder, then enable the sites you use.	יש לטעון את תיקיית התוסף ולהפעיל את האתרים הרצויים.
-App quota source	מקור מכסת היישום
-Auto reads visible Usage panels. Use Web only for the same account.	קריאה אוטומטית של לוח שימוש גלוי. יש לבחור באתר רק לאותו החשבון.
-Extension folder	תיקיית התוסף
 Default	ברירת מחדל
 Auto read app	קריאה אוטומטית
 Use Web	דרך האתר
-Set up Web	חיבור לאתר
 Sync	סנכרון
 Profile	פרופיל
 App profile	פרופיל יישום
@@ -967,3 +962,41 @@ Flame	להבה
 Onyx	אוניקס
 New	חדש
 Keep your browser open for automatic updates.	יש להשאיר את הדפדפן פתוח לעדכונים אוטומטיים.
+Prism	מנסרה
+Sorbet	סורבה
+Oasis	נווה מדבר
+Candy	סוכרייה
+Sunrise	זריחה
+Eclipse	ליקוי חמה
+Reef	שונית
+Volcano	הר געש
+Jungle	ג׳ונגל
+Galaxy	גלקסיה
+Tulip	צבעוני
+Melon	מלון
+Wisteria	ויסטריה
+Polar	קוטב
+Macaron	מקרון
+Comet	שביט
+Canyon	קניון
+Tide	גאות
+Carnival	קרנבל
+Mirage	תעתוע
+Sync options	אפשרויות סנכרון
+Automatic sync	סנכרון אוטומטי
+Keep the usage page open while signing in.	יש להשאיר את דף השימוש פתוח בזמן הכניסה.
+Open the usage page to sign in and sync.	יש לפתוח את דף השימוש כדי להיכנס ולסנכרן.
+Connect and open guide	התחברות ופתיחת המדריך
+Only sites you enable can sync.	רק אתרים שהפעלת יוכלו להסתנכרן.
+Add the extension and enable this service.	יש להוסיף את התוסף ולהפעיל את השירות הזה.
+Open setup guide	פתיחת מדריך ההגדרה
+Use Web for this app only if the account and limits match.	יש להשתמש באתר רק אם החשבון והמגבלות זהים לאלה שביישום.
+Read from the installed app or CLI.	קריאה מהיישום המותקן או משורת הפקודה.
+Read a visible usage panel if local data is missing.	בהיעדר נתונים מקומיים, קריאה מלוח השימוש המוצג.
+Use a separate browser profile for a different account.	לחשבון אחר יש להשתמש בפרופיל דפדפן נפרד.
+Use this source	בחירה במקור זה
+Reading automatically	קריאה אוטומטית מתבצעת
+No automatic reading yet	עדיין אין קריאה אוטומטית
+Disconnect browser	ניתוק הדפדפן
+New data appears here automatically.	נתונים חדשים יופיעו כאן אוטומטית.
+Sync in browser	סנכרון בדפדפן

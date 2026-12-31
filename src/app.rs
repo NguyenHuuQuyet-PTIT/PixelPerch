@@ -2071,7 +2071,11 @@ impl App {
     fn island_theme(&self) -> crate::config::Theme {
         let theme = self.cfg.current.active_theme().clone();
         let theme = match self.tinted {
-            Some(c) => crate::config::Theme { tint: crate::render::music_tint(theme.tint, c), ..theme },
+            Some(c) => crate::config::Theme {
+                tint: crate::render::music_tint(theme.tint, c),
+                tint_end: theme.tint_end.map(|end| crate::render::music_tint(end, c)),
+                ..theme
+            },
             None => theme,
         };
         if self.solid_now { solid_of(theme) } else { theme }

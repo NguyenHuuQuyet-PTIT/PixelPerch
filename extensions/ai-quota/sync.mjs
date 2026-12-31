@@ -151,6 +151,42 @@ async function visit(api, provider, url, current, pause) {
   }
 }
 
+// Only the desktop Sync click requests a foreground tab. The URL always comes
+// from our local allowlist. Never click, navigate or close this user-owned tab.
+// Wait briefly for login or a Usage dialog without inspecting unrelated pages.
+export async function showUsage(api, provider, current, target, pause = delay) {
+  if (!ids.includes(provider) || !['web', 'profile'].includes(target)) return;
+  const valid = async () => current() && await allowed(api, provider) && current();
+  if (!await valid()) return;
+  const win = await api.windows.getLastFocused({ windowTypes: ['normal'] });
+  if (!win || win.incognito || !Number.isInteger(win.id) || !await valid()) return;
+  const tab = await api.tabs.create({ windowId: win.id, url: sites[provider].urls[0], active: true });
+  if (!Number.isInteger(tab?.id) || tab.incognito) return;
+  const until = Date.now() + 90000;
+  for (let i = 0; i < 46 && Date.now() < until; i++) {
+    await pause(i < 2 ? 650 : 2000);
+    if (Date.now() >= until || !await valid()) return;
+    const before = await api.tabs.get(tab.id);
+    if (!before || before.incognito || before.windowId !== win.id) return;
+    if (!before.active || before.status !== 'complete') continue;
+    const address = before.url;
+    const route = usagePage(address);
+    if (route?.provider !== provider) continue;
+    try {
+      const data = await execute(api, tab.id, readUsage, [route], 1300);
+      if (data?.provider !== provider || !data.limits?.length) continue;
+      const after = await api.tabs.get(tab.id);
+      if (!after?.active || after.incognito || after.windowId !== win.id ||
+          after.status !== 'complete' || after.url !== address || Date.now() >= until || !await valid()) continue;
+      const message = target === 'profile' ? { ...data, target } : data;
+      const reply = await api.runtime.sendNativeMessage(host, message);
+      if (!reply?.ok) return;
+      const times = data.limits.map(l => l.reset).filter(Number.isSafeInteger);
+      return { state: 'ok', ...(times.length && { reset: Math.min(...times) }) };
+    } catch { /* Redirects and loading dialogs are not readings. */ }
+  }
+}
+
 export async function collect(api, provider, current, pause = delay, target = 'web', preferred = 0) {
   if (!ids.includes(provider) || !['web', 'profile'].includes(target)) return { state: 'paused' };
   const valid = async () => current() && await allowed(api, provider) && current();

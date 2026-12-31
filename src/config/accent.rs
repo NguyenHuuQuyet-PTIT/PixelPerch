@@ -69,11 +69,12 @@ pub fn apply(cfg: &mut Config, text: &str) {
 
 /// How bright a colour looks to the eye, 0 (black) to 1 (white).
 fn luminance(c: Rgba) -> f32 {
-    let lin = |v: u8| {
-        let v = f32::from(v) / 255.0;
-        if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
-    };
-    0.2126 * lin(c.0) + 0.7152 * lin(c.1) + 0.0722 * lin(c.2)
+    0.2126 * linear(c.0) + 0.7152 * linear(c.1) + 0.0722 * linear(c.2)
+}
+
+fn linear(v: u8) -> f32 {
+    let v = f32::from(v) / 255.0;
+    if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
 }
 
 /// `a` moved `t` (0 to 1) of the way to `b`.
@@ -134,10 +135,46 @@ mod tests {
         for key in crate::config::GALLERY {
             let t = &cfg.themes[key];
             for desktop in [Rgba(0, 0, 0, 255), Rgba(255, 255, 255, 255)] {
-                let bg = mix(desktop, t.tint, f32::from(t.tint.3) / 255.);
-                assert!(contrast(t.text, bg) >= 7.0, "{key} text");
-                assert!(contrast(t.subtext, bg) >= 4.5, "{key} secondary text");
-                assert!(contrast(t.accent, bg) >= 3.0, "{key} controls");
+                for step in 0..=10 {
+                    let tint = mix(t.tint, t.tint_end.unwrap_or(t.tint), step as f32 / 10.);
+                    let bg = mix(desktop, tint, f32::from(t.tint.3) / 255.);
+                    assert!(contrast(t.text, bg) >= 7.0, "{key} text at {step}");
+                    assert!(contrast(t.subtext, bg) >= 4.5, "{key} secondary text at {step}");
+                    assert!(contrast(t.accent, bg) >= 3.0, "{key} controls at {step}");
+                }
+            }
+        }
+    }
+
+    /// Oklab distances track visible differences more closely than RGB.
+    fn oklab(c: Rgba) -> [f32; 3] {
+        let (r, g, b) = (linear(c.0), linear(c.1), linear(c.2));
+        let l = (0.41222 * r + 0.53633 * g + 0.05145 * b).cbrt();
+        let m = (0.2119 * r + 0.6807 * g + 0.1074 * b).cbrt();
+        let s = (0.0883 * r + 0.2817 * g + 0.63 * b).cbrt();
+        [
+            0.21045 * l + 0.79362 * m - 0.00407 * s,
+            1.977998 * l - 2.428592 * m + 0.450594 * s,
+            0.025904 * l + 0.782772 * m - 0.808676 * s,
+        ]
+    }
+
+    #[test]
+    fn preset_islands_are_visually_distinct() {
+        let cfg = crate::config::Config::default();
+        // Wallpaper can legitimately match any preset, including Glass
+        // while waiting for the first picture.
+        let presets: Vec<_> = cfg.themes.iter().filter(|(key, _)| key.as_str() != WALLPAPER_THEME).collect();
+        let squared = |a, b| oklab(a).into_iter().zip(oklab(b)).map(|(x, y)| (x - y).powi(2)).sum::<f32>();
+        for (i, &(left, a)) in presets.iter().enumerate() {
+            for &(right, b) in &presets[..i] {
+                // Equal weight to each edge. A smaller contribution from
+                // the accent and translucency distinguishes glass finishes.
+                let start = squared(a.tint, b.tint);
+                let end = squared(a.tint_end.unwrap_or(a.tint), b.tint_end.unwrap_or(b.tint));
+                let opacity = f32::from(a.tint.3.abs_diff(b.tint.3)) / 1500.0;
+                let score = (0.5 * (start + end) + 0.12 * squared(a.accent, b.accent) + opacity.powi(2)).sqrt();
+                assert!(score >= 0.06, "{left} and {right} are too similar ({score:.4})");
             }
         }
     }

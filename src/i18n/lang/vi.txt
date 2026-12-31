@@ -911,14 +911,9 @@ Show app usage	Mở hạn mức app
 Browser link ready	Đã bật kết nối trên máy
 Connect Chrome, Edge or Brave on this PC	Kết nối Chrome, Edge hoặc Brave trên máy này
 Disconnect the other copy first	Hãy ngắt kết nối bản cũ trước
-Load the extension folder, then enable the sites you use.	Tải thư mục tiện ích vào trình duyệt rồi bật các dịch vụ bạn dùng.
-App quota source	Nguồn hạn mức ứng dụng
-Auto reads visible Usage panels. Use Web only for the same account.	Tự đọc bảng hạn mức đang hiện. Chỉ dùng Web khi cùng tài khoản.
-Extension folder	Thư mục tiện ích
 Default	Mặc định
 Auto read app	Tự đọc app
 Use Web	Dùng Web
-Set up Web	Kết nối Web
 Sync	Đồng bộ
 Profile	Hồ sơ
 App profile	Hồ sơ app
@@ -966,3 +961,41 @@ Flame	Lửa đỏ
 Onyx	Mã não
 New	Mới
 Keep your browser open for automatic updates.	Giữ trình duyệt mở để tự động cập nhật hạn mức.
+Prism	Lăng kính
+Sorbet	Kem trái cây
+Oasis	Ốc đảo
+Candy	Kẹo ngọt
+Sunrise	Nắng sớm
+Eclipse	Nhật thực
+Reef	Rạn san hô
+Volcano	Núi lửa
+Jungle	Rừng rậm
+Galaxy	Thiên hà
+Tulip	Uất kim hương
+Melon	Dưa lưới
+Wisteria	Tử đằng
+Polar	Địa cực
+Macaron	Bánh macaron
+Comet	Sao chổi
+Canyon	Hẻm núi
+Tide	Thủy triều
+Carnival	Lễ hội
+Mirage	Ảo ảnh
+Sync options	Tùy chọn
+Automatic sync	Tự đồng bộ
+Keep the usage page open while signing in.	Giữ trang hạn mức mở trong lúc đăng nhập.
+Open the usage page to sign in and sync.	Mở trang hạn mức để đăng nhập và đồng bộ.
+Connect and open guide	Kết nối và mở hướng dẫn
+Only sites you enable can sync.	Chỉ đồng bộ những trang bạn cho phép.
+Add the extension and enable this service.	Thêm tiện ích rồi bật dịch vụ này.
+Open setup guide	Mở hướng dẫn
+Use Web for this app only if the account and limits match.	Chỉ dùng Web cho app này nếu cùng tài khoản và hạn mức.
+Read from the installed app or CLI.	Đọc từ ứng dụng hoặc công cụ đã cài trên máy.
+Read a visible usage panel if local data is missing.	Khi thiếu số liệu, chỉ đọc bảng hạn mức đang hiện trong app.
+Use a separate browser profile for a different account.	Dùng hồ sơ trình duyệt riêng cho tài khoản khác.
+Use this source	Chọn nguồn này
+Reading automatically	Đang tự động cập nhật
+No automatic reading yet	Chưa nhận được hạn mức
+Disconnect browser	Ngắt trình duyệt
+New data appears here automatically.	Khi có số liệu mới, bảng sẽ tự cập nhật.
+Sync in browser	Đồng bộ trên trình duyệt

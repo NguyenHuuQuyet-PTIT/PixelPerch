@@ -911,14 +911,9 @@ Show app usage	Kullanımı aç
 Browser link ready	Tarayıcı bağlı
 Connect Chrome, Edge or Brave on this PC	Bu bilgisayarda Chrome, Edge veya Brave’i bağla
 Disconnect the other copy first	Önce diğer kopyanın bağlantısını kes
-Load the extension folder, then enable the sites you use.	Eklenti klasörünü yükleyip kullandığın siteleri etkinleştir.
-App quota source	Uygulama kota kaynağı
-Auto reads visible Usage panels. Use Web only for the same account.	Görünen kullanım panelini otomatik okur. Web’i sadece aynı hesap için seç.
-Extension folder	Eklenti klasörü
 Default	Varsayılan
 Auto read app	Otomatik oku
 Use Web	Web’i kullan
-Set up Web	Web’i bağla
 Sync	Eşitle
 Profile	Profil
 App profile	Uygulama profili
@@ -966,3 +961,41 @@ Flame	Alev
 Onyx	Oniks
 New	Yeni
 Keep your browser open for automatic updates.	Otomatik güncellemeler için tarayıcınızı açık tutun.
+Prism	Prizma
+Sorbet	Sorbe
+Oasis	Vaha
+Candy	Şeker
+Sunrise	Gün doğumu
+Eclipse	Tutulma
+Reef	Resif
+Volcano	Yanardağ
+Jungle	Orman
+Galaxy	Galaksi
+Tulip	Lale
+Melon	Kavun
+Wisteria	Mor salkım
+Polar	Kutup
+Macaron	Makaron
+Comet	Kuyruklu yıldız
+Canyon	Kanyon
+Tide	Gelgit
+Carnival	Karnaval
+Mirage	Serap
+Sync options	Eşitleme seçenekleri
+Automatic sync	Otomatik eşitleme
+Keep the usage page open while signing in.	Oturum açarken kullanım sayfasını açık tutun.
+Open the usage page to sign in and sync.	Oturum açıp eşitlemek için kullanım sayfasını açın.
+Connect and open guide	Bağlan ve kılavuzu aç
+Only sites you enable can sync.	Yalnızca etkinleştirdiğiniz siteler eşitlenir.
+Add the extension and enable this service.	Uzantıyı ekleyip bu hizmeti etkinleştirin.
+Open setup guide	Kurulum kılavuzunu aç
+Use Web for this app only if the account and limits match.	Web’i yalnızca hesap ve sınırlar uygulamayla aynıysa kullanın.
+Read from the installed app or CLI.	Yüklü uygulamadan veya CLI’dan oku.
+Read a visible usage panel if local data is missing.	Yerel veri yoksa görünen kullanım panelini oku.
+Use a separate browser profile for a different account.	Farklı bir hesap için ayrı bir tarayıcı profili kullanın.
+Use this source	Bu kaynağı kullan
+Reading automatically	Otomatik okunuyor
+No automatic reading yet	Henüz otomatik veri alınmadı
+Disconnect browser	Tarayıcı bağlantısını kes
+New data appears here automatically.	Yeni veriler burada otomatik olarak görünür.
+Sync in browser	Tarayıcıda eşitle

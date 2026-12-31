@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readUsage, usagePage } from './read.mjs';
+import { showUsage } from './sync.mjs';
 import { collect, due, host, ids, openPanel, originFor, sites } from './sync.mjs';
 
 const tick = async () => {};
@@ -56,6 +57,36 @@ function fixture(provider, opts = {}) {
   };
   return { api, tab, data, sent, removed, created, calls, revoke: () => { access = false; } };
 }
+
+test('desktop Sync opens a fixed page in the correct profile, never clicks or closes it', async () => {
+  for (const id of Object.keys(sites)) {
+    const f = fixture(id);
+    f.api.tabs.create = async request => {
+      assert.deepEqual(request, { windowId: 7, active: true, url: sites[id].urls[0] });
+      Object.assign(f.tab, request);
+      return f.tab;
+    };
+    const outcome = await showUsage(f.api, id, () => true, 'profile', tick);
+    assert.equal(outcome.state, 'ok');
+    assert.equal(outcome.reset, 1900000000);
+    assert.deepEqual(f.sent, [{ ...f.data, target: 'profile' }]);
+    assert.deepEqual(f.calls, [readUsage]);
+    assert.deepEqual(f.removed, []);
+  }
+});
+
+test('guided sync stops on logout, wrong tab, disabled permissions and navigation races', async () => {
+  for (const opts of [{ revoke:true }, { change:'https://example.com/' }, { mismatch:true }, { private:true },
+    { active:false }, { url:'https://claude.ai/login' }, { url:'https://claude.ai/chat/123' },
+    { url:'https://grok.com/dashboard/usage' }, { cancel:true }]) {
+    const f = fixture('claude',opts);
+    f.api.tabs.create = async request => Object.assign(f.tab, request, { active:opts.active ?? true, url:opts.url || request.url });
+    assert.equal(await showUsage(f.api,'claude',() => !opts.cancel,'web',tick),undefined);
+    assert.deepEqual(f.sent,[]);
+    if (opts.url || opts.active === false || opts.private || opts.cancel) assert.deepEqual(f.calls,[]);
+    assert.deepEqual(f.removed,[]);
+  }
+});
 
 test('all five fixed origins accept only a new reading from their own background tab', async () => {
   assert.deepEqual(ids, ['codex', 'claude', 'antigravity', 'gemini', 'grok']);

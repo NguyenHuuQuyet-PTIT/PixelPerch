@@ -16,6 +16,7 @@ FILES = (
     "docs/pictures/ai-quota-both.png", "docs/pictures/ai-sync-browser.png",
     "docs/pictures/ai-sync-sources.png", "docs/pictures/ai-extension.png",
     "docs/pictures/ai-themes-dark.png", "docs/pictures/ai-sync-connected.png",
+    "docs/CONNECT-AI.html",
     "scripts/connect-quota.ps1", "scripts/connect-claude.ps1",
     "extensions/ai-quota/manifest.json", "extensions/ai-quota/README.md",
     "extensions/ai-quota/popup.html", "extensions/ai-quota/popup.css",
@@ -54,7 +55,7 @@ def main():
     files["README-VI.txt"] = ("Thoát bản cũ rồi chạy pixelperch.exe. Mở AI → Hạn mức AI.\r\n"
                               "Trong Cài đặt → Giao diện, chọn chủ đề, màu và kiểu hiển thị hạn mức.\r\n"
                               "Chọn Cả hai để xem phần trăm còn lại và giờ đặt lại từng kỳ 5 giờ và 7 ngày.\r\n"
-                              "Thiết lập đồng bộ tự động một lần ở Web → một dịch vụ → Đồng bộ → Kết nối → Thư mục tiện ích.\r\n"
+                              "Thiết lập tự động một lần ở Web → một dịch vụ → Kết nối và mở hướng dẫn.\r\n"
                               "Tải thư mục extensions\\ai-quota vào Chrome, Edge hoặc Brave. Đăng nhập, bật các dịch vụ và cấp quyền.\r\n"
                               "Giữ trình duyệt mở. Mở docs\\AI-QUOTA.vi.md để chọn nguồn cho từng app hoặc kết nối một tài khoản riêng.\r\n"
                               "Bản mới nhất https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest\r\n").encode("utf-8-sig")

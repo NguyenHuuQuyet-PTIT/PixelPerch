@@ -911,14 +911,9 @@ Show app usage	Ouvrir Utilisation
 Browser link ready	Navigateur lié
 Connect Chrome, Edge or Brave on this PC	Connectez Chrome, Edge ou Brave sur ce PC
 Disconnect the other copy first	Déconnectez d’abord l’autre copie
-Load the extension folder, then enable the sites you use.	Chargez le dossier de l’extension puis activez vos services.
-App quota source	Source du quota de l’appli
-Auto reads visible Usage panels. Use Web only for the same account.	Lecture automatique du panneau visible. Web uniquement pour le même compte.
-Extension folder	Dossier de l’extension
 Default	Par défaut
 Auto read app	Lecture auto
 Use Web	Utiliser le Web
-Set up Web	Relier au Web
 Sync	Synchro
 Profile	Profil
 App profile	Profil de l’appli
@@ -966,3 +961,41 @@ Flame	Flamme
 Onyx	Onyx
 New	Nouveaux
 Keep your browser open for automatic updates.	Gardez votre navigateur ouvert pour actualiser les données automatiquement.
+Prism	Prisme
+Sorbet	Sorbet
+Oasis	Oasis
+Candy	Bonbon
+Sunrise	Soleil levant
+Eclipse	Éclipse
+Reef	Récif
+Volcano	Volcan
+Jungle	Jungle
+Galaxy	Galaxie
+Tulip	Tulipe
+Melon	Melon
+Wisteria	Glycine
+Polar	Polaire
+Macaron	Macaron
+Comet	Comète
+Canyon	Canyon
+Tide	Marée
+Carnival	Carnaval
+Mirage	Mirage
+Sync options	Options de synchro
+Automatic sync	Synchro automatique
+Keep the usage page open while signing in.	Gardez la page d’utilisation ouverte pendant la connexion.
+Open the usage page to sign in and sync.	Ouvrez la page d’utilisation pour vous connecter et synchroniser.
+Connect and open guide	Se connecter et ouvrir le guide
+Only sites you enable can sync.	Seuls les sites activés peuvent se synchroniser.
+Add the extension and enable this service.	Ajoutez l’extension et activez ce service.
+Open setup guide	Ouvrir le guide de configuration
+Use Web for this app only if the account and limits match.	Utilisez le Web uniquement si le compte et les limites sont identiques.
+Read from the installed app or CLI.	Lire les données de l’appli installée ou de la CLI.
+Read a visible usage panel if local data is missing.	Sans données locales, lire le panneau d’utilisation visible.
+Use a separate browser profile for a different account.	Utilisez un autre profil de navigateur pour un autre compte.
+Use this source	Utiliser cette source
+Reading automatically	Lecture automatique en cours
+No automatic reading yet	Aucune lecture automatique
+Disconnect browser	Déconnecter le navigateur
+New data appears here automatically.	Les nouvelles données s’affichent ici automatiquement.
+Sync in browser	Synchroniser dans le navigateur

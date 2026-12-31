@@ -18,7 +18,7 @@ The separate **Read app** and **Paste** commands show a one-off preview.
 Manual App imports remain in memory until removed, replaced, you change the
 source or the app exits. Readings expire at reset or after 15 minutes.
 
-**Web → Sync → Connect** registers a local native messaging host under the
+**Connect and open guide** registers a local native messaging host under the
 current Windows user for Chrome, Edge and Brave. Installing PixelPerch alone
 does not do this. The optional extension requests access to each selected
 origin separately or together if you enable all five. These origins are
@@ -27,7 +27,7 @@ and `grok.com`. Browser site permissions cover the whole origin. The extension
 limits itself to supported usage or settings views, and rejects detected
 chat areas and editors. It does not request cookie, password or history APIs.
 
-The extension can open up to two inactive temporary tabs at a time in a
+The extension opens at most one temporary background tab per profile in a
 normal browser window. It may select Settings or Usage there. The provider
 receives a normal signed-in page visit and the browser may record it in
 history. Taking over a temporary tab leaves it open. Automatic visits occur
@@ -36,13 +36,27 @@ The usual interval is five minutes per site, with a 30-second minimum for
 refresh or reset and a longer delay after a sign-in redirect. Refreshing the
 popup is also available. Closing the panel stops new requests except for a
 pin. In-flight reads may finish. A local port remains idle while sites are
-enabled, reconnecting if needed. **Use Web** uses the same source for the
+enabled, reconnecting if needed. Each enabled profile can keep a separate
+PixelPerch process waiting for events, even after the island exits. Turn off
+all services in each extension to stop the connection and revoke site access.
+The connection retries every two minutes if unavailable, without loading AI
+pages just to reconnect.
+
+Clicking **Sync in browser** opens a visible tab on the selected provider's
+site. With a connected extension, only this new tab can be read for up to
+90 seconds while active, on supported usage views. The extension leaves it
+open and does not click anything in it. Without the connection, opening the
+usage page just sends its public address to the Windows default browser.
+The local setup guide loads no remote resources. Copying an extension page
+address or folder path uses the clipboard only on request.
+
+**Use Web** uses the same source for the
 selected App card. **App profile** uses a separate signed-in browser profile.
 Neither accesses a phone.
 
 The extension stores enabled sites, destination, last status, timing and a
 fixed route index locally. The native channel carries provider IDs, destination,
-refresh or status signals, periods, fixed model labels, percentages and known
+refresh, show-page and status signals, periods, fixed model labels, percentages and known
 reset times. It never forwards page contents or authentication data. The
 latest browser report or error code and Claude Code report are stored with
 a timestamp in ordinary `data/quota-*.json` files next to the app. They

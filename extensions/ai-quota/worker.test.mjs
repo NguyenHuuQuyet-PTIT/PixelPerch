@@ -84,9 +84,9 @@ test('worker respects opt-in, port lifetime, profile destination, cooldown and s
   await advance();
   assert.equal(untrusted, false);
   assert.equal(await rpc('enable', { ids }), true);
-  for (let i = 0; i < 5; i++) await advance();
-  assert.deepEqual(ports[0].setup, { watch: ids, target: 'web' });
-  assert.equal(peak, 2);
+  for (let i = 0; i < 8; i++) await advance();
+  assert.deepEqual(ports[0].setup, { watch: ids, target: 'web', interactive: true });
+  assert.equal(peak, 1);
   assert.equal(tabs.size, 0);
   assert.deepEqual(reports.map(v => v.provider).sort(), [...ids].sort());
   assert.ok(reports.every(v => v.target === undefined && v.limits.length === 1));
@@ -122,6 +122,15 @@ test('worker respects opt-in, port lifetime, profile destination, cooldown and s
   await advance();
   assert.equal(reports.at(-1).target, 'profile');
   assert.equal(reports.at(-1).limits[0].left, 71);
+  const count = visits.length;
+  ports[1].onMessage.emit({ provider: 'gemini', show: true, url: 'https://example.org/' });
+  ports[1].onMessage.emit({ provider: 'gemini', show: true });
+  await advance();
+  await advance();
+  assert.equal(visits.length, count + 1);
+  assert.equal(visits.at(-1), sites.gemini.urls[0]);
+  assert.equal(tabs.get(visits.length).active, true);
+  assert.equal(reports.at(-1).target, 'profile');
   access.clear();
   api.permissions.onRemoved.emit();
   await advance();

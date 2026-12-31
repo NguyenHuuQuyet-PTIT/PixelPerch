@@ -4,6 +4,43 @@ What changed in each version of PixelPerch, newest first: the notes of each rele
 
 The setup and portable links in every entry download the [latest PixelPerch AI release](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest). Notes through 1.4.2 describe the [original PixelPerch project](https://github.com/Rover1218/PixelPerch).
 
+# 1.8.0 (2026-12-30)
+
+**PixelPerch AI 1.8.0** đơn giản hóa đồng bộ, giảm số tab nền và tăng bộ sưu tập lên **95 chủ đề**. Bản này hỗ trợ GPT · Codex, Claude, Antigravity, Gemini Apps và Grok.
+
+## Which file do I need?
+
+| Máy Windows | Bản cài đặt | Bản chạy trực tiếp |
+|---|---|---|
+| Intel hoặc AMD x64 | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) |
+| ARM64, gồm Snapdragon | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip) |
+
+- Windows 10 phiên bản 2004 trở lên hoặc Windows 11. Nếu dùng bản ZIP, giải nén toàn bộ vào thư mục mới rồi chạy `pixelperch.exe`.
+- Thoát bản gốc trước khi mở PixelPerch AI. Trình cài tạo thư mục và lối tắt riêng. Hai bản dùng chung cơ chế nhận thông báo của Windows. Nếu bản gốc đang giữ quyền này, bản AI sẽ giữ nguyên đăng ký của bản gốc.
+- Các tệp `update.json` và `update-arm64.json` dành cho trình cập nhật. Bản fork dùng khóa ký cập nhật riêng. Các tệp EXE chưa được ký Authenticode.
+
+## Kết nối và xem hạn mức
+
+1. Mở **AI → Hạn mức AI → Web** và chọn dịch vụ. Lần đầu, bấm **Kết nối và mở hướng dẫn**. PixelPerch mở hướng dẫn ngoại tuyến và thư mục tiện ích. Nạp thư mục đó vào Chrome, Edge hoặc Brave, đăng nhập và cho phép các dịch vụ bạn dùng. Nếu nâng cấp tại chỗ, nạp lại tiện ích để dùng phiên bản **1.5.0**.
+2. Sau khi kết nối, bấm **Đồng bộ trên trình duyệt** để mở trang hạn mức của dịch vụ trong hồ sơ đã chọn. Khi bạn đăng nhập và mở bảng mức dùng, tiện ích sẽ thử đọc tối đa 90 giây trong tab mới đang hiện. Bạn tự đóng tab này. Lần sau chỉ cần mở bảng hoặc ghim hạn mức để nhận số liệu mới.
+3. Với **Ứng dụng**, PixelPerch ưu tiên nguồn đã cấu hình. Codex và Antigravity dùng công cụ trên máy. Claude cần bản ghi phù hợp hoặc kết nối Claude Code. Nếu phải dùng số liệu Web, chỉ chọn **Dùng Web** khi cùng tài khoản và hạn mức. Bấm **Tùy chọn** nếu cần đổi nguồn, dùng tài khoản riêng hoặc nhập tay.
+
+![Kết nối khi chưa có số liệu](https://raw.githubusercontent.com/NguyenHuuQuyet-PTIT/PixelPerch/v1.8.0/docs/pictures/ai-sync-browser.png)
+
+## Chạy nền và quyền riêng tư
+
+- Chỉ một tab nền tạm mỗi lần trong từng hồ sơ trình duyệt. Khi không mở bảng và không ghim, PixelPerch ngừng yêu cầu mới. Tác vụ đang đọc có thể hoàn tất. Các hồ sơ đã bật vẫn giữ một tiến trình chờ yêu cầu trên máy.
+- Lượt truy cập đi tới trang dịch vụ và có thể lưu trong lịch sử trình duyệt. Phần mở rộng chỉ gửi số liệu và trạng thái cần thiết về PixelPerch trên máy. Các bản ghi có thể còn trong thư mục dữ liệu sau khi ngắt kết nối.
+- Để dừng đồng bộ, tắt tất cả dịch vụ trong từng tiện ích rồi chọn **Web → dịch vụ → Tùy chọn → Ngắt trình duyệt**.
+
+[Hướng dẫn tiếng Việt](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/blob/main/docs/AI-QUOTA.vi.md) · [Quyền riêng tư](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/blob/main/PRIVACY.md)
+
+## Thêm 20 chủ đề
+
+Vào **Cài đặt → Giao diện → Mới** để thử 10 chủ đề sáng và 10 chủ đề tối. Đã phối lại 55 chủ đề cũ bằng nền chuyển màu. Giữ nguyên mã các chủ đề cũ và tôn trọng màu tự đặt.
+
+![Các chủ đề chuyển màu mới](https://raw.githubusercontent.com/NguyenHuuQuyet-PTIT/PixelPerch/v1.8.0/docs/pictures/ai-themes-dark.png)
+
 # 1.7.0 (2026-12-30)
 
 **PixelPerch AI 1.7.0** đưa giờ đặt lại ngay cạnh phần trăm còn lại của từng kỳ. Bộ sưu tập trong **Cài đặt → Giao diện** có 75 chủ đề, gồm 40 mẫu mới chia đều cho nền sáng và nền tối.

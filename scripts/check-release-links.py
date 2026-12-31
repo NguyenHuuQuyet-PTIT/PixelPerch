@@ -16,15 +16,25 @@ ALLOWED = {LATEST, f"https://img.shields.io/github/v/release/{REPO}"} | {
     DOWNLOAD + asset for asset in ASSETS
 }
 LINK = re.compile(
-    r"""https?://(?:github\.com/[\w.-]+/PixelPerch/releases\b"""
+    r"""(?:https?:)?//(?:(?:www\.)?github\.com/[\w.-]+/PixelPerch/(?:releases|archive)\b"""
     r"""|img\.shields\.io/github/v/release/[\w.-]+/PixelPerch\b"""
-    r"""|apps\.microsoft\.com/detail/9P2959VB9726\b)[^\s\[\]<>"'`()\\]*""", re.I
+    r"""|apps\.microsoft\.com/(?:detail|store/detail)/(?:[\w.-]+/)?9P2959VB9726\b)[^\s\[\]<>"'`()\\]*""", re.I
 )
+# Relative Markdown links only work at specific GitHub paths. They break in
+# a portable ZIP, in the installer help and when entries become release notes.
+TARGET = re.compile(
+    r"""(?:\]\(\s*<?|^\s*\[[^\]]+\]:\s*<?|\bhref\s*=\s*["'])([^\s<>"'`()\[\]]+)""", re.I
+)
+DOWNLOAD_FILE = re.compile(r"(?:^|/)PixelPerch[^/]*\.(?:exe|zip)(?:$|[?#])", re.I)
 
 
 def check_links(name, text):
     urls = set()
     for line_number, line in enumerate(text.splitlines(), 1):
+        for target in TARGET.findall(line):
+            relative_release = "://" not in target and re.search(r"(?:^|/)releases(?:/|$)", target, re.I)
+            if (relative_release or DOWNLOAD_FILE.search(target)) and target not in ALLOWED:
+                raise SystemExit(f"{name}:{line_number}: use an absolute latest download link for {target}")
         for match in LINK.finditer(line):
             url = match.group().rstrip(".,;!")
             if url == DOWNLOAD and name == "src/update/mod.rs":
@@ -36,6 +46,12 @@ def check_links(name, text):
         for asset in INSTALLERS | PORTABLE:
             if DOWNLOAD + asset not in urls:
                 raise SystemExit(f"{name}: missing latest link for {asset}")
+    if name == "scripts/package-ai.py" and LATEST not in urls:
+        raise SystemExit(f"{name}: missing latest release link in the portable guide")
+    if name == "scripts/release.ps1":
+        if not any("release create" in line and f"--repo {REPO}" in line and "--latest" in line.split()
+                   for line in text.splitlines() if not line.lstrip().startswith("#")):
+            raise SystemExit(f"{name}: expected --latest for {REPO}")
     if name == "src/update/mod.rs":
         for value in {DOWNLOAD} | INSTALLERS | OFFERS:
             if f'"{value}"' not in text:

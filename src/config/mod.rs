@@ -257,6 +257,10 @@ impl Default for IslandCfg {
 pub struct Theme {
     pub backdrop: Backdrop,
     pub tint: Rgba,
+    /// Optional right edge of a built-in two-colour island. Both edges
+    /// inherit the same opacity, including the user's opacity override.
+    #[serde(skip)]
+    pub tint_end: Option<Rgba>,
     pub text: Rgba,
     pub subtext: Rgba,
     pub accent: Rgba,
@@ -277,6 +281,7 @@ impl Default for Theme {
         Self {
             backdrop: Backdrop::Glass,
             tint: Rgba(0x1C, 0x1C, 0x1E, 0x80),
+            tint_end: None,
             text: WHITE,
             subtext: WHITE_DIM,
             accent: ACCENT,
@@ -343,7 +348,7 @@ fn wallpaper_theme() -> Theme {
 }
 
 /// Stable identifiers keep existing preferences and user overrides intact.
-pub const GALLERY: [&str; 64] = [
+pub const GALLERY: [&str; 84] = [
     "mist",
     "mint",
     "sakura",
@@ -408,17 +413,38 @@ pub const GALLERY: [&str; 64] = [
     "copper",
     "flame",
     "onyx",
+    "prism",
+    "sorbet",
+    "oasis",
+    "candy",
+    "sunrise",
+    "eclipse",
+    "reef",
+    "volcano",
+    "jungle",
+    "galaxy",
+    "tulip",
+    "melon",
+    "wisteria",
+    "polar",
+    "macaron",
+    "comet",
+    "canyon",
+    "tide",
+    "carnival",
+    "mirage",
 ];
 
 /// First entry of the latest collection in the gallery.
-pub const NEW_THEMES_START: usize = 24;
+pub const NEW_THEMES_START: usize = 64;
 
 fn builtin_themes() -> [(&'static str, Theme); 11 + GALLERY.len()] {
-    let palette = |tint: u32, text: u32, subtext: u32, accent: u32| {
+    let palette = |tint: u32, end: u32, text: u32, subtext: u32, accent: u32| {
         let rgb = |value: u32, a| Rgba((value >> 16) as u8, (value >> 8) as u8, value as u8, a);
         Theme {
             backdrop: Backdrop::Glass,
             tint: rgb(tint, 0xED),
+            tint_end: (tint != end).then(|| rgb(end, 255)),
             text: rgb(text, 255),
             subtext: rgb(subtext, 255),
             accent: accent::readable_on(rgb(accent, 255), rgb(tint, 255)),
@@ -426,8 +452,8 @@ fn builtin_themes() -> [(&'static str, Theme); 11 + GALLERY.len()] {
         }
     };
     let solid = |tint| Theme { backdrop: Backdrop::Solid, tint, ..Theme::default() };
-    let contrast = |tint, text, subtext, accent| {
-        let mut t = palette(tint, text, subtext, accent);
+    let contrast = |tint, end, text, subtext, accent| {
+        let mut t = palette(tint, end, text, subtext, accent);
         t.backdrop = Backdrop::Solid;
         t.tint.3 = 255;
         t
@@ -445,6 +471,7 @@ fn builtin_themes() -> [(&'static str, Theme); 11 + GALLERY.len()] {
             Theme {
                 backdrop: Backdrop::Glass,
                 tint: Rgba(0xF2, 0xF2, 0xF7, 0xB3),
+                tint_end: None,
                 text: INK,
                 subtext: INK_DIM,
                 accent: ACCENT,
@@ -456,70 +483,90 @@ fn builtin_themes() -> [(&'static str, Theme); 11 + GALLERY.len()] {
         ("sunset", glass((0x35, 0x18, 0x14), Rgba(0xFF, 0xA5, 0x6E, 0xFF))),
         ("rose", glass((0x34, 0x13, 0x28), Rgba(0xFF, 0x98, 0xC8, 0xFF))),
         ("violet", glass((0x22, 0x18, 0x3A), Rgba(0xBE, 0xA6, 0xFF, 0xFF))),
-        (GALLERY[0], palette(0xEFF6FF, 0x192D50, 0x465B78, 0x3465DB)), // Mist
-        (GALLERY[1], palette(0xE1FAF0, 0x103C36, 0x36685A, 0x08785E)), // Mint
-        (GALLERY[2], palette(0xFFEDF3, 0x4A2436, 0x7F4964, 0xBC306A)), // Sakura
-        (GALLERY[3], palette(0xFFF5D8, 0x3D2B13, 0x795935, 0xA35B08)), // Honey
-        (GALLERY[4], palette(0xF1EBFF, 0x31244D, 0x654F82, 0x7751D4)), // Lilac
-        (GALLERY[5], palette(0x092D36, 0xE2FFF9, 0xACF0DE, 0x51F5CF)), // Aurora
-        (GALLERY[6], palette(0x291941, 0xF9EFFF, 0xDCC6FA, 0xED94FF)), // Nebula
-        (GALLERY[7], palette(0x0A1A33, 0xEDF5FF, 0xACC8EA, 0x76AEFF)), // Deep sea
-        (GALLERY[8], palette(0x371C20, 0xFFF2EE, 0xF1C6BA, 0xFF8D67)), // Ember
-        (GALLERY[9], palette(0x3C1030, 0xFFF2FB, 0xEDC0DC, 0xFF77AD)), // Berry
-        (GALLERY[10], palette(0xDEF8FF, 0x103849, 0x385E72, 0x006E9E)), // Lagoon
-        (GALLERY[11], palette(0xEDF7DD, 0x233E24, 0x4C653D, 0x507711)), // Matcha
-        (GALLERY[12], palette(0xFFEEDE, 0x4A2A23, 0x7C4F3A, 0xBA491C)), // Apricot
-        (GALLERY[13], palette(0xFFFDFA, 0x2B2937, 0x605C6E, 0x56627B)), // Pearl
-        (GALLERY[14], palette(0xFFEBEB, 0x4B2029, 0x80505A, 0xC23746)), // Blush
-        (GALLERY[15], palette(0x191D40, 0xF4F3FF, 0xC8CFFC, 0x9AA6FF)), // Cosmos
-        (GALLERY[16], palette(0x112C27, 0xE2FFF4, 0xB3DBC6, 0xA1ED89)), // Jade
-        (GALLERY[17], palette(0x312622, 0xFFF3E6, 0xE3C8B4, 0xF0C083)), // Espresso
-        (GALLERY[18], palette(0x11141E, 0xEEF3FF, 0xBAC6D8, 0x88E7FF)), // Midnight
-        (GALLERY[19], palette(0x32183E, 0xFFF2FF, 0xD6BADF, 0xE4B0FF)), // Plum
-        (GALLERY[20], contrast(0xFFFFFF, 0x101820, 0x374B60, 0x0944BE)), // Paper
-        (GALLERY[21], contrast(0x08090E, 0xFFFFFF, 0xD9E6EB, 0xF5DA60)), // Carbon
-        (GALLERY[22], contrast(0xFFFAF1, 0x351B22, 0x603540, 0x971A36)), // Linen
-        (GALLERY[23], contrast(0x140D23, 0xFCF7FF, 0xE9D7FF, 0x6EFF83)), // Neon
-        (GALLERY[24], palette(0xD4F0FF, 0x102942, 0x345570, 0x0053AC)), // Glacier
-        (GALLERY[25], palette(0xDBF3CB, 0x172E19, 0x355739, 0x315E28)), // Bamboo
-        (GALLERY[26], palette(0xFFE5C2, 0x3F2129, 0x78453B, 0xA1325A)), // Dawn
-        (GALLERY[27], palette(0xFADCEA, 0x431838, 0x73405B, 0x973783)), // Lotus
-        (GALLERY[28], palette(0xE1DFFF, 0x1F2151, 0x4A467E, 0x493ED2)), // Iris
-        (GALLERY[29], palette(0x112759, 0xE5F4FF, 0xAFCDFF, 0x58D9FF)), // Sapphire
-        (GALLERY[30], palette(0x06392D, 0xEDFFF2, 0xA8EACA, 0x59FFB7)), // Emerald
-        (GALLERY[31], palette(0x422605, 0xFFF8DF, 0xF5D7A4, 0xFFC952)), // Amber
-        (GALLERY[32], palette(0x470F27, 0xFFF0F2, 0xFAC2D3, 0xFF678B)), // Ruby
-        (GALLERY[33], palette(0x331855, 0xF9F0FF, 0xD7BCFF, 0xC594FF)), // Amethyst
-        (GALLERY[34], palette(0xD0E6FF, 0x142C50, 0x3B5379, 0x1454CF)), // Sky
-        (GALLERY[35], palette(0xCFF7F4, 0x0C363B, 0x28575C, 0x046A7A)), // Seafoam
-        (GALLERY[36], palette(0xFFF7BC, 0x35300A, 0x625220, 0x717206)), // Citrus
-        (GALLERY[37], palette(0xFFDCD5, 0x421922, 0x77383E, 0xC43D26)), // Coral
-        (GALLERY[38], palette(0xF7DEFF, 0x40154B, 0x71427F, 0xA11BBD)), // Orchid
-        (GALLERY[39], palette(0x173150, 0xE8F3FF, 0xB3D4F2, 0xFFD898)), // Denim
-        (GALLERY[40], palette(0x253916, 0xF1FFDC, 0xD0E8A8, 0xD7FA67)), // Moss
-        (GALLERY[41], palette(0x4A2112, 0xFFF4DA, 0xF9CCAF, 0xFFAD40)), // Maple
-        (GALLERY[42], palette(0x3C1225, 0xFFEAE1, 0xE8B7BC, 0xFFC385)), // Velvet
-        (GALLERY[43], palette(0x302043, 0xFFF3F0, 0xE7CCD9, 0xFF9385)), // Dusk
-        (GALLERY[44], palette(0xEBF6F1, 0x102C43, 0x36546F, 0x224897)), // Porcelain
-        (GALLERY[45], palette(0xDBE8DD, 0x1D3126, 0x405B53, 0x505F2A)), // Sage
-        (GALLERY[46], palette(0xF4E6CB, 0x3D291C, 0x6C4C3B, 0x8D4C21)), // Dune
-        (GALLERY[47], palette(0xFFDFC9, 0x45262A, 0x6B484A, 0x9F385F)), // Peach
-        (GALLERY[48], palette(0xE9E1ED, 0x2C2440, 0x554967, 0x5D428F)), // Haze
-        (GALLERY[49], palette(0x293440, 0xF4F6FF, 0xC9D3DF, 0x9CBBED)), // Slate
-        (GALLERY[50], palette(0x142F2D, 0xEBF4ED, 0xB7CEC7, 0xEFCDA2)), // Pine
-        (GALLERY[51], palette(0x382220, 0xFFF2E7, 0xDEC1B9, 0xF5A7AC)), // Cocoa
-        (GALLERY[52], palette(0x361A2A, 0xFBEDF8, 0xEBCBDD, 0xF5A3F0)), // Wine
-        (GALLERY[53], palette(0x2B2846, 0xF4F1FF, 0xC5C0E8, 0x81F0E4)), // Twilight
-        (GALLERY[54], contrast(0xF0FDFF, 0x001734, 0x143E51, 0x0348B7)), // Ice
-        (GALLERY[55], contrast(0xF2FFE0, 0x0C220F, 0x1F422B, 0x286401)), // Lime
-        (GALLERY[56], contrast(0xFFFEF2, 0x21211D, 0x524930, 0x805608)), // Ivory
-        (GALLERY[57], contrast(0xFFF4F2, 0x380E1C, 0x68192D, 0xC2112B)), // Poppy
-        (GALLERY[58], contrast(0xE9EDF1, 0x121B28, 0x37425C, 0x2E3E66)), // Silver
-        (GALLERY[59], contrast(0x050F30, 0xF1F5FF, 0xC2D2FF, 0x6196FF)), // Cobalt
-        (GALLERY[60], contrast(0x0B1308, 0xF4FFE7, 0xE5FACD, 0xD0FF3F)), // Firefly
-        (GALLERY[61], contrast(0x1A100C, 0xFFF7ED, 0xFBD5B9, 0xFF9F58)), // Copper
-        (GALLERY[62], contrast(0x1D090A, 0xFFFFF7, 0xFFC9C3, 0xFF5656)), // Flame
-        (GALLERY[63], contrast(0x060609, 0xF6F7FF, 0xDADAF4, 0xE4DBFF)), // Onyx
+        (GALLERY[0], palette(0xF1F6FE, 0xE8E0FF, 0x172948, 0x37475E, 0x4C77E8)), // Mist
+        (GALLERY[1], palette(0xDCFCE8, 0xDBEFE2, 0x0E3631, 0x2A5146, 0x007E5B)), // Mint
+        (GALLERY[2], palette(0xFFECFC, 0xFFDEF8, 0x432031, 0x63394E, 0xD42E5A)), // Sakura
+        (GALLERY[3], palette(0xFEEFD0, 0xFFFFD3, 0x372711, 0x5E4529, 0xA97700)), // Honey
+        (GALLERY[4], palette(0xF1E8FF, 0xF7EBFF, 0x2C2045, 0x4F3E65, 0x9129E3)), // Lilac
+        (GALLERY[5], palette(0x0B3331, 0x0B3D3F, 0xE5FFFA, 0xBEF3E5, 0x4EEFAC)), // Aurora
+        (GALLERY[6], palette(0x281A44, 0x400D3F, 0xFAF1FF, 0xE4D3FB, 0xFF8BFF)), // Nebula
+        (GALLERY[7], palette(0x001831, 0x001833, 0xEFF6FF, 0xBED4EF, 0x7D97FF)), // Deep sea
+        (GALLERY[8], palette(0x3D191E, 0x4C271A, 0xFFF3F0, 0xF4D3C9, 0xFF757F)), // Ember
+        (GALLERY[9], palette(0x3C072B, 0x3E173D, 0xFFF3FB, 0xF1CEE4, 0xE658C9)), // Berry
+        (GALLERY[10], palette(0xCFEEF8, 0xE6FFFF, 0x0E3242, 0x2C4959, 0x0078AF)), // Lagoon
+        (GALLERY[11], palette(0xDCF5B3, 0xF8EECD, 0x203820, 0x3B4F30, 0x547700)), // Matcha
+        (GALLERY[12], palette(0xFFF2E3, 0xF4DCCD, 0x432620, 0x613E2D, 0xE06A26)), // Apricot
+        (GALLERY[13], palette(0xFFFDF4, 0xFFFFFF, 0x272532, 0x4B4856, 0x568C6E)), // Pearl
+        (GALLERY[14], palette(0xFFD5E8, 0xFFF6E1, 0x441D25, 0x643E46, 0x9B4E28)), // Blush
+        (GALLERY[15], palette(0x151E44, 0x1C3345, 0xF5F4FF, 0xD4DAFD, 0xAA8FF9)), // Cosmos
+        (GALLERY[16], palette(0x1C3229, 0x071928, 0xE5FFF5, 0xC4E3D3, 0x97FF92)), // Jade
+        (GALLERY[17], palette(0x1D1017, 0x362A1A, 0xFFF4E9, 0xE9D4C5, 0xF1C05E)), // Espresso
+        (GALLERY[18], palette(0x15151D, 0x060B25, 0xF0F4FF, 0xC9D3E1, 0x83FFFA)), // Midnight
+        (GALLERY[19], palette(0x33103D, 0x41254B, 0xFFF3FF, 0xDFC9E6, 0xE4C1FF)), // Plum
+        (GALLERY[20], contrast(0xFFFFFF, 0xFFFFFF, 0x101820, 0x374B60, 0x0944BE)), // Paper
+        (GALLERY[21], contrast(0x05090C, 0x00050C, 0xFFFFFF, 0xE1ECEF, 0xFFF255)), // Carbon
+        (GALLERY[22], contrast(0xFFFAF1, 0xFFFAF1, 0x351B22, 0x603540, 0x971A36)), // Linen
+        (GALLERY[23], contrast(0x110B26, 0x090D24, 0xFCF8FF, 0xEEE0FF, 0x67FF6A)), // Neon
+        (GALLERY[24], palette(0xCEE5FF, 0xD8E4FF, 0x0E253B, 0x294257, 0x237D79)), // Glacier
+        (GALLERY[25], palette(0xD5EBC9, 0xD8FFC8, 0x152917, 0x29442C, 0x213A44)), // Bamboo
+        (GALLERY[26], palette(0xFBE1C6, 0xFFEBC5, 0x391E25, 0x5E362E, 0x904D84)), // Dawn
+        (GALLERY[27], palette(0xF9D6EE, 0xFFD0E1, 0x3C1632, 0x5A3247, 0x8F3792)), // Lotus
+        (GALLERY[28], palette(0xE1D9FD, 0xD5CCF3, 0x1C1E49, 0x3A3762, 0x4E51EF)), // Iris
+        (GALLERY[29], palette(0x092859, 0x143555, 0xE8F5FF, 0xC1D8FF, 0x6DDCFF)), // Sapphire
+        (GALLERY[30], palette(0x07422B, 0x002D2A, 0xEFFFF3, 0xBBEFD6, 0x33FFDB)), // Emerald
+        (GALLERY[31], palette(0x422605, 0x422605, 0xFFF8DF, 0xF5D7A4, 0xFFC952)), // Amber
+        (GALLERY[32], palette(0x4A152B, 0x43001F, 0xFFF2F3, 0xFBCFDD, 0xFE618C)), // Ruby
+        (GALLERY[33], palette(0x351956, 0x341562, 0xFAF2FF, 0xE0CBFF, 0x9F9DF1)), // Amethyst
+        (GALLERY[34], palette(0xCFDEFF, 0xD1F2FF, 0x122848, 0x2E415E, 0x1952FB)), // Sky
+        (GALLERY[35], palette(0xD3F5EE, 0xB6E6E9, 0x0B3135, 0x1F4448, 0x16579B)), // Seafoam
+        (GALLERY[36], palette(0xFFFDB4, 0xFFFFAC, 0x302B09, 0x4C4019, 0x639404)), // Citrus
+        (GALLERY[37], palette(0xFFD9CE, 0xF2C8E0, 0x3B171F, 0x5D2C30, 0xC96833)), // Coral
+        (GALLERY[38], palette(0xE9D0FF, 0xFCECFF, 0x3A1344, 0x583363, 0xBC0BA6)), // Orchid
+        (GALLERY[39], palette(0x173150, 0x173150, 0xE8F3FF, 0xB3D4F2, 0xFFD898)), // Denim
+        (GALLERY[40], palette(0x253916, 0x253916, 0xF1FFDC, 0xD0E8A8, 0xD7FA67)), // Moss
+        (GALLERY[41], palette(0x482D0D, 0x652A0F, 0xFFF5DE, 0xFAD7C1, 0xFFA94F)), // Maple
+        (GALLERY[42], palette(0x3C1219, 0x461130, 0xFFECE4, 0xEDC7CB, 0xFFD480)), // Velvet
+        (GALLERY[43], palette(0x302043, 0x302043, 0xFFF3F0, 0xE7CCD9, 0xFF9385)), // Dusk
+        (GALLERY[44], palette(0xF4FFE6, 0xBEFFF3, 0x0E283C, 0x2A4257, 0x1953D5)), // Porcelain
+        (GALLERY[45], palette(0xD0DAD5, 0xD4F3D3, 0x1A2C22, 0x324741, 0x50721B)), // Sage
+        (GALLERY[46], palette(0xDBDBC5, 0xF8E5E7, 0x372519, 0x543B2E, 0x896244)), // Dune
+        (GALLERY[47], palette(0xEBE5C0, 0xFEC6C2, 0x3E2226, 0x53383A, 0x7B1560)), // Peach
+        (GALLERY[48], palette(0xE9DDFF, 0xFFEFFF, 0x28203A, 0x423950, 0x7E68A4)), // Haze
+        (GALLERY[49], palette(0x2F3E35, 0x243048, 0xF5F7FF, 0xD5DDE6, 0x92C6FF)), // Slate
+        (GALLERY[50], palette(0x192C30, 0x0A341D, 0xEDF5EF, 0xC7D9D3, 0xFFCB9C)), // Pine
+        (GALLERY[51], palette(0x3C261F, 0x3D2438, 0xFFF3E9, 0xE5CFC8, 0xF8B1B7)), // Cocoa
+        (GALLERY[52], palette(0x411D2C, 0x3B2A1D, 0xFBEFF9, 0xEFD6E4, 0xFFA6FF)), // Wine
+        (GALLERY[53], palette(0x2D2241, 0x351D44, 0xF5F2FF, 0xD2CEED, 0x68F9D1)), // Twilight
+        (GALLERY[54], contrast(0xFFE2FF, 0xCAFFDD, 0x00152F, 0x10303F, 0x002A9A)), // Ice
+        (GALLERY[55], contrast(0xF9F7FF, 0xFDFFCD, 0x0B1F0E, 0x183322, 0x0B9A00)), // Lime
+        (GALLERY[56], contrast(0xFEFFFF, 0xF8DDD2, 0x1E1E1A, 0x403925, 0x809812)), // Ivory
+        (GALLERY[57], contrast(0xFBE3E3, 0xFFC2B3, 0x320D19, 0x511423, 0xDF043A)), // Poppy
+        (GALLERY[58], contrast(0xE7F0FD, 0xBEC8F4, 0x101824, 0x2B3348, 0x3D4957)), // Silver
+        (GALLERY[59], contrast(0x000F2F, 0x000026, 0xF2F6FF, 0xCFDCFF, 0x5B8DFF)), // Cobalt
+        (GALLERY[60], contrast(0x0B1308, 0x0B1308, 0xF4FFE7, 0xE5FACD, 0xD0FF3F)), // Firefly
+        (GALLERY[61], contrast(0x1A100C, 0x1A100C, 0xFFF7ED, 0xFBD5B9, 0xFF9F58)), // Copper
+        (GALLERY[62], contrast(0x190009, 0x191000, 0xFFFFF8, 0xFFD5D0, 0xF3505B)), // Flame
+        (GALLERY[63], contrast(0x060609, 0x060609, 0xF6F7FF, 0xDADAF4, 0xE4DBFF)), // Onyx
+        (GALLERY[64], contrast(0xA6F6FF, 0xF6BEFF, 0x161136, 0x443462, 0x5B2FC1)), // Prism
+        (GALLERY[65], contrast(0xFFBECB, 0xFFF483, 0x31162A, 0x582240, 0x9B215F)), // Sorbet
+        (GALLERY[66], contrast(0x8CF6CE, 0xDEFF9E, 0x06291E, 0x164B37, 0x026250)), // Oasis
+        (GALLERY[67], contrast(0xFBC5FA, 0xB8E3FF, 0x270C3A, 0x481E60, 0xAA1390)), // Candy
+        (GALLERY[68], contrast(0xFFF6AD, 0xFFBA9C, 0x32191C, 0x622821, 0xB83519)), // Sunrise
+        (GALLERY[69], contrast(0x141140, 0x6F194A, 0xFFF2FF, 0xFED6EB, 0xFFCA57)), // Eclipse
+        (GALLERY[70], contrast(0x053B4B, 0x262176, 0xE3FEFF, 0xBBEBFF, 0x4AFFDF)), // Reef
+        (GALLERY[71], contrast(0x681523, 0x26101D, 0xFFF2E4, 0xFFD1BD, 0xFF8644)), // Volcano
+        (GALLERY[72], contrast(0x032B3C, 0x2D490E, 0xF1FFCC, 0xDEF8BD, 0xADFF48)), // Jungle
+        (GALLERY[73], contrast(0x551572, 0x0D255B, 0xFFF7FF, 0xF7DBFF, 0xFF8AF5)), // Galaxy
+        (GALLERY[74], contrast(0xFFC0A7, 0xF6B9DC, 0x391122, 0x5F2143, 0xAF1260)), // Tulip
+        (GALLERY[75], contrast(0xD5FFA9, 0xFFC991, 0x252014, 0x4C3E19, 0x426E00)), // Melon
+        (GALLERY[76], contrast(0xC2C6FF, 0xF9D9FF, 0x201038, 0x3C295D, 0x6434BB)), // Wisteria
+        (GALLERY[77], contrast(0xB3D9FF, 0xADFFF0, 0x032241, 0x113D65, 0x0D56A4)), // Polar
+        (GALLERY[78], contrast(0xFFDAF2, 0xB9F4CF, 0x1D241D, 0x324638, 0x087050)), // Macaron
+        (GALLERY[79], contrast(0x063364, 0x342170, 0xEEFAFF, 0xDAE8FF, 0xFFCCFD)), // Comet
+        (GALLERY[80], contrast(0x3D1329, 0x683610, 0xFFF8E6, 0xFCE4BC, 0xFFB15D)), // Canyon
+        (GALLERY[81], contrast(0x11354B, 0x00474A, 0xEAFFFF, 0xBAF9FC, 0x52CEFF)), // Tide
+        (GALLERY[82], contrast(0x621038, 0x381453, 0xFFF4EE, 0xFFD6EA, 0xFF8AAA)), // Carnival
+        (GALLERY[83], contrast(0x413951, 0x122536, 0xFFF4E2, 0xE8D5CD, 0xF1E891)), // Mirage
     ]
 }
 
@@ -1631,7 +1678,7 @@ speed = \"quick\"
         let c = parse("theme = \"mint\"\n[ai]\nquota_appearance = \"auto\"\nquota_layout = \"bars\"\n[themes.mint]\ntint = \"#123456\"").unwrap();
         assert_eq!(c.active_theme().tint, Rgba(0x12, 0x34, 0x56, 255));
         assert_eq!((c.ai.quota_appearance, c.ai.quota_layout), (QuotaAppearance::Auto, QuotaLayout::Bars));
-        assert_eq!(c.themes.len(), 75);
+        assert_eq!(c.themes.len(), 95);
         assert_eq!(Config::default().ai.quota_appearance, QuotaAppearance::Light);
         let mut names = c.theme_names();
         names.sort_unstable();

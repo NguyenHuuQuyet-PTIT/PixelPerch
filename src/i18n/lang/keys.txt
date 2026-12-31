@@ -23,6 +23,7 @@ Activation
 Add a reminder, e.g. Meeting 15:30
 Add a task, e.g. Pay rent friday
 Add a time, like 6pm or tomorrow
+Add the extension and enable this service.
 Add your own
 Airplane mode
 All
@@ -41,7 +42,6 @@ Anime
 Another copy of PixelPerch handles notifications.
 App
 App profile
-App quota source
 Appearance
 Apps
 Apps listed in the Task Manager tab
@@ -55,9 +55,9 @@ Assistants
 Aurora
 Auto
 Auto read app
-Auto reads visible Usage panels. Use Web only for the same account.
 Auto-hide
 Automatic
+Automatic sync
 Back
 Background
 Backup
@@ -87,8 +87,11 @@ Calm
 Camera
 Can't be read
 Cancel
+Candy
+Canyon
 Caps Lock
 Carbon
+Carnival
 Cast
 Centred
 Change
@@ -137,10 +140,12 @@ Color filters
 Colors
 Colours of the island
 Colours of the quota panel
+Comet
 Compact status icons
 Connect
 Connect Chrome, Edge or Brave on this PC
 Connect Claude Code
+Connect and open guide
 Connected
 Connected, secured
 Convert
@@ -185,6 +190,7 @@ Denim
 Desktop PCs only
 Device Manager
 Disconnect
+Disconnect browser
 Disconnect the other copy first
 Disconnected
 Disk Management
@@ -203,6 +209,7 @@ Dune
 Duplicate
 Dusk
 Dynamic Island and dock
+Eclipse
 Ember
 Emerald
 Empty Recycle Bin
@@ -220,7 +227,6 @@ Exit PixelPerch, then open PixelPerch AI from Start.
 Export
 Extend
 Extension
-Extension folder
 Fetched from LRCLIB using only the song title and artist
 File shelf
 Files
@@ -250,6 +256,7 @@ From the top
 Full over maximised windows
 Full width
 GPU
+Galaxy
 Game Mode
 Games and videos get the whole screen
 Gap from edge
@@ -328,12 +335,14 @@ Its settings and history are gone too.
 Its settings are kept for the next time.
 Ivory
 Jade
+Jungle
 Keep closed-island lyrics visible instead of shrinking to a thin line
 Keep on the shelf
 Keep password copies
 Keep pill
 Keep room for the island
 Keep screen time
+Keep the usage page open while signing in.
 Keep what you copy
 Keep your browser open for automatic updates.
 Keeps the clock pill visible even when a fullscreen app is open
@@ -358,7 +367,6 @@ Line on Show desktop
 Linen
 Links
 Live captions
-Load the extension folder, then enable the sites you use.
 Loading controls…
 Local Security Policy
 Local account
@@ -374,6 +382,7 @@ Lotus
 Lower shows more of what is behind the island and the dock
 Lyrics and colours while something plays
 Lyrics on closed island
+Macaron
 Magnifier
 Main screen
 Make it…
@@ -382,6 +391,7 @@ Maple
 Matcha
 Maximised and snapped windows stop below it
 Measuring…
+Melon
 Memory
 Microphone
 Microphone in use
@@ -393,6 +403,7 @@ Middle-click closes an app
 Midnight
 Minimal
 Mint
+Mirage
 Mirror Windows notifications in the island
 Mist
 Mobile hotspot
@@ -431,6 +442,7 @@ Network on the dock
 Network speed always shown
 Never
 New
+New data appears here automatically.
 New note
 New notifications drop down from the island
 New notifications from your apps show up here
@@ -444,6 +456,7 @@ No Wi-Fi adapter
 No app has an icon there now.
 No app is playing sound
 No app matches
+No automatic reading yet
 No clear percentage
 No data
 No lyrics for this track
@@ -489,6 +502,7 @@ Notifications in the island
 Notifications need your permission
 Notifications: not set up yet: see the Notifications tab
 Notifications: set up
+Oasis
 Ocean
 Of the words in the island, the dock and Settings
 Off
@@ -508,6 +522,7 @@ One moment
 Only icons on the buttons
 Only open apps
 Only read: PixelPerch never changes your calendar.
+Only sites you enable can sync.
 Only that screen's
 Onyx
 Opacity
@@ -525,6 +540,8 @@ Open height
 Open island
 Open island key
 Open network
+Open setup guide
+Open the usage page to sign in and sync.
 Open usage
 Open width
 Open {}
@@ -576,6 +593,7 @@ Player doesn't report progress
 Player to follow
 Plum
 Point at the closed island, or click it
+Polar
 Pop up when Windows' banners are off
 Poppy
 Popup time
@@ -586,6 +604,7 @@ Power plans
 Press Enter to save
 Preview files with Space
 Printers and scanners
+Prism
 Privacy and security
 Profile
 Programs and Features
@@ -600,12 +619,16 @@ Quit
 Quota layout
 RAM
 Rain
+Read a visible usage panel if local data is missing.
 Read app
+Read from the installed app or CLI.
+Reading automatically
 Ready to paste; each one is saved in your Screenshots folder too
 Recent
 Recently added
 Recovery
 Recycle Bin
+Reef
 Refresh
 Remaining
 Reminder
@@ -654,7 +677,6 @@ Secured
 Select all
 Send from browser
 Set up
-Set up Web
 Set up sync
 Setting up
 Settings
@@ -692,6 +714,7 @@ Snow
 Solid when closed
 Some files are still in use: {}
 Song title on the closed island
+Sorbet
 Sound
 Sound devices
 Sound on the dock
@@ -713,9 +736,12 @@ Sticky keys
 Sticky keys aren't available
 Stopped; the rest wasn't converted
 Storage
+Sunrise
 Sunset
 Support PixelPerch
 Sync
+Sync in browser
+Sync options
 Synced lyrics
 System properties
 Tabs
@@ -786,6 +812,7 @@ This needs Microsoft Office or LibreOffice
 This replaces your settings, notes, tasks and reminders.
 Thunderstorm
 Ticked ones stay on the dock, the others go under ^
+Tide
 Time's up
 Timed out
 Timer
@@ -804,6 +831,7 @@ Tray icons
 Troubleshoot
 Try again
 Try another word, or another tab
+Tulip
 Turn auto-hide off
 Turn auto-hide on
 Turn off an app's banners in Windows to see it only here
@@ -832,7 +860,10 @@ Updates
 Updates come from the Microsoft Store
 Use PixelPerch's taskbar
 Use Web
+Use Web for this app only if the account and limits match.
+Use a separate browser profile for a different account.
 Use reading
+Use this source
 VPN
 Velvet
 Version {}
@@ -840,6 +871,7 @@ View account
 View my benefits
 Violet
 Voice access
+Volcano
 Volume
 Volume mixer
 Volume per app
@@ -905,6 +937,7 @@ Windows' picture support is missing
 Windows' search isn't running, so files are left out
 Wine
 Wired
+Wisteria
 With Auto-hide off: maximised windows fill the screen
 With Auto-hide on
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes

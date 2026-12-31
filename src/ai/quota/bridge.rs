@@ -120,6 +120,8 @@ struct Subscription {
     watch: Vec<Provider>,
     #[serde(default)]
     target: Feed,
+    #[serde(default)]
+    interactive: bool,
 }
 
 #[derive(Deserialize)]
@@ -210,7 +212,7 @@ fn browser(origin: &str, mut output: impl Write) -> std::io::Result<()> {
             },
         ),
         Some(Request::Subscribe(s)) if origin == super::registration::ORIGIN => {
-            return super::listener::watch(&s.watch, s.target, &mut output);
+            return super::listener::watch(&s.watch, s.target, s.interactive, &mut output);
         }
         _ => false,
     };
@@ -327,6 +329,8 @@ mod tests {
     fn subscriptions_are_bounded_unique_and_cannot_include_account_or_browser_data() {
         let watch = |s| matches!(read_message(&frame(s)[..]), Some(Request::Subscribe(_)));
         assert!(watch(r#"{"watch":["codex","claude","antigravity","gemini","grok"]}"#));
+        assert!(watch(r#"{"watch":["gemini"],"interactive":true}"#));
+        assert!(!watch(r#"{"watch":["gemini"],"interactive":"https://example.com"}"#));
         for bad in [
             r#"{"watch":[]}"#,
             r#"{"watch":["grok","grok"]}"#,

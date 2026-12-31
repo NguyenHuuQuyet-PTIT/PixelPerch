@@ -15,28 +15,42 @@ Later dates include the day and month. A dash means the reading or reset
 time is unavailable. Only a reported zero is shown as **0%**. Pin either
 period, or open a service for its countdown and last update time.
 
-For automatic Web readings choose **Web → a service → Sync → Connect**.
-Load the included extension in Chrome, Edge or Brave, enable the sites you
-use, and keep that signed-in browser open. The extension uses temporary
-background tabs on demand. It needs clear usage percentages in English or
-Vietnamese. A changed page, sign-in prompt or unsupported plan can prevent a
-reading.
+### Connect a browser in PixelPerch AI 1.8.0
 
-App mode can use signed-in Codex and Antigravity tools, a Claude Desktop
-record or the optional Claude Code connector. For Gemini Apps, Grok and
-other services you can opt into a visible Windows usage panel, **Use Web**
-for a shared account or **App profile** for a separate signed-in browser
-profile. Each card labels its source. This does not read data from a phone.
+1. Choose **Web → a service → Connect and open guide**. This registers the
+   local connection and opens the guide and extension folder. If already
+   registered, choose **Open setup guide**.
+2. Load the bundled extension **1.5.0** in Chrome, Edge or Brave. If upgrading
+   in place, reload the extension. Choose **Web** in its popup, allow only
+   the services you want and keep that browser profile open.
+3. Choose **Sync in browser** or **Sync** on a connected Web card. Sign in
+   and display usage in the tab that opens. For up to 90 seconds the
+   extension checks that tab while it is active. It never clicks or closes
+   this tab. After setup, open AI quota or pin a limit for automatic checks.
+
+Each profile uses at most one temporary background tab at a time for automatic
+checks. A connected site may still lack a clear percentage in English or
+Vietnamese. Choose **Sync options → Open usage** to check the site or
+**Sync options → Import usage → Paste** to review a reading manually.
+
+App mode can refresh signed-in Codex and Antigravity tools, a Claude Desktop
+record or the optional Claude Code connector. If local data is missing, a
+browser sync can help. To select the source, open **App → a service → Sync
+options**, use the arrows and choose **Use this source**. Options include a
+visible Windows usage panel, **Use Web** for the same account and limits,
+and **App profile** for a separate signed-in browser profile. Each card labels
+its source. Browser data is never silently merged into the app reading.
 
 **[Hướng dẫn tiếng Việt](docs/AI-QUOTA.vi.md)** · [Browser extension](extensions/ai-quota/README.md) · [Privacy](PRIVACY.md)
 
 ![Quota dashboard with illustrative readings](docs/pictures/ai-quota.png)
 
 <details>
-<summary>75 themes and three quota layouts</summary>
+<summary>95 themes and three quota layouts</summary>
 
-Choose **Settings → Appearance → New** to preview 40 new themes alongside
-the existing 35. Filter by light or dark, pick a separate quota palette, and switch
+Choose **Settings → Appearance → New** to preview 20 new two-colour gradients,
+10 light and 10 dark. Another 55 existing palettes have been refined.
+Filter by light or dark, pick a separate quota palette, and switch
 between rings, bars and a two-period table. New installations start with Mist.
 
 ![Both periods with sample data](docs/pictures/ai-quota-both.png)
@@ -419,15 +433,19 @@ accounts you’ve signed in to with each service.
 |---|---|---|
 | GitHub | on a manual check or every hour when automatic checks are enabled | the request for the latest update for your processor |
 | OpenAI and Google | when checking signed-in Codex or Antigravity limits | a usage request from the installed tool |
-| AI sites you enable | when enabling a site, refreshing, opening the quota view or tracking a pin | a normal signed-in visit in your browser to read available limits |
+| AI sites you enable | when enabling a site, refreshing, syncing in the browser, opening the quota view or tracking a pin | a normal browser visit to sign in or read available limits |
 | Open-Meteo | in the Widgets tab, once you typed a place | that place |
 | Wallhaven, Picsum, Bing | in the Wallpapers tab, and once a day with "Daily" on | the section you look at |
 | LRCLIB | while music plays, with "Synced lyrics" on (off at first) | the song's title and artist |
 | Your calendar's service (Google Calendar, Outlook, Todoist) | every half hour, once you pasted its link in Settings, Calendar | a request for that calendar, by its link |
 | Google | only when you pick "Search the web for …" | the words you typed |
 
-As with any website, these services see your internet address. The whole
-[privacy page](PRIVACY.md) is short, too.
+As with any website, these services see your internet address. Browser visits
+can appear in history. When the panel is closed and nothing is pinned, the
+desktop stops requesting quota checks. The local browser connection can stay
+open, waiting for a request. Choose **Web → a service → Sync options →
+Disconnect browser** to remove the connection. Turn off services in each
+extension popup to revoke site access. See [Privacy](PRIVACY.md).
 
 ## Your data
 

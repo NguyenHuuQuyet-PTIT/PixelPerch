@@ -911,14 +911,9 @@ Show app usage	使用量を表示
 Browser link ready	ブラウザー連携済み
 Connect Chrome, Edge or Brave on this PC	この PC の Chrome、Edge または Brave と連携
 Disconnect the other copy first	先に別のコピーの連携を解除してください
-Load the extension folder, then enable the sites you use.	拡張機能のフォルダーを読み込み、利用するサイトを有効にします。
-App quota source	アプリの使用枠の取得元
-Auto reads visible Usage panels. Use Web only for the same account.	表示中の使用量を自動で読み取ります。同じアカウントの場合のみ Web を選びます。
-Extension folder	拡張機能フォルダー
 Default	既定
 Auto read app	自動読取
 Use Web	Web を使用
-Set up Web	Web 連携
 Sync	同期
 Profile	別設定
 App profile	アプリ用プロファイル
@@ -966,3 +961,41 @@ Flame	炎
 Onyx	オニキス
 New	新着
 Keep your browser open for automatic updates.	自動更新するにはブラウザーを開いたままにしてください。
+Prism	プリズム
+Sorbet	ソルベ
+Oasis	オアシス
+Candy	キャンディ
+Sunrise	朝日
+Eclipse	日食
+Reef	珊瑚礁
+Volcano	火山
+Jungle	ジャングル
+Galaxy	銀河系
+Tulip	チューリップ
+Melon	メロン
+Wisteria	藤
+Polar	極地
+Macaron	マカロン
+Comet	彗星
+Canyon	峡谷
+Tide	潮
+Carnival	カーニバル
+Mirage	蜃気楼
+Sync options	同期設定
+Automatic sync	自動同期
+Keep the usage page open while signing in.	ログイン中は使用状況ページを開いたままにしてください。
+Open the usage page to sign in and sync.	使用状況ページを開いてログインし、同期します。
+Connect and open guide	接続してガイドを開く
+Only sites you enable can sync.	有効にしたサイトのみ同期します。
+Add the extension and enable this service.	拡張機能を追加して、このサービスを有効にします。
+Open setup guide	設定ガイドを開く
+Use Web for this app only if the account and limits match.	アカウントと上限がアプリと同じ場合のみ Web を使用します。
+Read from the installed app or CLI.	インストール済みのアプリまたは CLI から読み取ります。
+Read a visible usage panel if local data is missing.	ローカルデータがない場合は表示中の使用状況を読み取ります。
+Use a separate browser profile for a different account.	別のアカウントには別のブラウザープロファイルを使用します。
+Use this source	このソースを使用
+Reading automatically	自動読み取り中
+No automatic reading yet	自動取得したデータはまだありません
+Disconnect browser	ブラウザーを切断
+New data appears here automatically.	新しいデータはここに自動で表示されます。
+Sync in browser	ブラウザーで同期

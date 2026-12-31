@@ -911,14 +911,9 @@ Show app usage	사용량 표시
 Browser link ready	브라우저 연결됨
 Connect Chrome, Edge or Brave on this PC	이 PC에서 Chrome, Edge 또는 Brave 연결
 Disconnect the other copy first	다른 설치본을 먼저 연결 해제하세요
-Load the extension folder, then enable the sites you use.	확장 프로그램 폴더를 로드하고 사용할 사이트를 켜세요.
-App quota source	앱 한도 출처
-Auto reads visible Usage panels. Use Web only for the same account.	표시된 사용량을 자동으로 읽습니다. 같은 계정일 때만 웹을 사용하세요.
-Extension folder	확장 프로그램 폴더
 Default	기본값
 Auto read app	앱 자동 읽기
 Use Web	웹 사용
-Set up Web	웹 연결
 Sync	동기화
 Profile	프로필
 App profile	앱 프로필
@@ -966,3 +961,41 @@ Flame	불꽃
 Onyx	오닉스
 New	신규
 Keep your browser open for automatic updates.	자동으로 업데이트하려면 브라우저를 열어 두세요.
+Prism	프리즘
+Sorbet	셔벗
+Oasis	오아시스
+Candy	사탕
+Sunrise	해돋이
+Eclipse	일식
+Reef	산호초
+Volcano	화산
+Jungle	정글
+Galaxy	은하계
+Tulip	튤립
+Melon	멜론
+Wisteria	등꽃
+Polar	극지
+Macaron	마카롱
+Comet	혜성
+Canyon	협곡
+Tide	조수
+Carnival	축제
+Mirage	신기루
+Sync options	동기화 옵션
+Automatic sync	자동 동기화
+Keep the usage page open while signing in.	로그인하는 동안 사용량 페이지를 열어 두세요.
+Open the usage page to sign in and sync.	사용량 페이지를 열어 로그인하고 동기화하세요.
+Connect and open guide	연결 후 가이드 열기
+Only sites you enable can sync.	허용한 사이트만 동기화됩니다.
+Add the extension and enable this service.	확장 프로그램을 추가하고 이 서비스를 켜세요.
+Open setup guide	설정 가이드 열기
+Use Web for this app only if the account and limits match.	앱과 계정 및 한도가 같은 경우에만 웹을 사용하세요.
+Read from the installed app or CLI.	설치된 앱 또는 CLI에서 읽습니다.
+Read a visible usage panel if local data is missing.	로컬 데이터가 없으면 표시된 사용량 패널을 읽습니다.
+Use a separate browser profile for a different account.	다른 계정에는 별도의 브라우저 프로필을 사용하세요.
+Use this source	이 소스 사용
+Reading automatically	자동으로 읽는 중
+No automatic reading yet	아직 자동으로 읽은 데이터가 없습니다
+Disconnect browser	브라우저 연결 해제
+New data appears here automatically.	새 데이터가 여기에 자동으로 표시됩니다.
+Sync in browser	브라우저에서 동기화

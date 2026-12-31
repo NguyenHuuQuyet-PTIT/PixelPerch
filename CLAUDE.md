@@ -29,7 +29,12 @@ Both compares exact unexpired periods. A missing period must remain blank.
 Render the actual reset time for each group in local time. Keep the timestamp
 of the last reading in the detail view only. An open browser channel indicates
 a subscription, and does not guarantee a valid reading or a signed-in session.
-Appearance has 75 built-in themes. Keep custom entries visible in the full
+The sync screen offers one primary action. Keep source overrides under
+Sync options. Never open a foreground tab from a background refresh. Show
+requests carry only a service ID and a flag. The extension chooses the
+allowlisted URL and never clicks or closes this user-owned tab. Keep the
+offline guide in docs/CONNECT-AI.html in both sets of companion files.
+Appearance has 95 built-in themes. Keep custom entries visible in the full
 gallery and verify the new, light and dark filters with picture_ai_themes.
 Appearance includes a theme gallery, quota colour and layout controls. A quota
 panel opts into resuming after hover collapse, including when a notification

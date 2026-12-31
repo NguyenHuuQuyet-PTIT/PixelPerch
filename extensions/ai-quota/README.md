@@ -1,42 +1,72 @@
 # PixelPerch · AI quota
 
-Optional Manifest V3 companion for [PixelPerch AI](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest) 1.7.0 on Windows. Supports
+Optional Manifest V3 companion **1.5.0** for [PixelPerch AI](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest) **1.8.0** on Windows. Supports
 ChatGPT / Codex, Claude, Antigravity, Gemini Apps and the Grok weekly total.
 The interface follows the browser language (Vietnamese or English).
 [Hướng dẫn có ảnh](../../docs/AI-QUOTA.vi.md)
 
 ## Connect once
 
-1. In PixelPerch open **AI → AI quota → Web → any service → Sync → Connect**.
-   Choose **Extension folder**.
+1. In PixelPerch open **AI → AI quota → Web → any service**. Choose
+   **Connect and open guide** to register the local connection and open
+   the guide and extension folder. If already registered but the site is
+   disabled, choose **Open setup guide**.
 2. At `chrome://extensions`, `edge://extensions` or `brave://extensions`
    enable Developer mode and select **Load unpacked**. Pick the folder with
-   `manifest.json`. Use the extension that came with the running copy.
+   `manifest.json` inside `extensions\ai-quota` of the running copy.
+   When upgrading in place, reload the extension in each profile.
 3. Sign into the sites you use in that browser profile. In the popup choose
    **Web**, then **Enable all five** or individual switches. Accept access
    for the chosen sites. Keep a normal browser window open.
-4. Open AI quota or pin a period. Fresh readings arrive automatically. Use
-   **Refresh** on a service for a single-site request. No paste is needed
-   when the site exposes supported, directional percentages.
+4. Choose **Sync in browser** or **Sync** on a connected Web card to
+   open the service in that profile. Sign in if needed and keep the
+   usage panel visible in this new tab. The extension checks only this
+   tab for this request, while active, for up to 90 seconds. You control
+   the tab. The extension never clicks, navigates or closes it.
+5. Open AI quota or pin a period for automatic readings. Choose **Refresh**
+   on a service for a single-site check. A connected status means the
+   extension is listening. The service still needs to display a supported
+   percentage and period. Reset times appear when clearly identified.
 
-Use **App → service → Sync → Use Web** if the app uses the exact same account
-and limits. For a different account, load the companion in a second profile,
-choose **App profile** before enabling sites there, then set that service in
-PixelPerch to **App profile**. Disable all sites before switching destinations.
-Only one profile at a time can connect per destination.
+## Select an app source
 
-The extension uses temporary background tabs and the signed-in pages'
-visible English or Vietnamese usage labels. Visits can appear in browser
-history. Taking over a temporary tab suspends its read. The extension neither
-extracts credentials nor sends prompts. Closed and unpinned panels do not
-schedule new reads. A read in progress may finish. After an upgrade, reload
-the unpacked extension. If prompted, grant the optional site permissions
-again. A changed site, missing number, sign-in prompt, unsupported plan or
-managed browser policy can prevent a reading.
+On a local app card with a reading, **Sync** requests a local refresh. If
+there is no reading, the browser flow is available. Confirm **Use Web**
+only for the same account, workspace and limits. To pick a source directly,
+go to **App → service → Sync options**, use the arrows to compare sources,
+then choose **Use this source**. **Auto read app** can read a visible
+Windows usage panel if a local reading is missing.
+
+For a different account, load the companion in a second browser profile.
+Sign in to the app account and choose **App profile** before enabling sites
+there, then select **App profile** on the corresponding card. Both browser
+sources reflect the limits shown on the web. Each destination accepts one
+profile at a time. Disable all sites before switching destinations.
+
+## What runs in the background
+
+Automatic checks use at most one temporary inactive tab per profile at a
+time. Taking over that tab stops its read and leaves it open. Enabling a
+site, refreshing or checking a dashboard or pin may load the provider's
+site with your browser session. Visits use the network and may appear in
+history. Only structured limits or a status code go back to PixelPerch on
+this PC. The extension neither extracts credentials nor sends prompts.
+With the panel closed and nothing pinned, no new scheduled reads are
+requested. Work already started can finish. The native host waits locally
+for signals while the extension is connected. Reconnection attempts do
+not load AI sites.
+
+If a service lacks clear English or Vietnamese labels or the page changed,
+use **Sync options → Open usage** to inspect the page. On either card,
+**Sync options → Import usage → Paste** lets you preview a reading.
+App cards can also **Read app**. A managed browser can restrict extensions
+or site access.
 
 ## Disconnect or switch copies
 
-Turn off sites in the popup, then choose **Sync → Disconnect** in PixelPerch.
+Turn off sites in each popup to revoke site access. Choose
+**Web → service → Sync options → Disconnect browser** in PixelPerch.
+This removes the local registration and leaves the last readings on disk.
 Remove the extension from the profile if desired. A script connection made
 before 1.6.0 must be disconnected in the old folder using
 `.\scripts\connect-quota.ps1 -Exe (Resolve-Path .\pixelperch.exe).Path -Disconnect`.

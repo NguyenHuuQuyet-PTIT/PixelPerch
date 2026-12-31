@@ -1,12 +1,13 @@
 //! The native port sleeps until PixelPerch asks for fresh limits. No ongoing
 //! site polling. A retry alarm reconnects after an app upgrade or a late setup.
-import { host, ids, allowed, collect, due } from './sync.mjs';
+import { host, ids, allowed, collect, due, showUsage } from './sync.mjs';
 
 const retry = 'pixelperch-reconnect';
 const now = () => Math.floor(Date.now() / 1000);
 let port, connected = false, active = [], generation = 0, conflict = false, target = 'web';
 const jobs = new Map();
 const running = new Map();
+const guided = new Map();
 const recent = new Map();
 let changes = Promise.resolve();
 
@@ -17,16 +18,16 @@ async function updateBadge() {
 }
 
 function queue(id, force = false) {
-  if (connected && active.includes(id) && running.get(id) !== generation && due(recent.get(id), force, now())) {
+  if (connected && active.includes(id) && !guided.has(id) && running.get(id) !== generation && due(recent.get(id), force, now())) {
     jobs.set(id, Boolean(force || jobs.get(id)));
     pump();
   }
 }
 
 function pump() {
-  // Loading all five apps at once is expensive. At most two inactive tabs.
+  // Bound the cost of loading heavyweight AI sites to one background tab per profile.
   for (const [id, force] of jobs) {
-    if (running.size >= 2 || !connected) return;
+    if (running.size || !connected) return;
     if (running.has(id)) continue;
     jobs.delete(id);
     running.set(id, generation);
@@ -35,7 +36,7 @@ function pump() {
 }
 
 async function doJob(id, force, gen) {
-  const current = () => generation === gen && connected && active.includes(id);
+  const current = () => generation === gen && connected && active.includes(id) && !guided.has(id);
   const key = 'status-' + id;
   const previous = recent.get(id);
   if (!current() || !due(previous, force, now())) return;
@@ -53,8 +54,25 @@ async function doJob(id, force, gen) {
   }
 }
 
+async function guide(id, gen) {
+  if (guided.has(id)) return;
+  guided.set(id, gen);
+  jobs.delete(id);
+  const current = () => generation === gen && connected && active.includes(id);
+  try {
+    const outcome = await showUsage(chrome, id, current, target);
+    if (!outcome || !current()) return;
+    const status = { at: now(), ...outcome };
+    recent.set(id, status);
+    await chrome.storage.local.set({ ['status-' + id]: status });
+  } finally {
+    if (guided.get(id) === gen) guided.delete(id);
+  }
+}
+
 function disconnect() {
   generation++;
+  guided.clear();
   jobs.clear();
   connected = false;
   const old = port;
@@ -96,10 +114,11 @@ async function reconnect(initial = []) {
       void updateBadge();
       for (const id of initial) queue(id, true);
     } else if (connected && active.includes(message?.provider)) {
-      queue(message.provider, message.force === true);
+      if (message.show === true) void guide(message.provider, generation).catch(() => {});
+      else queue(message.provider, message.force === true);
     }
   });
-  local.postMessage({ watch: active, target });
+  local.postMessage({ watch: active, target, interactive: true });
 }
 
 function change(operation) {
@@ -123,7 +142,7 @@ async function configure(selected, on) {
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL('popup.html')) return;
   if (msg?.action === 'status') {
-    reply({ connected, active, pending: [...new Set([...running.keys(), ...jobs.keys()])], conflict });
+    reply({ connected, active, pending: [...new Set([...guided.keys(), ...running.keys(), ...jobs.keys()])], conflict });
     return;
   }
   if (msg?.action === 'destination' && ['web', 'profile'].includes(msg.target)) {

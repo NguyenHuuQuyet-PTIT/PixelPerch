@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KwfuYHkyhZjdz1iPEUF4DofYW661kMDeydoRr6Y4KpM='; style-src 'sha256-z8MgWbg9B3uebZES/wmiOEmAtFll1BVKTqv288aJNB4='; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="x-dns-prefetch-control" content="off">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kết nối hạn mức AI · PixelPerch</title>
+  <style>
+    :root{font:16px/1.55 "Segoe UI Variable","Segoe UI",sans-serif;color:#19253f;background:#f6f8fc;
+      --muted:#526179;--blue:#374fb9;--line:#dce3f0;--tint:#eef2ff}
+    *{box-sizing:border-box}
+    html[lang=vi] [lang=en],html[lang=en] [lang=vi],[hidden]{display:none!important}
+    body{margin:0;background:radial-gradient(ellipse 60% 550px at 76% 0,#e3f6fa,transparent),radial-gradient(ellipse 70% 560px at 16% 0,#ebebff,transparent)}
+    main{max-width:1072px;margin:auto;padding:26px 32px 48px}
+    header,.brand,.switch,.intro,.copy-row,button,a{display:flex;align-items:center;gap:10px}
+    header,.intro{justify-content:space-between}
+    .brand{font-weight:700;letter-spacing:-.5px;font-size:1.15rem}
+    .island{width:43px;height:17px;background:#151b38;border-radius:20px;padding:5px}
+    .island:after{display:block;content:"";border-radius:50%;width:7px;height:7px;margin-left:auto;background:#80f7d3}
+    button,a{font:inherit;font-size:.9rem;font-weight:600;border-radius:10px;text-decoration:none;justify-content:center;
+      color:inherit;border:1px solid var(--line);background:white;cursor:pointer;padding:9px 14px}
+    .switch{border-radius:13px;background:#fff9;border:1px solid var(--line);padding:3px;gap:2px}
+    .switch button{background:transparent;color:var(--muted);padding:5px 14px;border:0}
+    button[aria-pressed=true]{background:#202e55;color:white}
+    button:hover,a:hover,summary:hover{color:var(--blue);background:var(--tint)}
+    :focus-visible{outline:3px solid #377bd4;outline-offset:3px}
+    .intro{margin:32px 0 28px;gap:32px}
+    .art{width:24%;max-width:225px;flex:none}
+    h1,h2,p{margin:0}
+    h1{font-size:clamp(1.9rem,4vw,2.75rem);line-height:1.18;letter-spacing:-.045em;font-weight:700}
+    p{color:var(--muted);margin-top:9px}
+    strong,b{color:#233153;font-weight:650}
+    .grid{display:grid;grid-template-columns:1.1fr 1fr;gap:20px}
+    article,.help{background:white;border:1px solid var(--line);box-shadow:0 8px 24px #33498c08;border-radius:21px;min-width:0;padding:26px}
+    h2{font-size:1.14rem;letter-spacing:-.02em;line-height:1.35;display:flex;align-items:center;gap:11px;font-weight:650}
+    .n{background:var(--tint);border-radius:50%;font-weight:700;color:var(--blue);font-size:.86rem;line-height:30px;text-align:center;flex:none;width:30px}
+    .right .n{background:#dcf7f1;color:#07705b}
+    article p,details p{font-size:.94rem}
+    section+section{margin-top:22px;border-top:1px solid var(--line);padding-top:22px}
+    .browsers,.services{display:flex;gap:7px;flex-wrap:wrap;margin:16px 0 12px}
+    .browsers button{flex:auto}
+    .browsers button[aria-pressed=true]{color:var(--blue);background:var(--tint);border-color:#8499ed}
+    .copy-row{border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 14px;margin-top:12px;background:#f7f9fc}
+    code{font: .86rem/1.6 "Cascadia Mono",Consolas,monospace;overflow-wrap:anywhere}
+    .copy-row code{flex:1;user-select:all;min-width:0}
+    .copy-row button{color:white;background:var(--blue);font-size:.85rem;border:none;flex:none;gap:6px}
+    .copy-row button:hover{background:#243b9f}
+    .copy-row button svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6}
+    .copy-row button.copied{background:#07705b}
+    .services a{padding:7px 11px;gap:7px}
+    .services a:before{content:"";width:8px;height:8px;background:#108776;border-radius:50%}
+    a:nth-child(2):before{background:#d96434}
+    a:nth-child(3):before{background:#7053cf}
+    a:nth-child(4):before{background:#3087e2}
+    a:nth-child(5):before{background:#262a37}
+    .services a:after{content:"↗";color:#5d6a84}
+    .hint,.note{font-size:.85rem}
+    .hint{color:#08705c;background:#effbf8;border-radius:10px;padding:10px 13px;margin-top:13px}
+    .help{margin-top:20px;padding:5px 26px}
+    details+details{border-top:1px solid var(--line)}
+    summary{font-weight:600;padding:14px 0;cursor:pointer;font-size:.95rem}
+    details p{margin:0 0 15px}
+    .note{margin:18px 4px 0}
+    @media(max-width:860px){
+      main{max-width:640px;padding:22px 18px}
+      .art{display:none}
+      .grid{grid-template-columns:1fr}
+      article{padding:21px}
+      .intro{margin:26px 0 21px}
+    }
+    @media(max-width:470px){
+      .copy-row{align-items:stretch;flex-direction:column;padding:10px}
+      .switch button{padding:5px 10px}
+      .browsers button{padding:8px}
+      article{padding:16px}
+      .help{padding:3px 16px}
+    }
+    @media(forced-colors:active){button[aria-pressed=true]{outline:2px solid Highlight}.copy-row button{border:1px solid}}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><span class="island" aria-hidden="true"></span>PixelPerch</div>
+    <div class="switch" role="group" aria-label="Ngôn ngữ / Language">
+      <button id="vi" aria-label="Tiếng Việt" aria-pressed="true">VI</button>
+      <button id="en" aria-label="English" aria-pressed="false">EN</button>
+    </div>
+  </header>
+  <div class="intro">
+    <div>
+      <h1><span lang="vi">Kết nối hạn mức AI</span><span lang="en">Connect AI quota</span></h1>
+      <p lang="vi">Cài tiện ích một lần để PixelPerch tự đọc hạn mức khi bạn mở bảng hoặc ghim một kỳ.</p>
+      <p lang="en">Set up the extension once. PixelPerch will check your limits when you open the panel or pin a limit.</p>
+    </div>
+    <svg class="art" viewBox="0 0 225 96" fill="none" aria-hidden="true">
+      <path d="M68 51C108 51 86 29 120 29H157" stroke="#7492be" stroke-width="2" stroke-dasharray="4 5"/>
+      <g transform="rotate(-8 51 52)">
+        <rect x="7" y="16" width="84" height="68" rx="13" fill="#fff" stroke="#b7cbeb"/>
+        <path d="M8 34H90" stroke="#c7d5ef"/>
+        <circle cx="19" cy="25" r="2.5" fill="#6a71df"/><circle cx="28" cy="25" r="2.5" fill="#79a2ef"/>
+        <circle cx="37" cy="25" r="2.5" fill="#43c3a8"/>
+        <path d="M25 66V58M41 66V53M57 66V47M73 66V56" stroke="#798af0" stroke-width="8" stroke-linecap="round"/>
+      </g>
+      <rect x="132" y="13" width="89" height="32" rx="16" fill="#151b38"/>
+      <circle cx="205" cy="29" r="6" fill="#80f7d3"/>
+      <circle cx="145" cy="66" r="19" fill="#fff"/><circle cx="145" cy="66" r="14" fill="#108776"/>
+      <path d="m138 66 5 5 9-10" stroke="white" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <div class="grid">
+    <article>
+      <section>
+        <h2><span class="n">1</span><span lang="vi">Mở trang quản lý tiện ích</span><span lang="en">Open the extensions page</span></h2>
+        <p lang="vi">Chọn trình duyệt bạn dùng. Sao chép địa chỉ dưới đây, dán vào thanh địa chỉ rồi nhấn <b>Enter</b>.</p>
+        <p lang="en">Choose your browser. Copy the address below, paste it into the address bar and press <b>Enter</b>.</p>
+        <div class="browsers" role="group" aria-label="Trình duyệt / Browser">
+          <button id="chrome" aria-pressed="true">Chrome</button>
+          <button id="edge" aria-pressed="false">Edge</button>
+          <button id="brave" aria-pressed="false">Brave</button>
+        </div>
+        <div class="copy-row">
+          <code id="address">chrome://extensions</code>
+          <button id="copy-address" aria-describedby="address"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 13H3V2H13V4"/></svg><span aria-live="polite">Sao chép</span></button>
+        </div>
+      </section>
+      <section>
+        <h2><span class="n">2</span><span lang="vi">Tải tiện ích từ máy</span><span lang="en">Load the local extension</span></h2>
+        <p lang="vi">Bật <b>Chế độ dành cho nhà phát triển</b>. Chọn <b>Tải tiện ích đã giải nén</b> (Load unpacked) rồi chọn thư mục sau.</p>
+        <p lang="en">Turn on <b>Developer mode</b>. Click <b>Load unpacked</b> and select this folder.</p>
+        <div class="copy-row">
+          <code id="folder">extensions\ai-quota</code>
+          <button id="copy-folder" aria-describedby="folder" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 13H3V2H13V4"/></svg><span aria-live="polite">Sao chép</span></button>
+        </div>
+        <p class="note" lang="vi">Chọn cả thư mục <b>ai-quota</b> chứa <code>manifest.json</code>. Nếu vừa nâng cấp lên PixelPerch 1.8.0 tại chỗ, nạp lại tiện ích để dùng bản 1.5.0.</p>
+        <p class="note" lang="en">Select the entire <b>ai-quota</b> folder containing <code>manifest.json</code>. After upgrading to PixelPerch 1.8.0 in place, reload the extension to use version 1.5.0.</p>
+      </section>
+    </article>
+    <article class="right">
+      <section>
+        <h2><span class="n">3</span><span lang="vi">Đăng nhập và bật đồng bộ</span><span lang="en">Sign in and enable sync</span></h2>
+        <p lang="vi">Đăng nhập các dịch vụ bạn muốn theo dõi trong hồ sơ vừa cài tiện ích. Các liên kết mở trong hồ sơ hiện tại.</p>
+        <p lang="en">Sign in to the services you want in the profile where you installed the extension. Links open in your current profile.</p>
+        <div class="services">
+          <a href="https://chatgpt.com/#settings/Usage" target="_blank" rel="noopener noreferrer">GPT · Codex</a>
+          <a href="https://claude.ai/settings/usage" target="_blank" rel="noopener noreferrer">Claude</a>
+          <a href="https://antigravity.google.com/" target="_blank" rel="noopener noreferrer">Antigravity</a>
+          <a href="https://gemini.google.com/usage" target="_blank" rel="noopener noreferrer">Gemini Apps</a>
+          <a href="https://grok.com/dashboard/usage" target="_blank" rel="noopener noreferrer">Grok</a>
+        </div>
+        <p lang="vi">Mở menu tiện ích → <b>PixelPerch · AI quota</b>. Giữ đích <b>Web</b>, chọn <b>Bật cả 5</b> hoặc bật từng dịch vụ rồi cấp quyền cho các trang đã chọn.</p>
+        <p lang="en">Open the extensions menu → <b>PixelPerch · AI quota</b>. Keep <b>Web</b> selected. Choose <b>Enable all five</b> or individual services and allow access to the selected sites.</p>
+      </section>
+      <section>
+        <h2><span class="n">4</span><span lang="vi">Kiểm tra trong PixelPerch</span><span lang="en">Check PixelPerch</span></h2>
+        <p lang="vi">Mở <b>AI → Hạn mức AI → Web → thẻ dịch vụ</b>. Bấm <b>Đồng bộ trên trình duyệt</b> hoặc <b>Đồng bộ</b>. Giữ bảng hạn mức hiện trên tab mới trong lúc tiện ích đọc, tối đa 90 giây.</p>
+        <p lang="en">Open <b>AI → AI quota → Web → service card</b>. Select <b>Sync in browser</b> or <b>Sync</b>. Keep the usage panel visible in the new tab while the extension checks it for up to 90 seconds.</p>
+        <p class="hint" lang="vi">Khi đã thấy hạn mức, bạn có thể đóng các tab AI. Giữ một cửa sổ trình duyệt thường của hồ sơ này mở.</p>
+        <p class="hint" lang="en">Once limits appear, you can close the AI tabs. Keep a regular browser window open in this profile.</p>
+      </section>
+    </article>
+  </div>
+  <div class="help">
+    <details>
+      <summary><span lang="vi">Đã kết nối nhưng chưa có số?</span><span lang="en">Connected but missing limits?</span></summary>
+      <p lang="vi">Nếu bạn tự mở tệp này, hãy vào <b>Web → thẻ dịch vụ → Kết nối và mở hướng dẫn</b> trong PixelPerch để đăng ký kết nối. Nếu thấy <b>Mở hướng dẫn</b>, kiểm tra công tắc của dịch vụ trong tiện ích.</p>
+      <p lang="en">If you opened this file yourself, choose <b>Web → service card → Connect and open guide</b> in PixelPerch to register the connection. If you see <b>Open setup guide</b>, check that the service is enabled in the extension.</p>
+      <p lang="vi">Chọn <b>Tùy chọn → Xem mức dùng</b> và kiểm tra đăng nhập. Trang cần hiển thị rõ phần trăm bằng tiếng Việt hoặc tiếng Anh. Nếu nguồn thiếu giờ đặt lại, đồng hồ hiện dấu gạch. Bạn cũng có thể chọn <b>Tùy chọn → Nhập số liệu → Dán</b>.</p>
+      <p lang="en">Use <b>Sync options → Open usage</b> to check sign-in. The page needs clear English or Vietnamese percentages. Missing reset times appear as a dash. You can also choose <b>Sync options → Import usage → Paste</b>.</p>
+    </details>
+    <details>
+      <summary><span lang="vi">Dùng cùng tài khoản hay tài khoản khác cho app?</span><span lang="en">Use the same or a separate app account?</span></summary>
+      <p lang="vi">Vào <b>Ứng dụng → thẻ dịch vụ → Tùy chọn</b>. Dùng mũi tên để xem từng nguồn rồi bấm <b>Chọn nguồn này</b>. Chỉ chọn <b>Dùng Web</b> khi cùng tài khoản và hạn mức. Với tài khoản khác, cài tiện ích trong hồ sơ trình duyệt thứ hai, đăng nhập tài khoản app và chọn <b>Hồ sơ app</b> trước khi bật dịch vụ. Chọn cùng đích trên thẻ Ứng dụng. Mỗi đích nhận số từ một hồ sơ. Cả hai cách đều dùng số trên web.</p>
+      <p lang="en">Open <b>App → service card → Sync options</b>. Browse the sources with the arrows, then select <b>Use this source</b>. Choose <b>Use Web</b> only for the same account and limits. For a separate account, install the extension in a second browser profile, sign in with the app account and select <b>App profile</b> before enabling services. Choose the same destination on the app card. Each destination accepts one profile. Both options use web readings.</p>
+    </details>
+    <details>
+      <summary><span lang="vi">Quyền riêng tư và cách ngắt kết nối</span><span lang="en">Privacy and disconnecting</span></summary>
+      <p lang="vi">Trang hướng dẫn này chạy ngoại tuyến. Các liên kết và lượt đồng bộ mở trang dịch vụ, dùng mạng và có thể lưu vào lịch sử. Ở bước 4, tiện ích chỉ đọc trên tab mới khi tab đó đang được chọn. Tiện ích không bấm nút hay đóng tab đó.</p>
+      <p lang="en">This guide works offline. Service links and sync visits use the network and may appear in history. In step 4 the extension reads only the newly opened tab while it is active. It never clicks or closes that tab.</p>
+      <p lang="vi">Khi bật dịch vụ, làm mới hoặc theo dõi bảng hay mục ghim, tiện ích dùng tối đa một tab nền tạm mỗi hồ sơ cùng lúc. Chỉ số liệu hạn mức hoặc mã trạng thái được gửi về PixelPerch trên máy này. Khi đóng bảng và bỏ ghim, kết nối trên máy có thể tiếp tục chờ yêu cầu.</p>
+      <p lang="en">Enabling sites, refreshing or tracking a panel or pin can open one temporary background tab at a time per profile. Only limits or a status code go to PixelPerch on this PC. When the panel is closed and nothing is pinned, the local connection can stay open waiting for a request.</p>
+      <p lang="vi">Tắt từng dịch vụ trong tiện ích để thu hồi quyền trang tương ứng. Để ngắt toàn bộ, tắt hết các công tắc trong từng hồ sơ rồi chọn <b>Web → thẻ dịch vụ → Tùy chọn → Ngắt trình duyệt</b> trong PixelPerch. Các bản ghi cũ có thể còn trên máy.</p>
+      <p lang="en">Turn off individual services in the extension to revoke their site permissions. To disconnect completely, turn off all services in each profile, then choose <b>Web → service card → Sync options → Disconnect browser</b> in PixelPerch. Previous readings may remain on this PC.</p>
+    </details>
+  </div>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const lang = () => document.documentElement.lang;
+  const copyLabels = {
+    vi: ['Sao chép', 'Đã sao chép', 'Nhấn Ctrl+C'],
+    en: ['Copy', 'Copied', 'Press Ctrl+C']
+  };
+  const copyButtons = [byId('copy-address'), byId('copy-folder')];
+  function label(button, state = 0) {
+    button.lastElementChild.textContent = copyLabels[lang()][state];
+    button.classList.toggle('copied', state === 1);
+  }
+  function choose(button) {
+    for (const other of button.parentElement.children) other.setAttribute('aria-pressed', String(other === button));
+  }
+  for (const language of ['vi', 'en']) {
+    const button = byId(language);
+    button.onclick = () => {
+      document.documentElement.lang = language;
+      document.title = document.querySelector('h1 [lang=' + language + ']').textContent + ' · PixelPerch';
+      choose(button);
+      copyButtons.forEach(b => label(b));
+    };
+  }
+  for (const browser of ['chrome', 'edge', 'brave']) {
+    const button = byId(browser);
+    button.onclick = () => {
+      choose(button);
+      byId('address').textContent = browser + '://extensions';
+      label(byId('copy-address'));
+    };
+  }
+  // Derive a local folder only from this installed file. No filesystem probes.
+  if (location.protocol === 'file:' && !location.host) {
+    const dir = /\/docs\/[^/]+$/i.test(location.pathname) ? '../' : './';
+    const folder = new URL(dir + 'extensions/ai-quota', location.href);
+    try {
+      const path = decodeURIComponent(folder.pathname);
+      if (/^\/[a-z]:\//i.test(path) && !/[\x00-\x1f]/.test(path)) {
+        byId('folder').textContent = path.slice(1).replaceAll('/', '\\');
+        byId('copy-folder').hidden = false;
+      }
+    } catch { /* Keep the relative folder hint for an invalid path. */ }
+  }
+  for (const button of copyButtons) {
+    let timer;
+    button.onclick = async () => {
+      clearTimeout(timer);
+      const code = button.previousElementSibling;
+      const value = code.textContent;
+      try {
+        await navigator.clipboard.writeText(value);
+        if (value === code.textContent) label(button, 1);
+      } catch {
+        if (value !== code.textContent) return;
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        label(button, 2);
+      }
+      timer = setTimeout(() => label(button), 3200);
+    };
+  }
+</script>
+</body>
+</html>
