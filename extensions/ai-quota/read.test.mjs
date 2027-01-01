@@ -27,7 +27,7 @@ function panel(text, heading = 'Usage') {
 // executeScript cannot see outer variables. Exercise the serialized function
 // against fixture elements in its own context, just as the popup will do.
 function read(link, text, scopes = [panel(text)], url = link, at = now) {
-  const context = { page: usagePage(link), now: at, location: new URL(url),
+  const context = { URL, page: usagePage(link), now: at, location: new URL(url),
     document: { querySelectorAll: typeof scopes === 'function' ? scopes : () => scopes } };
   const result = runInNewContext('(' + readUsage.toString() + ')(page, now)', context);
   return structuredClone(result);
@@ -357,4 +357,20 @@ test('Antigravity remote only reads named quota rows in Settings → Usage, even
   for (const el of [dialog(row, 'Project'), dialog(row, 'Settings', ['Usage']), dialog(row, 'Settings', ['Model Quota']),
     dialog('Gemini Models\nWeekly Limit\n100%'), dialog('Weekly Limit Remaining\n100%'), dialog(row + '\n25% used'),
     dialog('Credits\n' + row), dialog(row.replace('100%', '101%'))]) assert.equal(readDialog(el), null);
+});
+
+test('Antigravity Starter opens Usage directly and accepts only named models in its settings dialog', () => {
+  const url = agy + 'remote?settingsOpen=true&settingsScreen=Usage';
+  const text = 'Preferences\nUsage\nManage your plan, model quota, and credits.\nPlan\nGemini Models\nWeekly Limit Remaining 76%';
+  const dialog = {
+    ...panel(text), getAttribute: () => null,
+    querySelectorAll: selector => selector.includes('heading')
+      ? ['Usage Refresh quota and credits data', 'Plan', 'Gemini Models'].map(innerText => ({ innerText, checkVisibility: visible })) : [],
+  };
+  assert.deepEqual(read(url, null, [dialog]), {provider:'antigravity', limits:[{minutes:10080, left:76, label:'Gemini'}]});
+  assert.equal(read(url, null, [dialog], url.replace('=Usage', '=General')), null);
+  assert.equal(read(url, null, [{ ...dialog, getAttribute: () => 'Project' }]), null);
+  assert.equal(read(url, null, [{ ...dialog, innerText: text.replace('Gemini Models', 'Unrelated') }]), null);
+  assert.equal(read(url, null, [{ ...dialog, innerText: text.replace('76%', '120%') }]), null);
+  assert.equal(read(url, null, [{ ...dialog, querySelector: () => ({}) }]), null);
 });

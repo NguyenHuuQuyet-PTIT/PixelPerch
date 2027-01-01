@@ -17,7 +17,7 @@ period, or open a service for its countdown and last update time.
 
 ### New in 1.12.2
 
-The optional browser companion **1.8.1** checks enabled services even
+The optional browser companion **1.8.2** checks enabled services even
 when the panel is closed. Reload the unpacked extension once after upgrading.
 Start loads icons near the visible rows and releases large caches after closing.
 Thermal alerts now recognise two more local sources on supported hardware.
@@ -77,7 +77,7 @@ combines incoming and outgoing bytes on active physical interfaces.
    registered, choose **Open setup guide**. If all three browsers are linked
    to the same recognized older portable copy, choose **Move link here**
    to switch to the new folder. Load the new extension from this folder.
-2. Load the bundled extension **1.8.1** in Chrome, Edge or Brave. After an
+2. Load the bundled extension **1.8.2** in Chrome, Edge or Brave. After an
    in-place update, reload the unpacked extension once in each profile.
    Choose **Web**, sign in to the services you want, enable their switches
    and grant site access. Keep a normal window of that profile open.

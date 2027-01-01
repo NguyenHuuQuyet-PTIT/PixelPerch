@@ -44,7 +44,7 @@ Vào **Kết nối** để kiểm tra. **4/4** nghĩa là cả bốn dịch vụ
 
 ![Ví dụ về kết nối với trình duyệt](pictures/ai-sync-connected.png)
 
-**Nâng cấp tại chỗ.** Sau khi cập nhật PixelPerch, vào trang quản lý tiện ích của từng hồ sơ, bấm **Nạp lại** một lần rồi kiểm tra phiên bản **1.8.1** và các công tắc dịch vụ. Trình duyệt có thể vẫn chạy mã cũ cho tới khi bạn nạp lại tiện ích.
+**Nâng cấp tại chỗ.** Sau khi cập nhật PixelPerch, vào trang quản lý tiện ích của từng hồ sơ, bấm **Nạp lại** một lần rồi kiểm tra phiên bản **1.8.2** và các công tắc dịch vụ. Trình duyệt có thể vẫn chạy mã cũ cho tới khi bạn nạp lại tiện ích.
 
 **Nâng cấp từ tiện ích cũ.** Nếu đã đăng ký Web bằng script của 1.5.0, ngắt kết nối cũ bằng lệnh ở cuối trang trong thư mục bản cũ. Gỡ tiện ích cũ, rồi tải bản mới. Từ 1.3.0, tiện ích có ID cố định `gjenobddmemaobobkeahbnbcnkiobhgd`. Lần đầu kết nối từ giao diện không cần nhập ID hoặc chạy PowerShell. Khi thay thư mục bản ZIP, nếu thấy **Bản cũ đang kết nối**, bấm **Chuyển kết nối sang đây** trong bản mới. Thao tác này đổi cả ba đăng ký Chrome, Edge và Brave của người dùng Windows hiện tại khi cùng trỏ tới một bản ZIP được nhận diện. Các tệp cũ vẫn được giữ nguyên. Gỡ tiện ích cũ rồi nạp từ thư mục mới và cấp lại quyền cho dịch vụ cần dùng. Nếu không nhận diện được, hãy ngắt kết nối từ bản cũ trước.
 

@@ -27,8 +27,9 @@ The setup and portable links in every entry download the [latest PixelPerch AI r
 
 ## Hạn mức Web
 
-- Sau khi cập nhật, tải lại tiện ích PixelPerch trong trang quản lý tiện ích một lần và kiểm tra phiên bản **1.8.1**. Giữ một cửa sổ trình duyệt thông thường mở và đăng nhập dịch vụ muốn theo dõi.
+- Sau khi cập nhật, tải lại tiện ích PixelPerch trong trang quản lý tiện ích một lần và kiểm tra phiên bản **1.8.2**. Giữ một cửa sổ trình duyệt thông thường mở và đăng nhập dịch vụ muốn theo dõi.
 - Tiện ích kiểm tra các dịch vụ đã bật khi kết nối, khoảng 10 phút một lần và khi đến giờ reset đã biết. Có thể đóng bảng hạn mức. Mỗi đợt dùng chung một tab nền tạm. Không thêm quyền mới.
+- Antigravity Web đi thẳng tới Settings → Usage. Nếu trang chỉ hiển thị số phần trăm theo tuần, ứng dụng để trống giờ reset.
 - Trình duyệt có thể trì hoãn lịch khi ngủ. Kết quả phụ thuộc vào tài khoản và nội dung dịch vụ hiển thị. Nếu trang yêu cầu đăng nhập hoặc mở bảng sử dụng, chọn đồng bộ trong trình duyệt cho riêng dịch vụ đó.
 
 ## Bộ nhớ

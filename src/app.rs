@@ -102,6 +102,9 @@ const GPU_CHECK_MS: u32 = 2000;
 const TIMER_REST: usize = 16;
 /// How long after it closes (and after the start).
 const REST_MS: u32 = 15_000;
+/// The first update check starts at 20 s, after the usual 17.4 s release.
+/// The dock also finishes its initial icon adoption after about 63 s.
+const STARTUP_SETTLED_MS: u32 = 65_000;
 const ACCENT_WAIT_MS: u32 = 300;
 /// One-shot timer for the next synced lyric line on the closed island.
 const TIMER_LYRIC: usize = 18;
@@ -184,6 +187,7 @@ pub struct App {
     text: TextCache,
     rests_left: u32,
     rest_retry: bool,
+    startup_rest_used: bool,
     compact_surface: bool,
     last_cooldown: Option<std::time::Instant>,
     monitor: MonitorInfo,
@@ -302,6 +306,15 @@ fn shape_of(island: &crate::config::IslandCfg, size: SizeClass, scale: f32) -> (
 /// that one pending pass until the minute is up.
 fn cooldown_wait_ms(since: Option<std::time::Duration>) -> u32 {
     since.map_or(0, |t| 60_000u128.saturating_sub(t.as_millis()) as u32)
+}
+
+/// One late opportunity after the startup workers, never on hourly checks.
+/// Closing a panel or Settings in the meantime takes precedence.
+fn startup_wait_ms(age_ms: u128, last_ms: Option<u128>, used: bool) -> Option<u32> {
+    if used || age_ms >= 90_000 || last_ms.is_some_and(|ms| ms >= 20_000) {
+        return None;
+    }
+    Some(STARTUP_SETTLED_MS.saturating_sub(age_ms as u32).max(REST_MS))
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -786,6 +799,7 @@ impl App {
             text: TextCache::default(),
             rests_left: 0,
             rest_retry: false,
+            startup_rest_used: false,
             compact_surface: true,
             last_cooldown: None,
             monitor,
@@ -1859,11 +1873,31 @@ impl App {
     /// A shape change, popup or playing track may interrupt a release.
     /// Resume only an existing request, without polling during playback.
     fn resume_rest(&self) {
-        if self.rests_left == 0 || self.size == SizeClass::Expanded || self.size.is_popup() || crate::settings::window::is_open() {
+        self.schedule_rest(REST_MS);
+    }
+
+    fn schedule_rest(&self, delay_ms: u32) {
+        if self.rests_left == 0 || self.size == SizeClass::Expanded || self.size.is_popup() || crate::settings::window::is_open()
+            || (self.rests_left == 1 && self.is_live())
+        {
             return;
         }
         unsafe {
-            SetTimer(Some(self.hwnd()), TIMER_REST, REST_MS, None);
+            SetTimer(Some(self.hwnd()), TIMER_REST, delay_ms, None);
+        }
+    }
+
+    /// Reuse the final pass and its normal interaction/60 s guards. A
+    /// paused release resumes on the existing playback/animation end event.
+    fn startup_rest(&mut self) {
+        let last = self.last_cooldown.map(|at| at.saturating_duration_since(self.started).as_millis());
+        if self.rests_left == 0
+            && let Some(ms) = startup_wait_ms(self.started.elapsed().as_millis(), last, self.startup_rest_used)
+        {
+            self.startup_rest_used = true;
+            self.rests_left = 1;
+            self.rest_retry = false;
+            self.schedule_rest(ms);
         }
     }
 
@@ -1907,16 +1941,20 @@ impl App {
         self.dev.rest();
         self.rests_left -= 1;
         if self.rests_left > 0 {
-            unsafe {
-                SetTimer(Some(self.hwnd()), TIMER_REST, NEXT_REST_MS, None);
-            }
+            self.schedule_rest(NEXT_REST_MS);
         } else if step == RestStep::Finish {
             // Once after the backing stores and caches have been released.
             // No hard limit, extra polling or background worker. Windows
             // brings active pages back as needed.
             use windows::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
-            self.last_cooldown = Some(std::time::Instant::now());
-            let _ = unsafe { SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX) };
+            if unsafe { SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX) }.is_ok() {
+                self.last_cooldown = Some(std::time::Instant::now());
+            } else {
+                self.startup_rest();
+            }
+        } else {
+            // Both ordinary checks met a busy dock, e.g. during sign-in.
+            self.startup_rest();
         }
     }
 
@@ -2682,6 +2720,9 @@ impl App {
         }
         crate::settings::window::refresh();
         self.redraw();
+        if self.cfg.current.general.updates && self.started.elapsed().as_secs() >= 20 {
+            self.startup_rest();
+        }
     }
 
     /// Notifications were set up, or not.
@@ -3815,6 +3856,16 @@ mod tests {
         assert_eq!(live_middle(SizeClass::Music, false), LiveMiddle::Title);
         assert_eq!(live_middle(SizeClass::Collapsed, true), LiveMiddle::Clock);
         assert_eq!(live_middle(SizeClass::Collapsed, false), LiveMiddle::Empty);
+    }
+
+    #[test]
+    fn startup_release_is_bounded_and_skips_later_interactions() {
+        assert_eq!(startup_wait_ms(21_000, Some(17_400), false), Some(44_000));
+        assert_eq!(startup_wait_ms(33_000, None, false), Some(32_000));
+        assert_eq!(startup_wait_ms(65_000, None, false), Some(REST_MS));
+        assert_eq!(startup_wait_ms(80_000, None, true), None);
+        assert_eq!(startup_wait_ms(80_000, Some(37_000), false), None);
+        assert_eq!(startup_wait_ms(3_600_000, None, false), None);
     }
 
     #[test]

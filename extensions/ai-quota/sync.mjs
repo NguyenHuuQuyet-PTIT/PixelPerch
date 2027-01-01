@@ -7,7 +7,7 @@ export const host = 'com.pixelperch.quota';
 export const sites = Object.freeze({
   codex: { name: 'GPT · Codex', urls: ['https://chatgpt.com/#settings/Usage', 'https://chatgpt.com/codex/cloud/settings/usage'] },
   claude: { name: 'Claude', urls: ['https://claude.ai/settings/usage'] },
-  antigravity: { name: 'Antigravity', urls: ['https://antigravity.google.com/'] },
+  antigravity: { name: 'Antigravity', urls: ['https://antigravity.google.com/remote?settingsOpen=true&settingsScreen=Usage'] },
   gemini: { name: 'Gemini', urls: ['https://gemini.google.com/usage'] },
 });
 export const ids = Object.keys(sites);
@@ -31,6 +31,14 @@ export async function retireServices(api) {
         !Object.keys(value).every(field => ['at', 'state', 'reset', 'route'].includes(field))) continue;
     retired.add(id);
     obsolete.push(key);
+  }
+  // The old workspace may have exhausted its retries while waiting for
+  // Settings. Give the direct Usage route one chance on upgrade, even if
+  // the worker wakes repeatedly. Never bypass a login or change opt-in.
+  const last = config['status-antigravity'];
+  if (current.includes('antigravity') && !config.agUsageRoute) {
+    const retry = ['unreadable', 'error', 'paused', 'offline'].includes(last?.state);
+    await storage.set({ agUsageRoute: 1, ...(retry && { 'status-antigravity': { ...last, at: 0, failures: 1 } }) });
   }
   if (current.length !== enabled.length) await storage.set({ enabled: current });
   if (obsolete.length) await storage.remove(obsolete);
@@ -290,7 +298,8 @@ async function visit(api, provider, url, current, pause, batch) {
         continue;
       }
       if (attempt >= 2 && !batch.stopped && !completed.includes('usage') && ['gemini', 'antigravity'].includes(provider)
-          && !/\/settings\/usage\/?$/.test(route.pathname)) {
+          && !/\/settings\/usage\/?$/.test(route.pathname)
+          && !(provider === 'antigravity' && new URL(before).searchParams.get('settingsScreen') === 'Usage')) {
         const currentTab = await batch.inspect();
         if (!currentTab || batch.stopped) return { state: 'paused' };
         if (currentTab.url !== before || currentTab.pendingUrl || currentTab.status !== 'complete') continue;

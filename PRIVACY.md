@@ -40,7 +40,7 @@ history. The extension visits due services in turn and tries to close its
 temporary tab when finished. Taking over a temporary tab leaves it open.
 
 Reload the unpacked extension in each browser profile after an in-place
-upgrade. Version **1.8.1** checks due services on connection and when a
+upgrade. Version **1.8.2** checks due services on connection and when a
 normal window reopens. It schedules checks about ten minutes after each
 successful read or earlier at a known reset. These visits can continue
 with the dashboard closed, nothing pinned and even after the island exits.

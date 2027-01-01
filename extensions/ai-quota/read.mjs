@@ -42,9 +42,16 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
     if (!visible(el) || el.querySelector('[role="log"], [data-message-id], [contenteditable="true"], input[type="password"], textarea, [data-testid="conversation-turn"], user-query, model-response, [data-conversation-id]')) return false;
     if (!agy && !gemini && !gptDialog) return true;
     if (remote) {
-      if (clean(el.getAttribute('aria-label') || '') !== 'settings') return false;
-      const headings = [...el.querySelectorAll('h1,h2,h3,h4,[role="heading"]')].filter(visible).map(h => clean(h.innerText));
-      return headings.includes('usage') && headings.some(h => /^(?:model quota|gemini models|claude and gpt models)$/.test(h));
+      // The Remote app can label its Settings dialog via aria-labelledby.
+      // On that route require both the Usage heading and a model section.
+      const params = new URL(location.href).searchParams;
+      const direct = params.get('settingsOpen') === 'true' && params.get('settingsScreen') === 'Usage';
+      if (params.has('settingsScreen') && !direct) return false;
+      const name = clean(el.getAttribute('aria-label') || '');
+      if (name !== 'settings' && (name || !direct)) return false;
+      const headings = [...el.querySelectorAll('h1,h2,h3,h4,h5,h6,[role="heading"]')].filter(visible).map(h => clean(h.innerText));
+      return headings.some(h => /^(?:usage|usage refresh quota and credits data)$/.test(h)) &&
+        headings.some(h => /^(?:model quota|gemini models|claude and gpt models)$/.test(h));
     }
     if (gemini && el.querySelector('user-query, model-response, chat-history, [data-conversation-id], nav, [role="navigation"], input[type="password"]')) return false;
     const title = gptDialog
@@ -68,6 +75,14 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
   for (const source of text.split(/\r?\n/)) {
     const line = clean(source);
     if (!line) continue;
+    if (remote) {
+      // Chromium may combine the label and value in one line (flex rows).
+      const row = /^((?:weekly|5-hour) limit remaining)\s+(\d{1,3}(?:[.,]\d{1,2})?\s*%)$/.exec(line);
+      if (row) {
+        lines.push(row[1], row[2]);
+        continue;
+      }
+    }
     const split = line.length <= 512 && !resetLabel.test(line) && line.match(/^(.+?)[ ,·•]+((?:next reset|resets?|(?:sẽ )?(?:đặt lại|làm mới)|lần đặt lại tiếp theo)[: ].*)$/);
     if (split) lines.push(split[1], split[2]);
     else lines.push(line);

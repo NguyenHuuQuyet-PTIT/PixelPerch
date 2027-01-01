@@ -461,3 +461,24 @@ test('Antigravity remote opens Settings before Usage and ignores unrelated proje
   assert.equal(open(['settings'], [dialog('Settings')]), 'usage');
   assert.deepEqual(clicks, ['Settings', 'Usage']);
 });
+
+test('upgrade retries a failed Antigravity home once, keeps login pauses and never clicks inside direct Usage', async () => {
+  const now = 1900000000;
+  for (const state of ['unreadable','paused','ok','login']) {
+    const last = { at: now, state, failures: 4 };
+    const data = { enabled:['antigravity'], 'status-antigravity':last };
+    const api = {storage:{local:{get:async()=>structuredClone(data),set:async patch=>Object.assign(data,patch)}}};
+    await retireServices(api);
+    if (state === 'ok' || state === 'login') assert.deepEqual(data['status-antigravity'],last);
+    else assert.ok(automaticAt(data['status-antigravity'],now) <= now);
+    data['status-antigravity'] = last;
+    await retireServices(api);
+    assert.deepEqual(data['status-antigravity'],last);
+  }
+  const f = fixture('antigravity', {empty:true});
+  const result = await collect(f.api, 'antigravity', () => true, tick);
+  assert.equal(result.state, 'unreadable');
+  assert.equal(f.tab.url,'https://antigravity.google.com/remote?settingsOpen=true&settingsScreen=Usage');
+  assert.ok(f.calls.length && f.calls.every(fn => fn === readUsage));
+  assert.deepEqual(f.removed,[f.tab.id]);
+});
