@@ -22,7 +22,7 @@ to update once per second. Each visit starts a new graph. A dash means a
 reading is unavailable. Small working sets use KB or bytes. Network speed
 combines incoming and outgoing bytes on active physical interfaces.
 
-### Connect a browser in PixelPerch AI 1.11.1
+### Connect a browser in PixelPerch AI 1.11.2
 
 1. Choose **Web → a service → Connect and open guide**. This registers the
    local connection and opens the guide and extension folder. If already

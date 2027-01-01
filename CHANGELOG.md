@@ -4,9 +4,9 @@ What changed in each version of PixelPerch, newest first: the notes of each rele
 
 The setup and portable links in every entry download the [latest PixelPerch AI release](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest). Notes through 1.4.2 describe the [original PixelPerch project](https://github.com/Rover1218/PixelPerch).
 
-# 1.11.1 (2027-01-01)
+# 1.11.2 (2027-01-01)
 
-**PixelPerch AI 1.11.1** sửa lỗi biểu đồ hiệu năng bị đứng khi bạn tìm ứng dụng hoặc đổi cách sắp xếp. Dữ liệu được lấy mỗi giây trong lúc mở bảng.
+**PixelPerch AI 1.11.2** sửa lỗi biểu đồ hiệu năng bị đứng khi bạn tìm ứng dụng hoặc đổi cách sắp xếp. Dữ liệu được lấy mỗi giây trong lúc mở bảng.
 
 ## Which file do I need?
 
@@ -21,6 +21,7 @@ The setup and portable links in every entry download the [latest PixelPerch AI r
 
 ## Quản lý tác vụ
 
+- Trước khi gửi yêu cầu đóng, PixelPerch kiểm tra lại cửa sổ và thời điểm khởi chạy tiến trình. Nếu Windows đã cấp lại mã tiến trình cho ứng dụng khác, ứng dụng mới không nhận yêu cầu đóng.
 - Biểu đồ bắt đầu từ lần đo đầu tiên khi mở bảng. Đóng rồi mở lại sẽ bắt đầu lượt đo mới. Khi Windows chưa cung cấp dữ liệu, ô chỉ số hiện dấu gạch ngang và biểu đồ để trống đoạn đó.
 - Khi tìm kiếm, các kết quả khớp ngang nhau được xếp theo CPU hoặc bộ nhớ tùy lựa chọn của bạn. Các tiến trình có bộ nhớ riêng dưới 1 MB hiện theo KB hoặc byte.
 - Các ô hẹp tách nhãn và giá trị thành hai dòng. Bộ đo tách GPU và NPU theo đúng thiết bị, kiểm tra trạng thái bộ đếm và chỉ hiển thị nhiệt độ của GPU đang được đo.
@@ -33,7 +34,11 @@ Mở **Cài đặt → Dữ liệu và thông tin ứng dụng → Kiểm tra c�
 
 ## English
 
-Task Manager keeps sampling while you search or sort. Graphs start with real readings and leave gaps when counters are unavailable. This patch also fixes network spikes after reconnecting, separates GPU and NPU readings by adapter, improves narrow layouts and shows small working sets in KB or bytes. Use **Settings → Data & about → Check for updates** to upgrade in place.
+Before asking a window to close, PixelPerch now verifies its owner and process creation time to avoid targeting a reused process ID. Task Manager keeps sampling while you search or sort. Graphs start with real readings and leave gaps when counters are unavailable. This patch also fixes network spikes after reconnecting, separates GPU and NPU readings by adapter, improves narrow layouts and shows small working sets in KB or bytes. Use **Settings → Data & about → Check for updates** to upgrade in place.
+
+# 1.11.1 (2027-01-01)
+
+This tag was kept for source history. Its fixes are included in 1.11.2, the first public release after 1.11.0.
 
 # 1.11.0 (2026-12-31)
 

@@ -1,7 +1,7 @@
 //! Ending an app: the confirm → polite close → force flow (pure), and the
 //! Win32 calls that carry it out.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE, HWND, LPARAM, WAIT_TIMEOUT, WPARAM};
 use windows::Win32::System::Threading::{
@@ -86,26 +86,40 @@ fn filetime(f: FILETIME) -> u64 {
 /// can still show its own "save changes?" prompt). Returns how many were asked.
 pub fn polite_close(procs: &[ProcId]) -> usize {
     struct Search {
-        pids: HashSet<u32>,
-        found: Vec<HWND>,
+        targets: HashMap<u32, ProcId>,
+        found: Vec<(HWND, ProcId)>,
     }
     unsafe extern "system" fn each(hwnd: HWND, lp: LPARAM) -> BOOL {
         let s = unsafe { &mut *(lp.0 as *mut Search) };
         let mut pid = 0u32;
         unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
-        if s.pids.contains(&pid) && unsafe { IsWindowVisible(hwnd) }.as_bool() {
-            s.found.push(hwnd);
+        if let Some(&id) = s.targets.get(&pid)
+            && unsafe { IsWindowVisible(hwnd) }.as_bool()
+        {
+            s.found.push((hwnd, id));
         }
         BOOL(1)
     }
-    let mut s = Search { pids: procs.iter().map(|p| p.pid).collect(), found: Vec::new() };
+    let mut s = Search { targets: procs.iter().map(|p| (p.pid, *p)).collect(), found: Vec::new() };
+    let mut asked = 0;
     unsafe {
         let _ = EnumWindows(Some(each), LPARAM(&mut s as *mut Search as isize));
-        for &h in &s.found {
-            let _ = PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0));
+        for (h, id) in s.found {
+            // A PID may have been recycled while the confirmation was open.
+            // Hold the verified process handle and recheck the window owner before posting.
+            let Some(process) = open_same(id, PROCESS_SYNCHRONIZE) else { continue };
+            let mut owner = 0;
+            GetWindowThreadProcessId(h, Some(&mut owner));
+            if owner == id.pid
+                && WaitForSingleObject(process, 0) == WAIT_TIMEOUT
+                && PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0)).is_ok()
+            {
+                asked += 1;
+            }
+            let _ = CloseHandle(process);
         }
     }
-    s.found.len()
+    asked
 }
 
 /// Terminates the processes that are still the ones we sampled.
@@ -223,8 +237,10 @@ mod tests {
 
         let mut np = Command::new("notepad.exe").spawn().unwrap();
         std::thread::sleep(Duration::from_millis(1500));
+        let current = id(&np);
+        assert_eq!(polite_close(&[ProcId { create_time: current.create_time ^ 1, ..current }]), 0);
         // Modern Notepad hands off to a packaged process; find its window owner too.
-        let n = polite_close(&[id(&np)]);
+        let n = polite_close(&[current]);
         let _ = np.wait();
         println!("asked {n} notepad window(s)");
 
