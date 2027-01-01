@@ -1,6 +1,6 @@
 //! Site grants are requested directly from the corresponding user gesture.
 import { usagePage, readUsage } from './read.mjs';
-import { sites, ids, originFor, due } from './sync.mjs';
+import { sites, ids, originFor, due, automaticAt } from './sync.mjs';
 
 const vi = chrome.i18n.getUILanguage().startsWith('vi');
 const say = (en, vn) => vi ? vn : en;
@@ -112,15 +112,15 @@ const el = id => document.getElementById(id);
 el('manualTitle').textContent = say('Review a page manually', 'Xem và gửi thủ công');
 el('heading').textContent = say('Auto sync', 'Đồng bộ tự động');
 el('privacy').textContent = say(
-  'Due checks run automatically in one temporary tab. Leave it in the background so it can close when done. Data stays on this PC.',
-  'Tự kiểm tra các dịch vụ đến hạn trong một tab tạm. Để tab chạy nền, tiện ích sẽ tự đóng khi xong. Số liệu lưu trên máy.');
+  'Checks enabled sites about every 10 minutes and at reset, even with the dashboard closed. Leave the temporary tab in the background so it closes automatically.',
+  'Tự kiểm tra các trang đã bật khoảng 10 phút một lần và khi đặt lại, cả khi đóng bảng. Để tab tạm chạy nền, tiện ích sẽ tự đóng khi xong.');
 el('for').textContent = say('Sync this profile to', 'Đồng bộ hồ sơ này vào');
 el('appProfile').textContent = say('App profile', 'Hồ sơ app');
 const toggles = new Map();
 const status = {
-  login: say('Sign in', 'Đăng nhập'), paused: say('Waiting to retry', 'Chờ thử lại'),
-  plan: say('Check plan', 'Kiểm tra gói'), unreadable: say('Check Usage', 'Mở hạn mức'),
-  offline: say('Offline', 'Mất kết nối'), error: say('Waiting to retry', 'Chờ thử lại'),
+  login: say('Sign in', 'Cần đăng nhập'), paused: say('Paused', 'Tạm dừng'),
+  plan: say('Check plan', 'Kiểm tra gói'), unreadable: say('Check Usage', 'Chưa đọc được'),
+  offline: say('App offline', 'App mất kết nối'), error: say('Page unavailable', 'Lỗi tải trang'),
 };
 let enabled = [], busy = false, repaint, revision = 0;
 const rpc = (action, selected) => chrome.runtime.sendMessage({ action, ids: selected });
@@ -143,10 +143,13 @@ async function paint() {
     ? say('Select App profile in the app for this separate account. Disable all services here before changing destination.',
       'Chọn Hồ sơ app trong PixelPerch cho tài khoản riêng này. Tắt hết dịch vụ trước khi đổi đích.')
     : say('To change destination, turn off all services first.', 'Tắt hết dịch vụ trước khi đổi đích đồng bộ.');
+  const missing = enabled.some(id => !live.active.includes(id));
   el('setup').textContent = live.conflict
     ? say('Another browser profile is already connected to this destination.',
       'Một hồ sơ trình duyệt khác đang dùng đích đồng bộ này.')
     : !enabled.length ? say('Enable the services you use and allow site access.', 'Bật dịch vụ bạn dùng và cấp quyền truy cập trang.')
+    : missing ? say('To restore site access, turn the affected switch off and back on.',
+      'Tắt rồi bật lại dịch vụ bị thiếu quyền để cấp lại quyền truy cập.')
     : say('In PixelPerch open AI quota → Web → a service → Connect and open guide.',
       'Mở Hạn mức AI → Web → một dịch vụ → Kết nối và mở hướng dẫn trong PixelPerch.');
   const full = enabled.length === ids.length;
@@ -155,7 +158,7 @@ async function paint() {
   el('connection').dataset.ready = String(live.connected);
   el('connection').textContent = !enabled.length ? say('Off', 'Đã tắt')
     : live.connected ? say('● Connected', '● Đã kết nối') : say('Not connected', 'Chưa kết nối');
-  el('setup').hidden = live.connected;
+  el('setup').hidden = live.connected && !missing;
   const now = Math.floor(Date.now() / 1000);
   const cooling = live.connected && live.active.length && live.active.every(id => !due(config['status-' + id], true, now));
   const checking = live.pending.length > 0;
@@ -174,9 +177,22 @@ async function paint() {
       : pending ? say('Checking…', 'Đang đọc…') : !last ? say('Ready', 'Sẵn sàng')
       : last.state === 'ok' ? when(last)
       : status[last.state] || say('Ready', 'Sẵn sàng');
-    state.title = on && !pending && last?.state === 'plan'
-      ? say('Usage redirected to the upgrade page. Check your account before retrying.',
-        'Trang hạn mức chuyển đến trang nâng cấp. Kiểm tra tài khoản trước khi thử lại.') : '';
+    const next = automaticAt(last, now);
+    const showRetry = on && !pending && live.connected && live.active.includes(id) && last && next > now &&
+      Number.isFinite(next) && last.state !== 'ok';
+    const time = value => new Date(value * 1000).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hourCycle:'h23' });
+    state.title = '';
+    if (showRetry) {
+      state.title = state.textContent;
+      state.textContent = say('Retry ', 'Thử lại ') + time(next);
+    } else if (on && live.connected && live.active.includes(id) && !pending && last) {
+      state.title = last.state === 'plan'
+        ? say('Usage redirected to the upgrade page. Check your account before retrying.',
+          'Trang hạn mức chuyển đến trang nâng cấp. Kiểm tra tài khoản trước khi thử lại.')
+        : last.state === 'ok' && next > now && Number.isFinite(next)
+        ? say('Next background check ', 'Lần kiểm tra nền tiếp theo ') + time(next)
+        : say('Open the service and check Usage, then try Refresh.', 'Mở dịch vụ và kiểm tra hạn mức, rồi thử Làm mới.');
+    }
   }
   el('automatic').hidden = false;
   // Read local status only while the popup is visible. Never request another

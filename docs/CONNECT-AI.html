@@ -92,8 +92,8 @@
   <div class="intro">
     <div>
       <h1><span lang="vi">Kết nối hạn mức AI</span><span lang="en">Connect AI quota</span></h1>
-      <p lang="vi">Cài tiện ích một lần để PixelPerch tự đọc hạn mức khi bạn mở bảng hoặc ghim một kỳ.</p>
-      <p lang="en">Set up the extension once. PixelPerch will check your limits when you open the panel or pin a limit.</p>
+      <p lang="vi">Các dịch vụ đã bật tự đồng bộ khoảng 10 phút một lần và khi tới giờ đặt lại đã biết, kể cả khi đóng bảng và không ghim.</p>
+      <p lang="en">Enabled services sync about every 10 minutes and at known resets, even with the panel closed and nothing pinned.</p>
     </div>
     <svg class="art" viewBox="0 0 225 96" fill="none" aria-hidden="true">
       <path d="M68 51C108 51 86 29 120 29H157" stroke="#7492be" stroke-width="2" stroke-dasharray="4 5"/>
@@ -134,8 +134,8 @@
           <code id="folder">extensions\ai-quota</code>
           <button id="copy-folder" aria-describedby="folder" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 13H3V2H13V4"/></svg><span aria-live="polite">Sao chép</span></button>
         </div>
-        <p class="note" lang="vi">Chọn cả thư mục <b>ai-quota</b> chứa <code>manifest.json</code>. Nếu vừa chuyển kết nối từ thư mục cũ, gỡ tiện ích cũ rồi tải tiện ích từ thư mục mới. Sau khi cập nhật, bấm Nạp lại tiện ích một lần trong hồ sơ trình duyệt đang dùng để chuyển sang 1.8.0. Không cần khởi động lại PixelPerch để đồng bộ.</p>
-        <p class="note" lang="en">Select the entire <b>ai-quota</b> folder containing <code>manifest.json</code>. If you moved the link, remove the old extension and load it from the new folder. Reload the unpacked extension once after updating to pick up version 1.8.0. You do not need to restart PixelPerch to sync.</p>
+        <p class="note" lang="vi">Chọn thư mục <b>ai-quota</b> chứa <code>manifest.json</code>. Nếu đã đổi thư mục, gỡ tiện ích cũ rồi tải từ thư mục mới. Khi cập nhật tại chỗ, bấm <b>Nạp lại</b> tiện ích một lần trong mỗi hồ sơ để chuyển sang 1.8.1. Không cần khởi động lại PixelPerch.</p>
+        <p class="note" lang="en">Select the <b>ai-quota</b> folder containing <code>manifest.json</code>. If you moved the link, remove the old extension and load it from the new folder. After an in-place update, <b>Reload</b> the extension once in each profile to use 1.8.1. No PixelPerch restart is needed.</p>
       </section>
     </article>
     <article class="right">
@@ -156,8 +156,8 @@
         <h2><span class="n">4</span><span lang="vi">Kiểm tra trong PixelPerch</span><span lang="en">Check PixelPerch</span></h2>
         <p lang="vi">Mở <b>AI → Hạn mức AI → Web → thẻ dịch vụ</b>. Nếu chưa thấy số sau khi đăng nhập, bấm <b>Đồng bộ trên trình duyệt</b> hoặc <b>Đồng bộ</b>. Giữ bảng hạn mức hiện trên tab mới trong lúc tiện ích đọc, tối đa 90 giây.</p>
         <p lang="en">Open <b>AI → AI quota → Web → service card</b>. If limits are still missing after sign-in, select <b>Sync in browser</b> or <b>Sync</b>. Keep the usage panel visible in the new tab while the extension checks it for up to 90 seconds.</p>
-        <p class="hint" lang="vi">Khi đã thấy hạn mức, bạn có thể đóng các tab AI. Giữ một cửa sổ trình duyệt thường của hồ sơ này mở.</p>
-        <p class="hint" lang="en">Once limits appear, you can close the AI tabs. Keep a regular browser window open in this profile.</p>
+        <p class="hint" lang="vi">Có thể đóng các tab AI. Giữ một cửa sổ thường của hồ sơ này mở. Khi kết nối lại, tiện ích kiểm tra những dịch vụ đến hạn. Máy ngủ hoặc mạng chậm có thể làm trễ kết quả.</p>
+        <p class="hint" lang="en">You can close the AI tabs. Keep a normal window open in this profile. Due checks resume on reconnect. Sleep or a slow connection can delay readings.</p>
       </section>
     </article>
   </div>
@@ -168,6 +168,8 @@
       <p lang="en">If you opened this file yourself, choose <b>Web → service card → Connect and open guide</b> in PixelPerch to register the connection. If you see <b>Open setup guide</b>, check that the service is enabled in the extension.</p>
       <p lang="vi">Chọn <b>Kết nối → Xem mức dùng</b> và kiểm tra đăng nhập. Trang cần hiển thị rõ phần trăm bằng tiếng Việt hoặc tiếng Anh. Nếu nguồn thiếu giờ đặt lại, đồng hồ hiện dấu gạch. Bạn cũng có thể chọn <b>Kết nối → Nhập số liệu → Dán</b>.</p>
       <p lang="en">Use <b>Connection → Open usage</b> to check sign-in. The page needs clear English or Vietnamese percentages. Missing reset times appear as a dash. You can also choose <b>Connection → Import usage → Paste</b>.</p>
+      <p lang="vi">Lỗi tạm thời được thử lại sau 1 phút, rồi sau 5 phút và 15 phút nếu vẫn lỗi. Sau đó tiện ích tạm dừng dịch vụ đó. Nếu thấy <b>Cần đăng nhập</b> hoặc <b>Kiểm tra gói</b>, kiểm tra tài khoản rồi trở lại trang hạn mức và bấm <b>Làm mới</b>.</p>
+      <p lang="en">Temporary failures retry after 1, 5 and 15 minutes, then pause for that service. If you see <b>Sign in</b> or <b>Check plan</b>, check your account, return to Usage and choose <b>Refresh now</b>.</p>
     </details>
     <details>
       <summary><span lang="vi">Dùng cùng tài khoản hay tài khoản khác cho app?</span><span lang="en">Use the same or a separate app account?</span></summary>
@@ -178,8 +180,8 @@
       <summary><span lang="vi">Quyền riêng tư và cách ngắt kết nối</span><span lang="en">Privacy and disconnecting</span></summary>
       <p lang="vi">Trang hướng dẫn này chạy ngoại tuyến. Các liên kết và lượt đồng bộ mở trang dịch vụ, dùng mạng và có thể lưu vào lịch sử. Ở bước 4, tiện ích chỉ đọc trên tab mới khi tab đó đang được chọn. Tiện ích không bấm nút hay đóng tab đó.</p>
       <p lang="en">This guide works offline. Service links and sync visits use the network and may appear in history. In step 4 the extension reads only the newly opened tab while it is active. It never clicks or closes that tab.</p>
-      <p lang="vi">Khi bật dịch vụ, làm mới hoặc theo dõi bảng hay mục ghim, tiện ích dùng tối đa một tab nền tạm mỗi hồ sơ cùng lúc. Chỉ số liệu hạn mức hoặc mã trạng thái được gửi về PixelPerch trên máy này. Ngay cả khi đóng bảng và bỏ ghim, tiện ích có thể tự thử lại nếu thiếu số và bạn trở về trang chính hoặc trang hạn mức của dịch vụ đã bật.</p>
-      <p lang="en">Enabling sites, refreshing or tracking a panel or pin can open one temporary background tab at a time per profile. Only limits or a status code go to PixelPerch on this PC. Even with the panel closed and nothing pinned, returning to an enabled home or usage page can trigger a retry for missing readings.</p>
+      <p lang="vi">Mỗi lượt tự động dùng chung một tab nền tạm cho các dịch vụ đã bật và có quyền truy cập. Tiện ích đóng tab khi xong trừ khi bạn tiếp quản tab đó. Quyền đã cấp không tự bật lại dịch vụ đã tắt. Nếu vẫn mở trình duyệt, lịch kiểm tra có thể tiếp tục cả khi thoát Island. Chỉ số liệu hạn mức hoặc mã trạng thái được gửi về PixelPerch trên máy này.</p>
+      <p lang="en">Each automatic batch uses one temporary inactive tab for enabled services with site access. It closes when finished unless you take control of it. Prior grants cannot enable disabled services. Checks can continue after the island exits if the browser stays open. Only limits or a status code go to PixelPerch on this PC.</p>
       <p lang="vi">Tắt từng dịch vụ trong tiện ích để thu hồi quyền trang tương ứng. Để ngắt toàn bộ, tắt hết các công tắc trong từng hồ sơ rồi chọn <b>Web → thẻ dịch vụ → Kết nối → Ngắt trình duyệt</b> trong PixelPerch. Các bản ghi cũ có thể còn trên máy.</p>
       <p lang="en">Turn off individual services in the extension to revoke their site permissions. To disconnect completely, turn off all services in each profile, then choose <b>Web → service card → Connection → Disconnect browser</b> in PixelPerch. Previous readings may remain on this PC.</p>
     </details>

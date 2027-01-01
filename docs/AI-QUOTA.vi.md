@@ -1,4 +1,4 @@
-# Hạn mức AI trong PixelPerch 1.12.1
+# Hạn mức AI trong PixelPerch 1.12.2
 
 Chọn **AI → Hạn mức AI → Cả hai** để so sánh số còn lại của kỳ 5 giờ và kỳ 7 ngày. Ảnh trong hướng dẫn dùng dữ liệu minh họa.
 
@@ -12,11 +12,11 @@ Chọn **AI → Hạn mức AI → Cả hai** để so sánh số còn lại c�
 2. Trong Chrome, Edge hoặc Brave, mở `chrome://extensions`, `edge://extensions` hoặc `brave://extensions`. Bật **Chế độ dành cho nhà phát triển**. Chọn **Tải tiện ích đã giải nén** (Load unpacked) rồi chọn thư mục `extensions\ai-quota` chứa `manifest.json` của bản đang chạy.
 3. Trong tiện ích **PixelPerch · AI quota**, giữ đích **Web**, bấm **Bật cả 4** hoặc chỉ bật những dịch vụ bạn dùng. Cấp quyền cho các trang đã chọn. Đăng nhập trong cùng hồ sơ trình duyệt.
 4. Mở Hạn mức AI. Cả app và Web đều được kiểm tra, mỗi nguồn có dữ liệu riêng. Nếu bạn vừa đăng nhập và trình duyệt trở về trang chính hoặc trang hạn mức được hỗ trợ, tiện ích có thể tự thử lại trong tab nền. Nếu vẫn thiếu số, trên thẻ Web đã kết nối, bấm **Đồng bộ trên trình duyệt** hoặc **Đồng bộ**. Một tab mới mở đúng hồ sơ đã kết nối. Nếu cần, đăng nhập rồi mở bảng hạn mức ngay trong tab đó. Giữ tab ở phía trước. Trong tối đa 90 giây, tiện ích chỉ thử đọc hạn mức của dịch vụ đã chọn trên tab này. Tiện ích không bấm nút, chuyển trang hay đóng tab giúp bạn.
-5. Khi có số, bạn có thể đóng các tab AI và cửa sổ tiện ích. Giữ một cửa sổ trình duyệt thường của hồ sơ đó mở. Lần sau chỉ cần mở Hạn mức AI hoặc ghim một kỳ để tự cập nhật. Bấm **Làm mới** trong chi tiết để yêu cầu riêng dịch vụ đó.
+5. Khi có số, bạn có thể đóng các tab AI và cửa sổ tiện ích. Giữ một cửa sổ trình duyệt thường của hồ sơ đó mở. Tiện ích vẫn tự kiểm tra khoảng **10 phút một lần** và khi tới mốc đặt lại đã biết, kể cả khi đóng bảng và không ghim. Bấm **Làm mới** trong chi tiết nếu muốn kiểm tra riêng một dịch vụ.
 
 ### Có cần mở lại PixelPerch không?
 
-Không cần khởi động lại PixelPerch. Nếu đã cấp quyền cho tiện ích, hãy mở cửa sổ thường của đúng hồ sơ trình duyệt. Khi bảng đang mở hoặc một hạn mức Web được ghim, ứng dụng nhận tín hiệu kết nối và yêu cầu dữ liệu đến hạn. Lúc bảng thu gọn và không ghim, PixelPerch không yêu cầu tải các trang theo chu kỳ. Khi dùng Claude Code đã cấu hình, kết quả mới của `statusLine` cũng đánh thức bảng hoặc ô ghim tương ứng.
+Không cần khởi động lại PixelPerch. Khi kết nối thành công hoặc mở lại cửa sổ trình duyệt thường, tiện ích tự kiểm tra các dịch vụ đến hạn. Mỗi dịch vụ cần bật công tắc và có quyền truy cập trang tương ứng. Quyền đã cấp trước đây không tự bật lại công tắc đã tắt. Khi dùng Claude Code đã cấu hình, kết quả mới của `statusLine` cũng đánh thức bảng hoặc ô ghim tương ứng.
 
 | Thông báo | Cách xử lý |
 |---|---|
@@ -40,11 +40,11 @@ Trong bản đã cài hoặc giải nén, bạn có thể mở lại [hướng d
 
 ![Các công tắc trong tiện ích, minh họa sau khi kết nối](pictures/ai-extension.png)
 
-Vào **Kết nối** để kiểm tra kết nối. **4/4** nghĩa là tiện ích đang chờ yêu cầu cho cả bốn dịch vụ ở đích đó. **0/4** nghĩa là chưa có kênh đang hoạt động. Dịch vụ đã kết nối vẫn có thể cần đăng nhập hoặc thiếu số phần trăm. Nếu chỉ dùng Web, bạn có thể để **Hồ sơ app** ở 0/4.
+Vào **Kết nối** để kiểm tra. **4/4** nghĩa là cả bốn dịch vụ đã kết nối ở đích đó. **0/4** nghĩa là chưa có kênh đang hoạt động. Dịch vụ đã kết nối vẫn có thể cần đăng nhập hoặc thiếu số phần trăm. Nếu chỉ dùng Web, bạn có thể để **Hồ sơ app** ở 0/4.
 
 ![Ví dụ về kết nối với trình duyệt](pictures/ai-sync-connected.png)
 
-**Nâng cấp tại chỗ.** Sau khi cập nhật PixelPerch, hãy nạp lại tiện ích ở trang quản lý tiện ích của từng hồ sơ. Kiểm tra phiên bản tiện ích **1.8.0** và các công tắc dịch vụ để dùng được nút đồng bộ trên trình duyệt.
+**Nâng cấp tại chỗ.** Sau khi cập nhật PixelPerch, vào trang quản lý tiện ích của từng hồ sơ, bấm **Nạp lại** một lần rồi kiểm tra phiên bản **1.8.1** và các công tắc dịch vụ. Trình duyệt có thể vẫn chạy mã cũ cho tới khi bạn nạp lại tiện ích.
 
 **Nâng cấp từ tiện ích cũ.** Nếu đã đăng ký Web bằng script của 1.5.0, ngắt kết nối cũ bằng lệnh ở cuối trang trong thư mục bản cũ. Gỡ tiện ích cũ, rồi tải bản mới. Từ 1.3.0, tiện ích có ID cố định `gjenobddmemaobobkeahbnbcnkiobhgd`. Lần đầu kết nối từ giao diện không cần nhập ID hoặc chạy PowerShell. Khi thay thư mục bản ZIP, nếu thấy **Bản cũ đang kết nối**, bấm **Chuyển kết nối sang đây** trong bản mới. Thao tác này đổi cả ba đăng ký Chrome, Edge và Brave của người dùng Windows hiện tại khi cùng trỏ tới một bản ZIP được nhận diện. Các tệp cũ vẫn được giữ nguyên. Gỡ tiện ích cũ rồi nạp từ thư mục mới và cấp lại quyền cho dịch vụ cần dùng. Nếu không nhận diện được, hãy ngắt kết nối từ bản cũ trước.
 
@@ -85,9 +85,13 @@ Số có nhãn **Web** thuộc tài khoản trình duyệt. PixelPerch không x�
 
 ![Chi tiết và nút ghim](pictures/ai-quota-details.png)
 
-Ở chế độ thường, khi bảng mở, PixelPerch kiểm tra nguồn Ứng dụng mỗi 90 giây và tệp Web trên máy mỗi 30 giây. Khi thu gọn, chỉ nguồn ghim được kiểm tra, mỗi 3 phút với app hoặc 30 giây với tệp trình duyệt. Tiện ích dùng tối đa **một tab nền tạm mỗi hồ sơ tại một thời điểm** khi bạn bật dịch vụ, khi cần số mới hoặc khi bạn yêu cầu làm mới. Sau một lần đọc thành công, mỗi dịch vụ thường chờ 5 phút trước khi tự tải lại. Khi bấm làm mới, khoảng cách tối thiểu là 30 giây. Khi bảng đang mở hoặc kỳ được ghim tới giờ đặt lại đã biết, PixelPerch yêu cầu số mới ngay. Tiện ích có thể bỏ qua khoảng chờ một lần cho mốc này. Nếu lần đọc trước kéo dài qua giờ đặt lại và trả số cũ, ứng dụng thử lấy lại một lần. Số cũ hết hiệu lực. Bảng chờ dịch vụ xác nhận số mới, không tự điền 100%. Máy ngủ, mất mạng, trang cần đăng nhập hoặc dịch vụ cập nhật chậm có thể làm trễ kết quả. Nếu bị chuyển đến đăng nhập, lịch tự thử lại là 15 phút. Nếu bạn quay về trang chính hoặc trang hạn mức được hỗ trợ, tiện ích có thể thử sớm hơn sau tối thiểu 30 giây. Bạn có thể chọn **Đồng bộ trên trình duyệt** để đăng nhập sớm hơn.
+Ở chế độ thường, khi bảng mở, PixelPerch kiểm tra nguồn App mỗi 90 giây và tệp Web trên máy mỗi 30 giây. Khi thu gọn, ứng dụng chỉ kiểm tra nguồn ghim, mỗi 3 phút với App hoặc 30 giây với tệp trình duyệt. Đọc tệp trên máy không cần tải lại trang Web.
 
-Mở cửa sổ tiện ích cũng tự kiểm tra dịch vụ đến hạn. Mỗi lượt dùng chung một tab nền tạm, lần lượt đọc các dịch vụ rồi đóng tab đó. Nếu bạn chuyển sang tab tạm, ghim, chuyển cửa sổ hoặc nhóm tab đó thì tiện ích nhường lại cho bạn. Các lần tải có thể xuất hiện trong lịch sử và sử dụng mạng. Khi bảng đóng và không ghim, PixelPerch ngừng yêu cầu cập nhật định kỳ. Ngay cả khi bảng đã đóng, việc mở trang chính hoặc trang hạn mức của dịch vụ đã bật trong tab đang hiện có thể kích hoạt một lần thử lại khi số đã cũ hoặc bị thiếu. Tiện ích chỉ đối chiếu địa chỉ trong bộ nhớ để nhận diện dịch vụ rồi dùng tab nền riêng. Nó không lưu địa chỉ hoặc đọc nội dung tab vừa mở để phát hiện đăng nhập. Tác vụ đang chạy có thể hoàn tất. Tiện ích duy trì kênh chờ trên máy nếu vẫn bật dịch vụ.
+Tiện ích có lịch riêng cho từng dịch vụ. Sau một lần đọc thành công, tiện ích hẹn kiểm tra sau khoảng 10 phút. Khi xem bảng, theo dõi mục ghim hoặc mở cửa sổ tiện ích, dịch vụ có thể được kiểm tra sớm hơn, sau 5 phút. Hai lần bấm **Làm mới** cách nhau ít nhất 30 giây.
+
+Nếu biết giờ đặt lại, tiện ích có thể bỏ qua khoảng chờ một lần để lấy số mới. Nếu lần đọc kéo dài qua mốc đó và trả số cũ, tiện ích thử lại một lần. Số cũ hết hiệu lực. Bảng chờ dịch vụ xác nhận số mới và không tự điền 100%. Máy ngủ, trình duyệt trì hoãn, mất mạng hoặc dịch vụ cập nhật chậm đều có thể làm trễ kết quả.
+
+Mỗi lượt dùng chung **một tab nền tạm** trong hồ sơ. Tiện ích lần lượt đọc các dịch vụ đến hạn rồi đóng tab đó. Nếu bạn chọn, ghim, di chuyển hoặc nhóm tab tạm, tiện ích dừng lượt đọc và nhường tab cho bạn. Các lần tải dùng mạng và có thể xuất hiện trong lịch sử. Khi bạn quay lại trang chính hoặc trang hạn mức được hỗ trợ, tiện ích có thể thử lại trong tab nền riêng. Tiện ích chỉ đối chiếu địa chỉ trong bộ nhớ, không lưu địa chỉ hoặc đọc nội dung tab bạn đang dùng để phát hiện đăng nhập.
 
 ## Đổi giao diện
 
@@ -131,7 +135,9 @@ Script giữ nguyên `statusLine` do bạn tự cấu hình. Trước khi sửa 
 
 ## Khi không thấy số
 
-- **Chưa kết nối** trong tiện ích thường do chưa bấm **Kết nối và mở hướng dẫn** trong PixelPerch, đã chuyển thư mục hoặc một hồ sơ khác đang giữ cùng đích. Đảm bảo dùng đúng bản, chọn đúng hồ sơ rồi bấm **Cập nhật ngay** trong tiện ích.
+- **Chưa kết nối** trong tiện ích thường do chưa bấm **Kết nối và mở hướng dẫn** trong PixelPerch, đã chuyển thư mục hoặc một hồ sơ khác đang giữ cùng đích. Đảm bảo dùng đúng bản, chọn đúng hồ sơ rồi bấm **Làm mới** trong tiện ích.
+- **Thử lại** kèm giờ là lịch thử tiếp theo. Rê chuột lên giờ để xem nguyên nhân. Với lỗi tạm thời, tiện ích tự thử lại sau 1 phút, rồi sau 5 phút và 15 phút nếu vẫn lỗi. Sau đó tiện ích tạm dừng dịch vụ này. Kiểm tra trang hạn mức rồi bấm **Làm mới**.
+- **Cần đăng nhập** hoặc **Kiểm tra gói** sẽ tạm dừng lịch đọc dịch vụ đó. Đăng nhập hoặc kiểm tra gói trên đúng hồ sơ, rồi trở lại trang hạn mức. Nếu thấy **Cấp quyền**, tắt rồi bật lại dịch vụ đó để cấp lại quyền.
 - **Đăng nhập**, **Cài CLI**, **Mở hạn mức app** hoặc **Hết thời gian chờ** cho biết cần kiểm tra đúng tài khoản, công cụ, cửa sổ hay mạng. Nếu đang dùng Claude Code, số mới xuất hiện khi chính Claude Code cung cấp dữ liệu.
 - **Chưa đọc được phần trăm** có thể do trang thay đổi, ngôn ngữ khác, gói không có phần trăm hoặc không có nhãn rõ ràng. Mở **Kết nối → Xem mức dùng** để đối chiếu. Hiện hỗ trợ nhãn tiếng Anh và tiếng Việt. Không ước lượng phần trăm từ số lượt, chi phí, độ dài thanh màu hay tin nhắn.
 - Trên cả hai nguồn, chọn **Kết nối → Nhập số liệu → Dán** để xem trước và xác nhận trong một phút. Với App, bạn cũng có thể chọn **Đọc app**. Bản nhập app chỉ nằm trong bộ nhớ đến khi gỡ hoặc thoát. Chọn **Đã nhập → Gỡ** để quay lại nguồn tự động. Với Web, bạn có thể mở **Xem và gửi thủ công** trong tiện ích để kiểm tra từng số.
@@ -155,6 +161,6 @@ Từ 1.12.1, tệp sao lưu chứa cả lựa chọn ghim và mức sử dụng 
 
 ## Quyền riêng tư
 
-Trang hướng dẫn chạy ngoại tuyến. Khi bạn bấm liên kết dịch vụ hoặc tiện ích tải trang, trình duyệt liên hệ trực tiếp với trang đó bằng phiên đăng nhập của hồ sơ. Công cụ Codex và Antigravity đã cài cũng có thể liên hệ với OpenAI và Google khi đọc hạn mức. Nếu vẫn bật dịch vụ, tiến trình kết nối trên máy có thể tiếp tục chờ tín hiệu từ PixelPerch. Việc nối lại kênh chờ không tải trang AI.
+Trang hướng dẫn chạy ngoại tuyến. Khi bạn bấm liên kết dịch vụ hoặc tiện ích tải trang, trình duyệt liên hệ trực tiếp với trang đó bằng phiên đăng nhập của hồ sơ. Công cụ Codex và Antigravity đã cài cũng có thể liên hệ với OpenAI và Google khi đọc hạn mức. Nếu vẫn bật dịch vụ và mở cửa sổ trình duyệt thường, tiến trình kết nối trên máy và lịch đọc Web có thể tiếp tục hoạt động cả sau khi thoát Island. Khi mất kết nối, tiện ích thử nối lại trên máy sau 30 giây và tăng dần khoảng chờ đến 15 phút. Việc này không tải trang AI. Sau khi kết nối thành công, tiện ích kiểm tra các dịch vụ đến hạn.
 
 Tiện ích chỉ xin quyền cho các trang bạn bật. Kênh kết nối trên máy chỉ truyền yêu cầu đồng bộ, đích, số liệu hạn mức có cấu trúc hoặc mã trạng thái. PixelPerch không yêu cầu cookie, mật khẩu hay khóa API. Bản ghi trên máy không chứa địa chỉ trang, hội thoại hoặc tên tài khoản. Chức năng dán thủ công có thể đưa số liệu vào lịch sử hoặc đồng bộ bảng tạm của hệ điều hành. [Xem chi tiết](../PRIVACY.md).

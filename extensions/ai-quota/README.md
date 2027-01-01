@@ -1,6 +1,6 @@
 # PixelPerch · AI quota
 
-Optional Manifest V3 companion **1.8.0** for [PixelPerch AI](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest) **1.12.0** on Windows. Supports
+Optional Manifest V3 companion **1.8.1** for [PixelPerch AI](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest) **1.12.2** on Windows. Supports
 ChatGPT / Codex, Claude, Antigravity and Gemini Apps.
 The interface follows the browser language (Vietnamese or English).
 [Hướng dẫn có ảnh](../../docs/AI-QUOTA.vi.md)
@@ -18,14 +18,16 @@ The interface follows the browser language (Vietnamese or English).
 3. Sign into the sites you use in that browser profile. In the popup choose
    **Web**, then **Enable all four** or individual switches. Accept access
    for the chosen sites. Keep a normal browser window open.
-4. The desktop checks both sources when the dashboard opens. If the browser connects later, the open dashboard or pinned Web quota requests any due readings immediately. You can leave PixelPerch running. Returning to
+4. The companion checks enabled sites when it connects, then about every
+   ten minutes and at known resets. You can leave the dashboard closed
+   without pinning a card. Returning to
    a supported home or usage page in your active tab can also retry a missing
    or stale reading. If still missing, choose **Sync in browser** or **Sync** on a connected Web card to
    open the service in that profile. Sign in if needed and keep the
    usage panel visible in this new tab. The extension checks only this
    tab for this request, while active, for up to 90 seconds. You control
    the tab. The extension never clicks, navigates or closes it.
-5. Open AI quota or pin a period for automatic readings. Opening the
+5. Open AI quota or pin a period to see the readings. Opening the
    extension popup also checks enabled services that are due, once.
    There is no need to press **Refresh now** each time. Choose **Refresh**
    on one service in the app for a single-site check. A connected status means the
@@ -36,8 +38,7 @@ The interface follows the browser language (Vietnamese or English).
 
 **App** automatically prefers a fresh local reading. If one is unavailable, it can show a
 labelled Web result for the browser account. No setup beyond the initial
-site permission and sign-in is needed for supported pages. An open panel
-or pin requests new data at the reported reset. An expired percentage stays
+site permission and sign-in is needed for supported pages. An expired percentage stays
 hidden until confirmed. **Connection → Allow app reading** is optional and
 only checks a visible usage panel in the supported Windows app.
 
@@ -57,25 +58,29 @@ stops the batch and leaves it with you. Existing tabs are never reused.
 Explicitly opening a service link or choosing **Sync in browser** opens a
 visible tab under your control.
 
-After a successful read the normal cooldown is five minutes per service.
-Manual refresh has a 30-second minimum. A reported reset can trigger an
-earlier check. A temporary browser or connection failure can retry on a
-new request after a minute. A sign-in redirect normally waits 15 minutes.
+After a successful read, a dashboard, pin or popup can request another
+check after five minutes. Manual refresh has a 30-second minimum. A
+reported reset can trigger an earlier check. Browser alarms can run late,
+especially during sleep. The next check uses the actual page result.
+Temporary failures retry after one, five and fifteen minutes, then pause.
+Hover over a retry time to see the error. If you see **Sign in**, sign
+in to that service in the same browser profile and return to Usage.
 If Claude redirects Usage to its upgrade page, **Check plan** replaces
 repeated automatic visits. Try **Refresh now** after checking your account
 or navigate to Claude's Usage page in that profile.
 
-Enabling a site, opening the popup, refreshing or checking a dashboard or pin may load the provider's
-site with your browser session. Visits use the network and may appear in
+Scheduled checks, enabling a site, opening the popup, refreshing or
+checking a dashboard or pin may load the provider's site with your
+browser session. Visits use the network and may appear in
 history. Only structured limits or a status code go back to PixelPerch on
 this PC. The extension neither extracts credentials nor sends prompts.
-With the panel closed and nothing pinned, no new scheduled reads are
-requested. Leaving the popup open only updates its local status display.
+Leaving the popup open only updates its local status display.
 The extension can still retry on an active navigation to an
 enabled service's home or usage view. It keeps no URLs and does not read
 the landing tab. Work already started can finish. The native host waits locally
-for signals while the extension is connected. Reconnection attempts do
-not load AI sites.
+for signals while the extension is connected. If the connection drops, the
+extension retries locally. On reconnect, or when a normal browser window
+reopens, it resumes due checks. Turn off a service to stop these checks.
 
 If a service lacks clear English or Vietnamese labels or the page changed,
 use **Connection → Open usage** to inspect the page. On either card,

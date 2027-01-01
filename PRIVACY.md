@@ -27,33 +27,44 @@ from a recognized older portable copy after you select it. It leaves the
 old files in place and does not install or change a browser extension. The optional extension requests access to each selected
 origin separately or together if you enable all four. These origins are
 `chatgpt.com`, `claude.ai`, `antigravity.google.com` and `gemini.google.com`.
-Browser site permissions cover the whole origin. The extension
+Browser site permissions cover the whole origin. Automatic checks require
+both the service switch and its permission. A previously granted permission
+alone cannot activate a service. The extension
 limits itself to supported usage or settings views, and rejects detected
 chat areas and editors. It does not request cookie, password or history APIs.
 
 The extension opens at most one temporary background tab per profile in a
 normal browser window. It may select Settings or Usage there. The provider
 receives a normal signed-in page visit and the browser may record it in
-history. Taking over a temporary tab leaves it open. Automatic visits occur
-when enabling a site, opening the extension popup with due sites, or
-when the open panel or a pin requests fresh data. Scheduled checks share
-one temporary tab per batch and try to close it when finished.
+history. The extension visits due services in turn and tries to close its
+temporary tab when finished. Taking over a temporary tab leaves it open.
+
+Reload the unpacked extension in each browser profile after an in-place
+upgrade. Version **1.8.1** checks due services on connection and when a
+normal window reopens. It schedules checks about ten minutes after each
+successful read or earlier at a known reset. These visits can continue
+with the dashboard closed, nothing pinned and even after the island exits.
+The browser may delay alarms during sleep. Enabling a service starts a
+check. An open dashboard, a pin or opening the extension popup can request
+another reading after five minutes. Manual refresh has a 30-second minimum.
+A reported reset can bypass both intervals.
+
+Temporary site or delivery failures retry after one, five and fifteen
+minutes, then pause. Sign-in or upgrade redirects stop scheduled reads
+of the affected service. You can sign in, check your plan and retry.
 Even with the panel closed, an active tab finishing a navigation to a
 supported home or usage page may trigger a retry for a missing, failed,
 expired or old reading. This works only for enabled services with site
 permission. The navigation handler checks the URL in memory and keeps
 only a provider ID. It does not read that tab's contents. The retry uses a
 new inactive tab. A landing page alone does not prove the user signed in.
-The usual interval is five minutes per site, with a 30-second minimum for
-manual refresh and a longer delay after a sign-in redirect. A reported
-reset can trigger one earlier check for an open dashboard or pin.
-Closing the panel stops scheduled desktop requests except for a
-pin. In-flight reads may finish. A local port remains idle while sites are
-enabled, reconnecting if needed. Each enabled profile can keep a separate
-PixelPerch process waiting for events, even after the island exits. Turn off
-all services in each extension to stop the connection and revoke site access.
-The connection retries every two minutes if unavailable, without loading AI
-pages just to reconnect.
+
+Each enabled profile can keep a separate local PixelPerch process waiting
+for events. The extension retries a lost local connection after 30 seconds,
+doubling the delay up to 15 minutes. It loads no AI sites during these
+attempts. Due checks resume on successful reconnection. Turn off all
+services in each extension to stop checks, close the connection and revoke
+site access. In-flight requests may finish.
 
 Clicking **Sync in browser** opens a visible tab on the selected provider's
 site. With a connected extension, only this new tab can be read for up to
@@ -67,8 +78,9 @@ address or folder path uses the clipboard only on request.
 selected App card. **App profile** uses a separate signed-in browser profile.
 Neither accesses a phone.
 
-The extension stores enabled sites, destination, last status, timing and a
-fixed route index locally. The native channel carries provider IDs, destination,
+The extension stores enabled sites, destination, last status, timing,
+retry counts and a fixed route index locally. It keeps the local connection
+retry count and deadline in browser session memory. The native channel carries provider IDs, destination,
 refresh, show-page and status signals, periods, fixed model labels, percentages and known
 reset times. It never forwards page contents or authentication data. The
 latest browser report or error code and Claude Code report are stored with
@@ -84,7 +96,10 @@ usage peaks per provider, source and period. Records are pruned on use.
 They are not separated by account within a source. You can clear a source
 from its history view. Optional temperature readings are processed locally.
 When enabled, the monitor can read hardware driver values and existing
-local sensor publications (HWiNFO shared memory or WMI). It does not
+local sensor publications (HWiNFO shared memory or WMI). On compatible
+systems it checks the board model and ACPI table locally to identify an
+ASUS CPU sensor, or reads graphics temperature through Intel PMT. These
+read-only checks require no online hardware lookup. PixelPerch does not
 install a sensor driver or upload temperature samples.
 Exported .pptheme files contain design values without usage data.
 

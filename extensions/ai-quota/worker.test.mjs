@@ -30,12 +30,15 @@ test('worker respects opt-in, port lifetime, profile destination, cooldown and s
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1900000000000 });
   const data = { enabled: ['retired'], 'status-retired': { at: 123, state: 'login' }, unrelated: true };
   const visits = [], reports = [], ports = [], created = [];
-  const tabs = new Map();
+  const tabs = new Map(), alarms = new Map();
   let peak = 0, fail = false;
   const access = new Set(ids.map(id => new URL(sites[id].urls[0]).origin + '/*'));
   const api = globalThis.chrome = {
     action: { setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {} },
-    alarms: { onAlarm: signal(), clear: async () => true, create: async () => {} },
+    alarms: {
+      onAlarm: signal(), clear: async name => alarms.delete(name),
+      create: async (name, { when }) => alarms.set(name, when),
+    },
     permissions: {
       onRemoved: signal(),
       getAll: async () => ({ origins: [...access] }),
@@ -65,7 +68,7 @@ test('worker respects opt-in, port lifetime, profile destination, cooldown and s
         return { ok: true };
       },
     },
-    windows: { getLastFocused: async () => ({ id: 7 }) },
+    windows: { onCreated: signal(), getLastFocused: async () => ({ id: 7 }) },
     tabs: {
       onActivated: signal(), onUpdated: signal(), onDetached: signal(), onMoved: signal(), onRemoved: signal(),
       create: async request => {
@@ -201,8 +204,8 @@ test('worker respects opt-in, port lifetime, profile destination, cooldown and s
   await advance(1000);
   assert.equal(data['status-gemini'].state, 'ok');
   assert.equal(visits.length, beforeRetry + 1);
-  // Reading just before reset, followed by an idle panel. No network
-  // request until the desktop asks, even after the deadline is reached.
+  // Reading just before reset. A desktop request may arrive before
+  // Chrome dispatches the corresponding alarm.
   await advance(31000);
   const deadline = Math.floor(Date.now() / 1000) + 5;
   api.scripting.executeScript = async () => [{
@@ -283,7 +286,7 @@ test('worker respects opt-in, port lifetime, profile destination, cooldown and s
   await advance(301000);
   await rpc('status');
   await advance();
-  assert.equal(created.length, opened, 'no timer or rendering visits');
+  assert.equal(created.length, opened, 'rendering the popup must not cause visits');
   const beforePopup = visits.length;
   await rpc('open');
   await rpc('open');
@@ -369,6 +372,115 @@ test('worker respects opt-in, port lifetime, profile destination, cooldown and s
     assert.equal(visits.length, count + 1);
   }
   await rpc('disable', { ids });
+  assert.equal(alarms.size, 0);
+
+  // Browser starts before any normal window exists and the first native
+  // handshake is lost. Recover without a popup, dashboard or pinned card.
+  const before = reports.length, beforeTabs = created.length, start = ports.length;
+  const userTabs = [...tabs.keys()];
+  const reconnect = 'pixelperch-reconnect', refresh = 'pixelperch-due';
+  const fire = async name => {
+    const when = alarms.get(name);
+    assert.ok(Number.isSafeInteger(when), 'alarm should be armed: ' + name);
+    await advance(Math.max(0, when - Date.now()));
+    alarms.delete(name);
+    api.alarms.onAlarm.emit({ name });
+    await advance(1);
+  };
+  const connect = api.runtime.connectNative;
+  api.runtime.connectNative = name => {
+    const local = connect(name);
+    if (ports.length === start + 1) local.postMessage = () => {};
+    return local;
+  };
+  const normal = api.windows.getLastFocused;
+  api.windows.getLastFocused = async () => null;
+  data.enabled = ids;
+  api.runtime.onStartup.emit();
+  await advance();
+  await fire(reconnect);
+  assert.equal(ports.at(-1).ended, true, 'unresponsive host disconnected');
+  await fire(reconnect);
+  assert.equal(ports.length, start + 2);
+  assert.equal(alarms.size, 0);
+  api.windows.getLastFocused = normal;
+  api.windows.onCreated.emit({ type: 'normal', incognito: true });
+  await advance();
+  assert.equal(created.length, beforeTabs);
+  const deadline2 = Math.floor(Date.now() / 1000) + 21;
+  api.scripting.executeScript = async ({ args: [{ provider }] }) => [{ result: {
+    provider, limits: [{ minutes: 300, label: '', left: 77, ...(provider === 'gemini' && { reset: deadline2 }) }],
+  } }];
+  api.windows.onCreated.emit({ type: 'normal' });
+  for (let i = 0; i < 8; i++) await advance();
+  assert.deepEqual(reports.slice(before).map(v => v.provider), ids);
+  assert.equal(created.length, beforeTabs + 1);
+  assert.equal(alarms.get(refresh), deadline2 * 1000);
+  await fire(refresh);
+  api.alarms.onAlarm.emit({ name: refresh });
+  await advance();
+  assert.deepEqual(reports.slice(before + 4).map(v => v.provider), ['gemini']);
+  assert.ok(alarms.get(refresh) > Date.now() + 500000, 'expired reset did not cause a loop');
+  ports.at(-1).disconnect();
+  assert.equal(alarms.has(refresh), false);
+  await fire(reconnect);
+  assert.equal(ports.length, start + 3);
+  assert.equal(created.length, beforeTabs + 2, 'reconnect reuses current readings');
+  await advance(610000); // Alarm delayed by sleep.
+  await fire(refresh);
+  for (let i = 0; i < 8; i++) await advance();
+  assert.deepEqual(reports.slice(before + 5).map(v => v.provider), ids);
+  assert.equal(created.length, beforeTabs + 3, 'one disposable tab per batch');
+  assert.deepEqual([...tabs.keys()], userTabs, 'all temporary tabs closed');
+  await rpc('disable', { ids });
+  assert.equal(alarms.size, 0);
+});
+
+test('suspension preserves native backoff and conflict cannot start a provider check', async t => {
+  const old = globalThis.chrome;
+  t.after(() => { if (old === undefined) delete globalThis.chrome; else globalThis.chrome = old; });
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1900000000000 });
+  const retry = 'pixelperch-reconnect', session = { [retry]: { misses: 2, retryAt: Date.now() + 60000 } };
+  const alarms = new Map();
+  let attempts = 0, visits = 0;
+  const api = globalThis.chrome = {
+    storage: {
+      local: { get: async () => ({ enabled: ids }) },
+      session: { get: async () => session, set: async patch => Object.assign(session, patch) },
+    },
+    alarms: {
+      onAlarm: signal(), clear: async name => alarms.delete(name),
+      create: async (name, { when }) => alarms.set(name, when),
+    },
+    permissions: { onRemoved: signal(), contains: async () => true },
+    action: { setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {} },
+    windows: { onCreated: signal(), getLastFocused: async () => ({ id: 7 }) },
+    tabs: { onUpdated: signal(), create: async () => { visits++; } },
+    runtime: {
+      onMessage: signal(), onInstalled: signal(), onStartup: signal(),
+      connectNative() {
+        attempts++;
+        if (attempts === 1) throw Error('missing host');
+        return {
+          onMessage: signal(), onDisconnect: signal(), disconnect() {},
+          postMessage() { queueMicrotask(() => this.onMessage.emit({ ready: false })); },
+        };
+      },
+    },
+  };
+  await import('./worker.mjs?resume');
+  api.windows.onCreated.emit({ type: 'normal' });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(attempts, 0);
+  for (const delay of [60000, 120000]) {
+    assert.equal(alarms.get(retry), Date.now() + delay);
+    t.mock.timers.tick(delay);
+    api.alarms.onAlarm.emit({ name: retry });
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.equal(attempts, 2);
+  assert.equal(visits, 0);
+  assert.deepEqual(session[retry], { misses: 4, retryAt: Date.now() + 240000 });
 });
 
 test('popup opens request due readings once, repainting and timers only request local status', async t => {
@@ -395,7 +507,13 @@ test('popup opens request due readings once, repainting and timers only request 
   };
   globalThis.chrome = {
     i18n: { getUILanguage: () => 'vi' },
-    storage: { local: { get: async () => ({ enabled: ids, 'status-claude': { state: 'plan', at: 1900000000 } }) } },
+    storage: { local: { get: async () => ({
+      enabled: ids,
+      'status-codex': { state: 'login', at: 1900000000 },
+      'status-claude': { state: 'plan', at: 1900000000 },
+      'status-antigravity': { state: 'unreadable', at: 1900000000, failures: 4 },
+      'status-gemini': { state: 'error', at: 1900000000, failures: 2 },
+    }) } },
     runtime: { sendMessage: async ({ action }) => {
       calls.push(action);
       return action === 'status' ? { connected: true, active: ids, pending: [] } : true;
@@ -407,7 +525,12 @@ test('popup opens request due readings once, repainting and timers only request 
     await new Promise(resolve => setImmediate(resolve));
   };
   await step();
-  assert.equal(element('providers').children[1].children[1].textContent, 'Kiểm tra gói');
+  const states = element('providers').children.map(row => row.children[1]);
+  assert.equal(states[0].textContent, 'Cần đăng nhập');
+  assert.equal(states[1].textContent, 'Kiểm tra gói');
+  assert.equal(states[2].textContent, 'Chưa đọc được');
+  assert.match(states[3].textContent, /^Thử lại /);
+  assert.equal(states[3].title, 'Lỗi tải trang');
   await step();
   await step();
   assert.equal(calls.filter(c => c === 'open').length, 1);

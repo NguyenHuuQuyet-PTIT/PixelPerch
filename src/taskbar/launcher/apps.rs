@@ -114,6 +114,14 @@ pub fn lines(sections: &[Section]) -> (Vec<(Line, f32)>, f32) {
     (out, y)
 }
 
+/// About two wheel notches in either direction, nearest first.
+pub fn nearby(shown: &std::ops::Range<usize>, count: usize) -> impl Iterator<Item = usize> {
+    const EXTRA: usize = 4;
+    let after = shown.end..count.min(shown.end + EXTRA);
+    let before = shown.start.saturating_sub(EXTRA)..shown.start;
+    after.chain(before.rev())
+}
+
 /// The height of `line`.
 pub fn height(line: Line) -> f32 {
     match line {
@@ -128,6 +136,16 @@ mod tests {
 
     fn app(name: &str) -> AppItem {
         AppItem { name: name.into(), id: name.to_lowercase() }
+    }
+
+    #[test]
+    fn icon_prefetch_stays_near_the_view_even_in_a_large_list() {
+        let rows = |shown, count| nearby(&shown, count).collect::<Vec<_>>();
+        assert!(rows(0..0, 0).is_empty());
+        assert!(rows(0..5, 5).is_empty());
+        assert_eq!(rows(0..6, 1500), [6, 7, 8, 9]);
+        assert_eq!(rows(700..706, 1500), [706, 707, 708, 709, 699, 698, 697, 696]);
+        assert_eq!(rows(1494..1500, 1500), [1493, 1492, 1491, 1490]);
     }
 
     #[test]

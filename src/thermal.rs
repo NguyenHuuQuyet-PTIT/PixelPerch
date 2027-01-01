@@ -21,12 +21,37 @@ pub type Readings = [Option<u32>; 3];
 
 mod hwinfo;
 mod native;
+mod zenbook;
+
+#[derive(Default, Debug, Clone, Copy)]
+pub struct Sample {
+    values: Readings,
+    ec: bool,
+    pmt: bool,
+}
+impl From<Readings> for Sample {
+    fn from(values: Readings) -> Self {
+        Self {
+            values,
+            ..Default::default()
+        }
+    }
+}
+impl Sample {
+    fn labels(self) -> [&'static str; 3] {
+        [
+            if self.ec { "CPU (EC)" } else { tr("CPU") },
+            if self.pmt { "GPU (PMT)" } else { tr("GPU") },
+            tr("Battery"),
+        ]
+    }
+}
 
 #[derive(Clone, Copy)]
 enum Snapshot {
     Off,
     Waiting(Instant),
-    Ready(Instant, Readings, Duration),
+    Ready(Instant, Sample, Duration),
 }
 static CURRENT: Mutex<Snapshot> = Mutex::new(Snapshot::Off);
 const MAX_LATENCY: Duration = Duration::from_secs(20);
@@ -88,7 +113,7 @@ impl Monitor {
                 let values = if let Ok(_guard) = ACTIVE.try_lock() {
                     read()
                 } else {
-                    [None; 3]
+                    Sample::default()
                 };
                 tx.send(AppEvent::Temperatures(epoch, values));
             });
@@ -97,7 +122,7 @@ impl Monitor {
         }
     }
 
-    pub fn accept(&mut self, epoch: u64, readings: Readings) -> Option<String> {
+    pub fn accept(&mut self, epoch: u64, sample: impl Into<Sample>) -> Option<String> {
         if self.interval == 0 || epoch != self.generation {
             return None;
         }
@@ -105,9 +130,11 @@ impl Monitor {
         if at.elapsed() > MAX_LATENCY {
             return None;
         }
+        let sample = sample.into();
+        let readings = sample.values;
         let ttl = Duration::from_secs(u64::from(self.interval)) + MAX_LATENCY;
         if let Ok(mut state) = CURRENT.lock() {
-            *state = Snapshot::Ready(at, readings, ttl);
+            *state = Snapshot::Ready(at, sample, ttl);
         }
         let mut alerts = readings;
         for (i, value) in readings.into_iter().enumerate() {
@@ -122,19 +149,19 @@ impl Monitor {
                 alerts[i] = None;
             }
         }
-        let msg = summary(alerts);
+        let msg = summary(Sample {
+            values: alerts,
+            ..sample
+        });
         (!msg.is_empty()).then_some(msg)
     }
 }
 
-fn labels() -> [&'static str; 3] {
-    [tr("CPU"), tr("GPU"), tr("Battery")]
-}
-
-fn summary(values: Readings) -> String {
-    values
+fn summary(sample: Sample) -> String {
+    sample
+        .values
         .iter()
-        .zip(labels())
+        .zip(sample.labels())
         .filter_map(|(val, name)| val.map(|v| format!("{name} {v}°C")))
         .collect::<Vec<_>>()
         .join("  ·  ")
@@ -143,14 +170,18 @@ fn snapshot() -> Snapshot {
     CURRENT.lock().map_or(Snapshot::Off, |s| *s)
 }
 fn description(state: Snapshot, index: usize) -> String {
-    let Some(&name) = labels().get(index) else {
+    let labels = match state {
+        Snapshot::Ready(_, s, _) => s.labels(),
+        _ => Sample::default().labels(),
+    };
+    let Some(&name) = labels.get(index) else {
         return String::new();
     };
     let msg = match state {
         Snapshot::Off => tr("Off"),
         Snapshot::Waiting(at) if at.elapsed() <= MAX_LATENCY => tr("Waiting"),
         Snapshot::Ready(at, values, ttl) if at.elapsed() <= ttl => {
-            if let Some(v) = values[index] {
+            if let Some(v) = values.values[index] {
                 return format!("{name} · {v}°C");
             }
             tr("No reading")
@@ -289,15 +320,15 @@ fn query(namespace: &str, sql: &str, mut f: impl FnMut(&IWbemClassObject)) -> Op
     Some(())
 }
 
-fn read() -> Readings {
+fn read() -> Sample {
     let mut values = [None; 3];
     hwinfo::fill(&mut values);
     if values.iter().all(Option::is_some) {
-        return values;
+        return values.into();
     }
     native::fill(&mut values);
     if values.iter().all(Option::is_some) {
-        return values;
+        return values.into();
     }
     use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
     if unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok() {
@@ -364,7 +395,21 @@ fn read() -> Readings {
             }
         }
     }
-    values
+    // Keep existing package / discrete GPU readings when available.
+    let mut sample = Sample::from(values);
+    if values[0].is_none()
+        && let Some(c) = zenbook::cpu()
+    {
+        update(&mut sample.values, 0, c);
+        sample.ec = sample.values[0].is_some();
+    }
+    if values[1].is_none()
+        && let Some(c) = native::graphics_die()
+    {
+        sample.values[1] = Some(c);
+        sample.pmt = true;
+    }
+    sample
 }
 
 #[cfg(test)]
@@ -443,21 +488,41 @@ mod tests {
     #[test]
     fn missing_and_expired_are_distinct_from_current() {
         let t = Instant::now();
-        let ready = Snapshot::Ready(t, [None, Some(77), None], MAX_LATENCY);
+        let ready = Snapshot::Ready(t, [None, Some(77), None].into(), MAX_LATENCY);
         assert!(description(ready, 1).contains("77°C"));
         assert!(description(ready, 0).contains(tr("No reading")));
         assert!(description(Snapshot::Off, 2).contains(tr("Off")));
-        let old = Snapshot::Ready(t - Duration::from_secs(25), [Some(99); 3], MAX_LATENCY);
+        let old = Snapshot::Ready(
+            t - Duration::from_secs(25),
+            [Some(99); 3].into(),
+            MAX_LATENCY,
+        );
         assert!(description(old, 0).contains(tr("Outdated")));
         assert!(!description(old, 1).contains("99"));
         assert!(description(ready, 9).is_empty());
     }
 
     #[test]
+    fn named_sources_follow_the_sample_including_alerts() {
+        let s = Sample {
+            values: [Some(87), Some(65), None],
+            ec: true,
+            pmt: true,
+        };
+        let state = Snapshot::Ready(Instant::now(), s, MAX_LATENCY);
+        assert!(description(state, 0).contains("CPU (EC)"));
+        assert!(description(state, 1).contains("GPU (PMT)"));
+        assert!(description(state, 2).contains(tr("No reading")));
+        assert!(summary(s).contains("GPU (PMT) 65°C"));
+        assert!(!summary(Sample::from(s.values)).contains("(EC)"));
+    }
+
+    #[test]
     #[ignore]
     fn live_supported_temperature_sources_only() {
-        let v = read();
-        println!("Supported sensors, CPU/GPU/battery: {v:?}");
+        let sample = read();
+        println!("Supported sensors, CPU/GPU/battery: {sample:?}");
+        let v = sample.values;
         assert!(v.iter().flatten().all(|x| (1..=135).contains(x)));
         if v.iter().all(Option::is_none) {
             println!("UNAVAILABLE: no attributable readings. Range test only.");

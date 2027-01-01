@@ -619,11 +619,13 @@ impl Launcher {
         scroll::report(list, self.scroll, self.lines_h, false, super::NOTCH);
         p.push_clip(list);
         let first = self.lines.partition_point(|(l, y)| y + apps::height(*l) <= self.scroll);
-        let shown: Vec<(Line, f32)> = self.lines[first..].iter().take_while(|(_, y)| *y < self.scroll + list.h).copied().collect();
-        for (k, (line, y)) in shown.into_iter().enumerate() {
+        let end = first + self.lines[first..].partition_point(|(_, y)| *y < self.scroll + list.h);
+        for i in first..end {
+            let (line, y) = self.lines[i];
             let at = RectF { y: list.y + y - self.scroll, h: apps::height(line), ..list };
-            self.part(p, k, |s, p| s.draw_line(p, at, line, list));
+            self.part(p, i - first, |s, p| s.draw_line(p, at, line, list));
         }
+        self.prefetch_icons(first..end);
         p.pop_clip();
         self.draw_rail(p);
     }

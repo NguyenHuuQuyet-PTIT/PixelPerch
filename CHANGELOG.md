@@ -4,6 +4,38 @@ What changed in each version of PixelPerch, newest first: the notes of each rele
 
 The setup and portable links in every entry download the [latest PixelPerch AI release](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest). Notes through 1.4.2 describe the [original PixelPerch project](https://github.com/Rover1218/PixelPerch).
 
+# 1.12.2 (2027-01-02)
+
+**PixelPerch AI 1.12.2** mở rộng hỗ trợ cảm biến trên Windows, tự kiểm tra hạn mức Web khi đóng bảng và giảm bộ nhớ đệm của Start.
+
+## Which file do I need?
+
+| Máy Windows | Bản cài đặt | Bản chạy trực tiếp |
+|---|---|---|
+| Intel hoặc AMD x64 | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) |
+| ARM64, gồm Snapdragon | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip) |
+
+- Windows 10 phiên bản 2004 trở lên hoặc Windows 11. Nếu dùng bản ZIP, giải nén toàn bộ vào thư mục mới rồi chạy `pixelperch.exe`.
+- Thoát bản gốc trước khi mở PixelPerch AI. Trình cài tạo thư mục và lối tắt riêng. Hai bản dùng chung cơ chế nhận thông báo của Windows. Nếu bản gốc đang giữ quyền này, bản AI sẽ giữ nguyên đăng ký của bản gốc.
+- Các tệp `update.json` và `update-arm64.json` dành cho trình cập nhật. Bản fork dùng khóa ký cập nhật riêng. Các tệp EXE chưa được ký Authenticode.
+
+## Nhiệt độ
+
+- Vào **Cài đặt → Chung** và bật cảnh báo nhiệt độ. Trên ASUS UX3405MA với firmware phù hợp, CPU (EC) là nhiệt do bộ điều khiển nhúng báo. Giá trị có thể khác nhiệt độ CPU Package.
+- GPU (PMT) hiển thị nhiệt độ cao nhất của nhân đồ họa tích hợp Intel Meteor Lake khi trình điều khiển cung cấp đúng dữ liệu. Hai nguồn này hoạt động khi đóng HWiNFO. PixelPerch không cài trình điều khiển.
+- Pin cần cảm biến có thể đọc được. Khi thiếu dữ liệu, ứng dụng bỏ qua cảnh báo của cảm biến đó.
+
+## Hạn mức Web
+
+- Sau khi cập nhật, tải lại tiện ích PixelPerch trong trang quản lý tiện ích một lần và kiểm tra phiên bản **1.8.1**. Giữ một cửa sổ trình duyệt thông thường mở và đăng nhập dịch vụ muốn theo dõi.
+- Tiện ích kiểm tra các dịch vụ đã bật khi kết nối, khoảng 10 phút một lần và khi đến giờ reset đã biết. Có thể đóng bảng hạn mức. Mỗi đợt dùng chung một tab nền tạm. Không thêm quyền mới.
+- Trình duyệt có thể trì hoãn lịch khi ngủ. Kết quả phụ thuộc vào tài khoản và nội dung dịch vụ hiển thị. Nếu trang yêu cầu đăng nhập hoặc mở bảng sử dụng, chọn đồng bộ trong trình duyệt cho riêng dịch vụ đó.
+
+## Bộ nhớ
+
+- Start ưu tiên biểu tượng trong và gần vùng đang xem, thu gọn bộ nhớ đệm lớn sau khi đóng. Giữ nguyên độ phân giải biểu tượng.
+- Giải phóng ảnh bìa cũ và tài nguyên sau truy vấn. Tiếp tục dọn bộ nhớ khi ứng dụng rảnh nếu lần trước bị gián đoạn. Mức RAM thực tế phụ thuộc vào cấu hình và các tính năng đang dùng.
+
 # 1.12.1 (2027-01-02)
 
 **PixelPerch AI 1.12.1** bổ sung trạng thái cảm biến, tùy chỉnh cảnh báo và giảm công việc nền khi mở Thời gian sử dụng.

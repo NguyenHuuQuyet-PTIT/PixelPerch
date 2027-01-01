@@ -3,7 +3,29 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { readUsage, usagePage } from './read.mjs';
-import { backgroundTab, collect, due, host, ids, openPanel, originFor, retireServices, showUsage, sites } from './sync.mjs';
+import { automaticAt, backgroundTab, collect, due, host, ids, openPanel, originFor, record, retireServices, showUsage, sites } from './sync.mjs';
+
+test('background schedule respects reset, clock changes, and persisted retry limits', () => {
+  const now = 1900000000;
+  assert.equal(automaticAt(undefined, now), now);
+  assert.equal(automaticAt({ at: now + 60, state: 'ok' }, now), now);
+  assert.equal(automaticAt({ at: now, state: 'ok', reset: now + 12 }, now), now + 12);
+  assert.equal(automaticAt({ at: now, state: 'ok', reset: now - 1 }, now), now + 600);
+  for (const state of ['login', 'plan']) assert.equal(automaticAt({ at: now, state }, now), Infinity);
+  let last, at = now;
+  for (const [state, seconds] of [['error', 60], ['offline', 300], ['unreadable', 900]]) {
+    last = record(last, { state }, at);
+    assert.equal(automaticAt(last, at), at + seconds);
+    assert.equal(due(last, false, at + seconds - 1), false);
+    assert.equal(due(last, false, at + seconds), true);
+    at += seconds;
+  }
+  last = record(last, { state: 'error' }, at);
+  assert.equal(automaticAt(last, at), Infinity);
+  assert.equal(due(last, false, at + 3600), false);
+  assert.equal(due(last, true, at + 30), true);
+  assert.deepEqual(record(last, { state: 'ok' }, at), { state: 'ok', at });
+});
 
 const tick = async () => {};
 function listener() {

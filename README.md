@@ -15,7 +15,14 @@ Later dates include the day and month. A dash means the reading or reset
 time is unavailable. Only a reported zero is shown as **0%**. Pin either
 period, or open a service for its countdown and last update time.
 
-### New in 1.12.1
+### New in 1.12.2
+
+The optional browser companion **1.8.1** checks enabled services even
+when the panel is closed. Reload the unpacked extension once after upgrading.
+Start loads icons near the visible rows and releases large caches after closing.
+Thermal alerts now recognise two more local sources on supported hardware.
+
+### Island and settings
 
 Pin one period per service to see up to four limits at once on the closed
 island. Alerts cover 20%, 10%, 5% remaining and confirmed resets. History
@@ -44,6 +51,18 @@ in its general settings and keep Sensors running. PixelPerch neither installs
 nor launches these tools. Generic ACPI thermal zones are never used as CPU
 readings. Some laptops expose no independent GPU or battery temperature.
 
+Two fallback sources can work with HWiNFO closed.
+
+- **CPU (EC)** uses the embedded controller on the ASUS UX3405MA only when
+  the firmware maps that thermal zone to its CPU field. This value may differ
+  from the package or the hottest core.
+- **GPU (PMT)** shows the graphics die maximum from a matching Intel Meteor
+  Lake PMT layout and driver. See the [Intel field definitions](https://github.com/intel/Intel-PMT/blob/main/xml/MTL/0/mtl_aggregator.xml).
+  This is an integrated GPU reading.
+
+Missing readings never trigger alerts. The monitor leaves all fan and
+firmware settings unchanged.
+
 ### Task Manager
 
 Search and sort while CPU, RAM, GPU, NPU, disk and network graphs continue
@@ -51,27 +70,35 @@ to update once per second. Each visit starts a new graph. A dash means a
 reading is unavailable. Small working sets use KB or bytes. Network speed
 combines incoming and outgoing bytes on active physical interfaces.
 
-### Connect a browser in PixelPerch AI 1.12.1
+### Connect a browser in PixelPerch AI 1.12.2
 
 1. Choose **Web → a service → Connect and open guide**. This registers the
    local connection and opens the guide and extension folder. If already
    registered, choose **Open setup guide**. If all three browsers are linked
    to the same recognized older portable copy, choose **Move link here**
    to switch to the new folder. Load the new extension from this folder.
-2. Load the bundled extension **1.8.0** in Chrome, Edge or Brave. If upgrading
-   in place, reload the extension. Choose **Web** in its popup, allow only
-   the services you want and keep that browser profile open.
+2. Load the bundled extension **1.8.1** in Chrome, Edge or Brave. After an
+   in-place update, reload the unpacked extension once in each profile.
+   Choose **Web**, sign in to the services you want, enable their switches
+   and grant site access. Keep a normal window of that profile open.
 3. Choose **App** or **Web** to switch views. Both refresh automatically.
    Returning to a supported home or usage page after sign-in can trigger
    a retry even with the dashboard closed. If the reading is missing,
    choose **Sync in browser** or **Sync** on a connected Web card. Sign in
    and display usage in the tab that opens. For up to 90 seconds the
    extension checks that tab while it is active. It never clicks or closes
-   this tab. After setup, open AI quota or pin a limit for automatic checks.
+   this tab.
 
-Opening the extension popup also checks for due readings. Automatic
-checks share a temporary inactive tab per batch and close it on completion
-unless you take control of it. A connected site may still lack a clear percentage in English or
+The extension checks due services on connection, about every ten minutes
+after successful readings and at reported resets, even with the dashboard
+closed and nothing pinned. The browser may delay checks during sleep. The
+dashboard, a pin or opening the extension popup can request a new reading
+after five minutes. Each batch shares one temporary inactive tab. The
+extension closes it when done unless you take control of it.
+
+Temporary failures retry after one, five and fifteen minutes, then pause.
+If prompted, sign in or check your plan and return to the usage page.
+A connected site may still lack a clear percentage in English or
 Vietnamese. Choose **Connection → Open usage** to check the site or
 **Connection → Import usage → Paste** to review a reading manually.
 
@@ -475,7 +502,7 @@ accounts you’ve signed in to with each service.
 |---|---|---|
 | GitHub | on a manual check or every hour when automatic checks are enabled | the request for the latest update for your processor |
 | OpenAI and Google | when checking signed-in Codex or Antigravity limits | a usage request from the installed tool |
-| AI sites you enable | when enabling a site, refreshing, syncing in the browser, opening the quota view or tracking a pin | a normal browser visit to sign in or read available limits |
+| AI sites you enable | scheduled checks, reported resets, retries, setup, manual sync or requests from the popup, dashboard or a pin | a normal browser visit to sign in or read available limits |
 | Open-Meteo | in the Widgets tab, once you typed a place | that place |
 | Wallhaven, Picsum, Bing | in the Wallpapers tab, and once a day with "Daily" on | the section you look at |
 | LRCLIB | while music plays, with "Synced lyrics" on (off at first) | the song's title and artist |
@@ -483,11 +510,11 @@ accounts you’ve signed in to with each service.
 | Google | only when you pick "Search the web for …" | the words you typed |
 
 As with any website, these services see your internet address. Browser visits
-can appear in history. When the panel is closed and nothing is pinned, the
-desktop stops requesting quota checks. The local browser connection can stay
-open, waiting for a request. Choose **Web → a service → Connection →
-Disconnect browser** to remove the connection. Turn off services in each
-extension popup to revoke site access. See [Privacy](PRIVACY.md).
+can appear in history. While the browser profile stays open, the extension
+can keep checking enabled sites even after you exit the island. Turn off
+services in each extension popup to stop checks and revoke site access.
+Choose **Web → a service → Connection → Disconnect browser** to remove
+the local connection. See [Privacy](PRIVACY.md).
 
 ## Your data
 

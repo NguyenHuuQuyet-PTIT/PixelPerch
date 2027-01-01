@@ -23,7 +23,7 @@ impl Drop for Device {
     }
 }
 impl Device {
-    // Both call sites supply a live NUL-terminated string.
+    // All call sites supply a live NUL-terminated string.
     unsafe fn open(path: PCWSTR) -> Option<Self> {
         unsafe {
             CreateFileW(
@@ -47,7 +47,7 @@ impl Device {
             DeviceIoControl(
                 self.0,
                 code,
-                Some(input.as_ptr().cast()),
+                (!input.is_empty()).then_some(input.as_ptr().cast()),
                 size_of_val(input) as u32,
                 Some(out.as_mut_ptr().cast()),
                 size_of_val(&out) as u32,
@@ -57,6 +57,114 @@ impl Device {
             .ok()?;
         }
         (n >= 4 && n as usize <= size_of_val(&out)).then_some(out[0])
+    }
+}
+
+// Intel PMT discovery and read-only DWORD request, as defined by
+// intel/compute-runtime: level_zero/sysman/source/shared/windows/pmt.
+// Only the production Meteor Lake PUNIT layout is supported here.
+// intel/Intel-PMT xml/MTL/0/mtl_aggregator.xml, container 20 (64 bits),
+// GCD_MIN [7:0] and GCD_MAX [15:8] in signed whole degrees Celsius.
+const MTL_PUNIT: u32 = 0x1306_70b2;
+const GRAPHICS_DWORD: u32 = 20 * 2;
+
+fn graphics_region(table: &[u32]) -> Option<u32> {
+    let (&[0, count], entries) = table.split_at_checked(2)? else {
+        return None;
+    };
+    if count as usize != entries.len() / 4 || entries.len() % 4 != 0 {
+        return None;
+    }
+    entries.chunks_exact(4).find_map(|e| match *e {
+        [0, index, MTL_PUNIT, length] if index < count && length > GRAPHICS_DWORD => Some(index),
+        _ => None,
+    })
+}
+
+fn graphics_max(value: u32) -> Option<u32> {
+    let min = value & 0xff;
+    let max = (value >> 8) & 0xff;
+    (min > 0 && min <= max && max <= 125).then_some(max)
+}
+
+fn read_graphics(dev: &Device) -> Option<u32> {
+    let size = dev.query::<1>(0x9998_4000, &[])?;
+    let mut table = [0u32; 1024];
+    if !(8..=size_of_val(&table) as u32).contains(&size) || size % 4 != 0 {
+        return None;
+    }
+    let mut n = 0;
+    unsafe {
+        DeviceIoControl(
+            dev.0,
+            0x9998_4004,
+            None,
+            0,
+            Some(table.as_mut_ptr().cast()),
+            size,
+            Some(&mut n),
+            None,
+        )
+        .ok()?;
+    }
+    if n != size {
+        return None;
+    }
+    let index = graphics_region(&table[..n as usize / 4])?;
+    graphics_max(dev.query::<1>(0x9998_4008, &[0, index, GRAPHICS_DWORD, 1])?)
+}
+
+pub(super) fn graphics_die() -> Option<u32> {
+    const PMT: windows::core::GUID =
+        windows::core::GUID::from_u128(0x3dfb2563_5c44_4c59_8d80_baea7d06e6b8);
+    let mut paths = [0u16; 2048];
+    if unsafe {
+        CM_Get_Device_Interface_ListW(&PMT, None, &mut paths, CM_GET_DEVICE_INTERFACE_LIST_PRESENT)
+    } != CR_SUCCESS
+    {
+        return None;
+    }
+    paths
+        .split_inclusive(|c| *c == 0)
+        .take(8)
+        .take_while(|p| p.len() >= 2 && p.last() == Some(&0))
+        .filter_map(|path| {
+            let dev = unsafe { Device::open(PCWSTR(path.as_ptr())) }?;
+            read_graphics(&dev)
+        })
+        .max()
+}
+
+#[cfg(test)]
+mod pmt_tests {
+    use super::*;
+
+    #[test]
+    fn exact_layout_and_complete_region_required() {
+        assert_eq!(
+            graphics_region(&[0, 2, 0, 0, 1, 838, 0, 1, MTL_PUNIT, 838]),
+            Some(1)
+        );
+        for table in [
+            &[][..],
+            &[0],
+            &[0, 2, 0, 0, MTL_PUNIT, 838],
+            &[0, 1, 0, 0, MTL_PUNIT, 40],
+            &[0, 1, 0, 0, MTL_PUNIT + 1, 838],
+            &[0, 1, 0, 1, MTL_PUNIT, 838],
+            &[1, 1, 0, 0, MTL_PUNIT, 838],
+            &[0, 1, 0, 0, MTL_PUNIT, 838, 0],
+        ] {
+            assert_eq!(graphics_region(table), None);
+        }
+    }
+
+    #[test]
+    fn die_max_excludes_sentinels_reversed_and_unrelated_fields() {
+        assert_eq!(graphics_max(0xff00_3533), Some(53));
+        for word in [0, 0xffff, 0x3031, 0x7f25, 0x8005, 0x6400, 0x0123_0000] {
+            assert_eq!(graphics_max(word), None);
+        }
     }
 }
 

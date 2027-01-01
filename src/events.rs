@@ -60,7 +60,7 @@ pub enum AppEvent {
     AiQuotaConnection(u64, crate::ai::quota::LinkState),
     AiQuotaTick(u64),
     QuotaAlert(String, String),
-    Temperatures(u64, crate::thermal::Readings),
+    Temperatures(u64, crate::thermal::Sample),
     ConfigChanged,
     /// A bar along a screen edge took, moved or gave back its space.
     WorkArea,

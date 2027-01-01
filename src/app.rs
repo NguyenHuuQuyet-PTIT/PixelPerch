@@ -183,6 +183,7 @@ pub struct App {
     solid_now: bool,
     text: TextCache,
     rests_left: u32,
+    rest_retry: bool,
     compact_surface: bool,
     last_cooldown: Option<std::time::Instant>,
     monitor: MonitorInfo,
@@ -297,8 +298,33 @@ fn shape_of(island: &crate::config::IslandCfg, size: SizeClass, scale: f32) -> (
     (corner_radius(island, size, scale), edge, crate::layout::shoulder_dip(island, size) * scale)
 }
 
-fn can_cool(since: Option<std::time::Duration>) -> bool {
-    since.is_none_or(|elapsed| elapsed >= std::time::Duration::from_secs(60))
+/// The final pass can be due shortly after an earlier close. Keep just
+/// that one pending pass until the minute is up.
+fn cooldown_wait_ms(since: Option<std::time::Duration>) -> u32 {
+    since.map_or(0, |t| 60_000u128.saturating_sub(t.as_millis()) as u32)
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum RestStep {
+    WaitForEvent,
+    Delay(u32),
+    RetryOnce,
+    Release,
+    Finish,
+}
+
+fn rest_step(left: u32, quiet: bool, playing: bool, wait_ms: u32, interacting: bool, retry: bool) -> RestStep {
+    if !quiet || (left == 1 && playing) {
+        RestStep::WaitForEvent
+    } else if left > 1 {
+        RestStep::Release
+    } else if wait_ms > 0 {
+        RestStep::Delay(wait_ms)
+    } else if interacting {
+        if retry { RestStep::RetryOnce } else { RestStep::Release }
+    } else {
+        RestStep::Finish
+    }
 }
 
 fn content_extent(cfg: &crate::config::IslandCfg, scale: f32, compact: bool) -> (f32, f32) {
@@ -759,6 +785,7 @@ impl App {
             solid_now: false,
             text: TextCache::default(),
             rests_left: 0,
+            rest_retry: false,
             compact_surface: true,
             last_cooldown: None,
             monitor,
@@ -1200,6 +1227,7 @@ impl App {
         if let Err(e) = self.place(self.rest_size(), true) {
             log::debug(&format!("popup close failed: {e}"));
         }
+        self.resume_rest();
     }
 
     fn hwnd(&self) -> HWND {
@@ -1414,6 +1442,7 @@ impl App {
         self.shrinking = false;
         self.sync_closed_input(true);
         self.reveal_closed();
+        self.resume_rest();
     }
 
     /// Redraws the content surface for the current state.
@@ -1713,6 +1742,9 @@ impl App {
             changed |= p.on_event(e, &mut ctx);
         }
         let after = self.panels.iter().find_map(|p| p.live()).map(|l| l.color);
+        if before.is_some() && after.is_none() {
+            self.resume_rest();
+        }
         // About to change size: drawn again once it has.
         if !self.rest_changed() {
             if needs_redraw(self.size, changed, before, after) {
@@ -1820,6 +1852,16 @@ impl App {
 
     fn rest_later(&mut self) {
         self.rests_left = RESTS;
+        self.rest_retry = true;
+        self.resume_rest();
+    }
+
+    /// A shape change, popup or playing track may interrupt a release.
+    /// Resume only an existing request, without polling during playback.
+    fn resume_rest(&self) {
+        if self.rests_left == 0 || self.size == SizeClass::Expanded || self.size.is_popup() || crate::settings::window::is_open() {
+            return;
+        }
         unsafe {
             SetTimer(Some(self.hwnd()), TIMER_REST, REST_MS, None);
         }
@@ -1835,8 +1877,25 @@ impl App {
             return;
         }
         let quiet = !self.shrinking && self.shape_animations == 0 && !self.size.is_popup();
+        let last = self.rests_left == 1;
+        let busy = last && (self.cursor_inside() || !taskbar::idle() || taskbar::winwatch::foreground().is_some_and(taskbar::winwatch::is_this_program));
+        let wait = cooldown_wait_ms(self.last_cooldown.map(|t| t.elapsed()));
+        let step = rest_step(self.rests_left, quiet, last && self.is_live(), wait, busy, self.rest_retry);
+        match step {
+            RestStep::WaitForEvent => return,
+            RestStep::Delay(ms) => {
+                unsafe { SetTimer(Some(self.hwnd()), TIMER_REST, ms, None); }
+                return;
+            }
+            RestStep::RetryOnce => {
+                self.rest_retry = false;
+                self.resume_rest();
+                return;
+            }
+            RestStep::Release | RestStep::Finish => {}
+        }
         if self.rests_left == RESTS {
-            if quiet && !self.compact_surface && self.set_surface_size(true).is_ok() {
+            if !self.compact_surface && self.set_surface_size(true).is_ok() {
                 self.redraw();
             }
             self.text.rest();
@@ -1851,10 +1910,7 @@ impl App {
             unsafe {
                 SetTimer(Some(self.hwnd()), TIMER_REST, NEXT_REST_MS, None);
             }
-        } else if quiet && can_cool(self.last_cooldown.map(|t| t.elapsed()))
-            && !self.is_live() && !self.cursor_inside() && taskbar::idle()
-            && !taskbar::winwatch::foreground().is_some_and(taskbar::winwatch::is_this_program)
-        {
+        } else if step == RestStep::Finish {
             // Once after the backing stores and caches have been released.
             // No hard limit, extra polling or background worker. Windows
             // brings active pages back as needed.
@@ -3762,10 +3818,23 @@ mod tests {
     }
 
     #[test]
+    fn interrupted_release_keeps_the_surface_and_final_pass_pending() {
+        use RestStep::*;
+        assert_eq!(rest_step(RESTS, false, false, 0, false, true), WaitForEvent);
+        assert_eq!(rest_step(RESTS, true, true, 5_000, true, true), Release);
+        assert_eq!(rest_step(1, true, true, 0, false, true), WaitForEvent);
+        assert_eq!(rest_step(1, true, false, 5_000, false, true), Delay(5_000));
+        assert_eq!(rest_step(1, true, false, 0, true, true), RetryOnce);
+        assert_eq!(rest_step(1, true, false, 0, true, false), Release);
+        assert_eq!(rest_step(1, true, false, 0, false, false), Finish);
+    }
+
+    #[test]
     fn idle_release_is_not_repeated_on_every_collapse() {
-        assert!(can_cool(None));
-        assert!(!can_cool(Some(std::time::Duration::from_secs(59))));
-        assert!(can_cool(Some(std::time::Duration::from_secs(60))));
+        assert_eq!(cooldown_wait_ms(None), 0);
+        assert_eq!(cooldown_wait_ms(Some(std::time::Duration::from_secs(59))), 1000);
+        assert_eq!(cooldown_wait_ms(Some(std::time::Duration::from_micros(59_999_999))), 1);
+        assert_eq!(cooldown_wait_ms(Some(std::time::Duration::from_secs(60))), 0);
     }
 
     #[test]

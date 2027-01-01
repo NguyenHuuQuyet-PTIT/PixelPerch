@@ -247,6 +247,7 @@ pub struct Launcher {
     new: Vec<String>,
     sections: Vec<Section>,
     lines: Vec<(Line, f32)>,
+    prefetched: std::ops::Range<usize>,
     lines_h: f32,
     account: Account,
     picture: Option<ID2D1Bitmap1>,
@@ -359,6 +360,7 @@ impl Launcher {
             new: Vec::new(),
             sections: Vec::new(),
             lines: Vec::new(),
+            prefetched: 0..0,
             lines_h: 0.0,
             account: Account::default(),
             picture: None,
@@ -442,13 +444,15 @@ impl Launcher {
         if what == What::Start {
             let (tx, seen) = (self.tx.clone(), self.scenery.clone());
             std::thread::spawn(move || {
-                unsafe {
-                    let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED);
-                }
+                use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
+                let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
                 let (account, picture) = account::read();
                 tx.send(AppEvent::DockSearch(News::Account { account, picture }));
                 if let Some((seen, picture)) = scenery::look(seen.as_ref()) {
                     tx.send(AppEvent::DockSearch(News::Scenery { seen, picture }));
+                }
+                if com {
+                    unsafe { CoUninitialize() };
                 }
             });
         }
@@ -512,12 +516,17 @@ impl Launcher {
         self.hits = Default::default();
         // Large, and soon out of date.
         self.art = None;
+        self.media = None;
     }
 
-    /// It has been closed for a while. The icons stay: together they are small,
-    /// and reading them again is work.
+    /// Closed for a while. Keep the Home tiles warm but let go of the
+    /// potentially much larger sheets read while browsing All apps.
     pub fn slim(&mut self) {
-        self.search.rest_workers();
+        let new = self.new_entries();
+        self.search.rest_dock(self.pins.iter().chain(&self.dock).cloned().chain(new));
+        self.shades.retain(|of, _| self.search.wants_icon(of));
+        self.shades.shrink_to_fit();
+        self.prefetched = 0..0;
         self.grown = Vec::new();
         self.spots = HashMap::new();
     }
@@ -641,7 +650,7 @@ impl Launcher {
             other => {
                 let (apps, icon) = (matches!(other, News::Apps(_)), matches!(other, News::Icons(_)));
                 if let News::Icons(all) = &other {
-                    self.shades.extend(all.iter().filter_map(|i| Some((i.of.clone(), scenery::shade_of(&i.pixels)?))));
+                    self.shades.extend(all.iter().filter(|i| self.search.wants_icon(&i.of)).filter_map(|i| Some((i.of.clone(), scenery::shade_of(&i.pixels)?))));
                 }
                 let changed = self.with_search(dev, hwnd, |s, ctx| s.on_event(&AppEvent::DockSearch(other), ctx));
                 if apps {
@@ -661,6 +670,7 @@ impl Launcher {
     }
 
     fn sort_apps(&mut self) {
+        self.prefetched = 0..0;
         self.sections = apps::with_new(self.search.apps(), &self.new);
         (self.lines, self.lines_h) = apps::lines(&self.sections);
     }
@@ -1228,7 +1238,6 @@ impl Launcher {
             },
             StartAction::All => {
                 self.go(View::Apps);
-                self.read_all_icons();
                 Reply::done(true)
             }
             StartAction::Home => {
@@ -1269,13 +1278,22 @@ impl Launcher {
         }
     }
 
-    /// Every app's icon, from the top of the list on: they are there before
-    /// they are scrolled to.
-    fn read_all_icons(&mut self) {
-        let all: Vec<String> = self.sections.iter().flat_map(|s| &s.apps).filter_map(|i| self.search.apps().get(*i)).map(entry_of).collect();
-        for of in all {
-            self.search.picture(&of);
+    /// Visible tiles ask first in draw_app. Warm the next few lines only
+    /// when the visible range changes, including jumps via the letter rail.
+    fn prefetch_icons(&mut self, shown: std::ops::Range<usize>) {
+        if shown == self.prefetched {
+            return;
         }
+        for k in apps::nearby(&shown, self.lines.len()) {
+            if let Line::Apps { section, from } = self.lines[k].0 {
+                for &i in self.sections[section].apps[from..].iter().take(apps::ACROSS) {
+                    if let Some(app) = self.search.apps().get(i) {
+                        self.search.picture(&entry_of(app));
+                    }
+                }
+            }
+        }
+        self.prefetched = shown;
     }
 
     /// Scrolls "All apps" to heading `k`.

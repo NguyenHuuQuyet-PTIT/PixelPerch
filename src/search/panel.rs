@@ -46,6 +46,8 @@ const DOCK_ROW_ICON: f32 = 22.0;
 /// A sum's answer is what was looked for: it is written large.
 const ANSWER_TEXT: f32 = 18.0;
 const MOST_ICONS: usize = 300;
+/// Keep a small warm cache across openings without walking the keys.
+const WARM_ICONS: usize = 24;
 /// "All apps" on the dock shows every one.
 const DOCK_MOST_ICONS: usize = 1500;
 const DETAIL_W: f32 = 190.0;
@@ -346,9 +348,29 @@ impl SearchPanel {
 
     /// Drop the senders after the UI has cooled. The receivers finish any
     /// outstanding request off the UI thread. on_open recreates both workers.
-    pub(crate) fn rest_workers(&mut self) {
+    fn rest_workers(&mut self) {
         self.index = None;
         self.shell = None;
+    }
+
+    /// All apps can populate many 64 px icon sheets. Keep the entries that
+    /// Start and Search show immediately, including recent files.
+    pub(crate) fn rest_dock(&mut self, home: impl Iterator<Item = String>) {
+        self.rest_workers();
+        if self.icons_asked.len().max(self.icons.len()) <= WARM_ICONS {
+            return;
+        }
+        let keep: HashSet<_> = home.chain(self.recent().iter().filter_map(|f| icon_of(&f.target))).collect();
+        self.icons.retain(|of, _| keep.contains(of));
+        // Late answers must not recreate evicted sheets. Failed or unfinished
+        // lookups can be requested again on the next opening.
+        self.icons_asked.retain(|of| self.icons.contains_key(of));
+        self.icons.shrink_to_fit();
+        self.icons_asked.shrink_to_fit();
+    }
+
+    pub(crate) fn wants_icon(&self, of: &str) -> bool {
+        self.icons_asked.contains(of)
     }
 
     /// The dock's own Search, also behind its Start.
@@ -853,7 +875,7 @@ impl Panel for SearchPanel {
 
     fn on_rest(&mut self) {
         self.rest_workers();
-        if self.icons_asked.len() > 24 {
+        if self.icons_asked.len() > WARM_ICONS {
             self.icons = HashMap::new();
             self.icons_asked = HashSet::new();
         }
@@ -983,7 +1005,7 @@ impl Panel for SearchPanel {
             News::Names(_) | News::Added(_) | News::Account { .. } | News::Scenery { .. } => return false,
             News::Icons(all) => {
                 // An answer may arrive after the island discarded the cache.
-                let wanted: Vec<_> = all.iter().filter(|i| self.icons_asked.contains(&i.of)).collect();
+                let wanted: Vec<_> = all.iter().filter(|i| self.wants_icon(&i.of)).collect();
                 if wanted.is_empty() {
                     return false;
                 }
@@ -1001,6 +1023,26 @@ impl Panel for SearchPanel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dock_rest_releases_large_icon_sheets_and_rejects_late_answers() {
+        let _queue = crate::ui_thread().unwrap();
+        let dev = crate::render::device::RenderDevice::new().unwrap();
+        let mut s = SearchPanel::on_the_dock();
+        let px = [0, 0, 255, 255];
+        for i in 0..64 {
+            let name = format!("app{i}");
+            s.icons_asked.insert(name.clone());
+            s.icons.insert(name, crate::render::image::upload_pbgra(&dev, 1, 1, &px).unwrap().into());
+        }
+        s.icons_asked.insert("pending".into());
+        s.recent.add(&Found { name: "Sample".into(), detail: String::new(), target: Target::File("app3".into()) });
+        s.rest_dock(["app0".into(), "pending".into()].into_iter());
+        assert_eq!(s.icons.len(), 2);
+        assert!(s.picture("app0").is_some() && s.picture("app3").is_some());
+        assert!(!s.wants_icon("pending") && !s.wants_icon("app63"));
+        assert_eq!(s.recent().len(), 1);
+    }
 
     #[test]
     fn search_rest_releases_old_lookups_without_losing_recents() {

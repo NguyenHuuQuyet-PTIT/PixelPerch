@@ -1,9 +1,11 @@
-//! The native port sleeps until PixelPerch asks for fresh limits. No ongoing
-//! site polling. A retry alarm reconnects after an app upgrade or a late setup.
-import { host, ids, allowed, backgroundTab, collect, deliver, due, landing, showUsage, retireServices } from './sync.mjs';
+//! One browser alarm for due services. Independent, bounded recovery when
+//! the native port closes or a handshake fails. No polling between alarms.
+import { host, ids, allowed, automaticAt, backgroundTab, collect, deliver, due, landing, record, showUsage, retireServices } from './sync.mjs';
 import { usagePage } from './read.mjs';
 
 const retry = 'pixelperch-reconnect';
+const refresh = 'pixelperch-due';
+let retryAt = 0, misses = 0;
 const now = () => Math.floor(Date.now() / 1000);
 let port, connected = false, active = [], generation = 0, conflict = false, target = 'web';
 const jobs = new Map();
@@ -15,12 +17,59 @@ const deferred = new Set();
 let batch, popupUntil = 0, interruptedUntil = 0;
 // Serialize upgrade cleanup with popup changes and initial connection.
 // It never creates a tab or requests access to a site.
-let changes = retireServices(chrome).catch(() => {});
+let changes = retireServices(chrome).catch(() => {}).then(async () => {
+  // A suspended worker can also wake for unrelated extension events. Keep
+  // a missing host's retry budget in browser memory until this session ends.
+  const saved = (await chrome.storage.session?.get(retry))?.[retry];
+  if (!Number.isInteger(saved?.misses) || saved.misses < 1 || saved.misses > 6) return;
+  misses = saved.misses;
+  if (Number.isSafeInteger(saved.retryAt) && saved.retryAt > Date.now() && saved.retryAt <= Date.now() + 900000) {
+    retryAt = saved.retryAt;
+    await chrome.alarms.create(retry, { when: retryAt });
+  }
+});
 
 async function updateBadge() {
   const label = !active.length ? '' : connected ? String(active.length) : '!';
   await chrome.action.setBadgeBackgroundColor({ color: connected ? '#207664' : '#b54a24' });
   await chrome.action.setBadgeText({ text: label });
+}
+
+// Browser alarms survive a suspended worker. At most one can be armed for
+// readings. An alarm is only a wake-up signal: always re-check the current
+// service states in case another source has already requested the same job.
+function arm() {
+  const next = Math.min(...active.filter(id => !guided.has(id) && !jobs.has(id) && !running.has(id))
+    .map(id => automaticAt(recent.get(id), now())));
+  if (!connected || !Number.isFinite(next)) {
+    void chrome.alarms.clear(refresh);
+    return;
+  }
+  void chrome.alarms.create(refresh, { when: Math.max(Date.now() + 1000, Math.max(interruptedUntil, next) * 1000) });
+}
+
+async function automatic() {
+  if (!connected || interruptedUntil > now()) return arm();
+  const gen = generation;
+  // Chrome may restore the worker before the first normal window, or keep
+  // it running with no windows open. Wait for onCreated in this case.
+  const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
+  if (gen !== generation || !connected) return;
+  if (!win || win.incognito || !Number.isInteger(win.id)) return;
+  const at = now();
+  // Batch successes fetched serially on the previous pass instead of making
+  // four tabs a few seconds apart. Never preempt an imminent reset or retry.
+  const refreshBatch = active.some(id => {
+    const last = recent.get(id);
+    return last?.state === 'ok' && last.at + 600 <= at;
+  });
+  for (const id of active) {
+    const last = recent.get(id);
+    const adjacent = refreshBatch && last?.state === 'ok' && last.at + 600 <= at + 120 &&
+      (!last.reset || last.reset > at + 120);
+    if (automaticAt(last, at) <= at || adjacent) queue(id);
+  }
+  arm();
 }
 
 function queue(id, force = false) {
@@ -73,7 +122,9 @@ async function pump() {
       running.set(id, gen);
       try {
         await doJob(id, force, gen);
-      } catch { /* Local storage or Native Messaging may no longer be available. */ }
+      } catch {
+        if (connected && gen === generation) recent.set(id, record(recent.get(id), { state: 'error' }, now()));
+      }
       finally { running.delete(id); }
       if (batch.stopped && gen === generation) {
         // Do not respond to one tab takeover by creating three more tabs.
@@ -89,6 +140,7 @@ async function pump() {
     await batch.close();
     batch = undefined;
     if (jobs.size && connected) void pump();
+    arm();
   }
 }
 
@@ -122,7 +174,7 @@ async function doJob(id, force, gen) {
     if (!await sendIssue(id, outcome.state, current)) outcome.state = 'offline';
   }
   if (current()) {
-    const status = { at: now(), ...outcome };
+    const status = record(previous, outcome, now());
     recent.set(id, status);
     await chrome.storage.local.set({ [key]: status });
   }
@@ -142,12 +194,13 @@ async function guide(id, gen) {
       if (!current()) return;
     }
     deferred.delete(id);
-    const status = { at: now(), ...outcome };
+    const status = record(recent.get(id), outcome, now());
     recent.set(id, status);
     await chrome.storage.local.set({ ['status-' + id]: status });
   } finally {
     if (guided.get(id) === gen) guided.delete(id);
     resumeLanding(id);
+    arm();
   }
 }
 
@@ -159,9 +212,33 @@ function disconnect() {
   guided.clear();
   jobs.clear();
   connected = false;
+  void chrome.alarms.clear(refresh);
   const old = port;
   port = undefined;
-  old?.disconnect();
+  try { old?.disconnect(); } catch { /* Host already closed the pipe. */ }
+}
+
+function rearm(seconds) {
+  retryAt = Date.now() + seconds * 1000;
+  void chrome.alarms.create(retry, { when: retryAt });
+}
+
+function clearRetry() {
+  retryAt = 0;
+  misses = 0;
+  void chrome.storage.session?.remove(retry).catch(() => {});
+  return chrome.alarms.clear(retry);
+}
+
+function lost(local) {
+  if (port !== local) return;
+  disconnect();
+  void updateBadge();
+  // No website is opened until a successful handshake. Back off even if
+  // the native host is missing or another profile owns this destination.
+  misses = Math.min(misses + 1, 6);
+  rearm(Math.min(900, 30 * 2 ** (misses - 1)));
+  void chrome.storage.session?.set({ [retry]: { retryAt, misses } }).catch(() => {});
 }
 
 async function reconnect(initial = []) {
@@ -175,36 +252,43 @@ async function reconnect(initial = []) {
   active = [];
   for (const id of ids) if (enabled.includes(id) && await allowed(chrome, id)) active.push(id);
   if (!active.length) {
-    await chrome.alarms.clear(retry);
+    await clearRetry();
     await updateBadge();
     return;
   }
-  const local = chrome.runtime.connectNative(host);
+  let local;
+  try { local = chrome.runtime.connectNative(host); }
+  catch { lost(undefined); return; }
   port = local;
+  // Some misconfigured native hosts open a port without ever replying.
+  rearm(30);
   local.onDisconnect.addListener(() => {
     void chrome.runtime.lastError;
-    if (port !== local) return;
-    disconnect();
-    void updateBadge();
-    // No site is visited during retries. The process sleeps between attempts.
-    void chrome.alarms.create(retry, { delayInMinutes: 2 });
+    lost(local);
   });
   local.onMessage.addListener(message => {
     if (port !== local) return;
-    if (message?.ready === false) conflict = true;
+    if (message?.ready === false) {
+      conflict = true;
+      return lost(local);
+    }
     if (message?.ready === true && !connected) {
       connected = true;
-      void chrome.alarms.clear(retry);
+      void clearRetry();
       void updateBadge();
       for (const id of initial) queue(id, true);
       if (popupUntil > now()) for (const id of active) queue(id);
       popupUntil = 0;
+      void automatic();
     } else if (connected && active.includes(message?.provider)) {
       if (message.show === true) void guide(message.provider, generation).catch(() => {});
-      else queue(message.provider, message.force === true);
+      else if (message.force === true || recent.get(message.provider)?.state !== 'login') {
+        queue(message.provider, message.force === true);
+      }
     }
   });
-  local.postMessage({ watch: active, target, interactive: true });
+  try { local.postMessage({ watch: active, target, interactive: true }); }
+  catch { lost(local); }
 }
 
 function change(operation) {
@@ -273,9 +357,27 @@ chrome.permissions.onRemoved.addListener(() => {
   });
 });
 chrome.alarms.onAlarm.addListener(alarm => {
-  if (alarm.name === retry && !port) void change(() => reconnect());
+  if (alarm.name === refresh) void change(automatic);
+  if (alarm.name === retry) void change(async () => {
+    if (!retryAt || Date.now() < retryAt || connected) return;
+    if (port) lost(port);
+    else await reconnect();
+  });
 });
-const wake = () => { if (!port) void change(() => port ? undefined : reconnect()); };
+chrome.windows.onCreated?.addListener(win => {
+  if (win.incognito || win.type !== 'normal') return;
+  void change(() => connected ? automatic() : port || retryAt > Date.now() ? undefined : reconnect());
+});
+chrome.permissions.onAdded?.addListener(() => {
+  // Granting access in browser settings is separate from choosing a service.
+  void change(async () => {
+    const { enabled = [] } = await chrome.storage.local.get('enabled');
+    for (const id of ids) {
+      if (enabled.includes(id) && !active.includes(id) && await allowed(chrome, id)) return reconnect();
+    }
+  });
+});
+const wake = () => { if (!port) void change(() => port || retryAt > Date.now() ? undefined : reconnect()); };
 chrome.runtime.onStartup.addListener(wake);
 chrome.runtime.onInstalled.addListener(wake);
 wake();

@@ -60,6 +60,30 @@ export function landing(address) {
   if (origin === 'https://gemini.google.com' && /^\/(?:u\/\d+\/)?$/.test(pathname)) return 'gemini';
 }
 
+const backoff = [60, 300, 900];
+const temporary = status => ['error', 'offline', 'paused', 'unreadable'].includes(status?.state);
+
+// Persist only the state and a small failure count. After three unattended
+// retries, wait for a user action or a return to the service in this profile.
+export function record(previous, outcome, at) {
+  if (!temporary(outcome)) return { at, ...outcome };
+  const last = temporary(previous) && Number.isInteger(previous.failures) ? previous.failures : 0;
+  return { at, ...outcome, failures: Math.min(backoff.length + 1, Math.max(last, 0) + 1) };
+}
+
+// Absolute seconds. Keep success snapshots inside the desktop's 15 minute
+// freshness window. Never turn an already elapsed reset into a tight loop.
+export function automaticAt(previous, now) {
+  if (!Number.isSafeInteger(previous?.at) || previous.at > now) return now;
+  if (previous.state === 'ok') {
+    const reset = Number.isSafeInteger(previous.reset) && previous.reset > previous.at ? previous.reset : Infinity;
+    return Math.min(previous.at + 600, reset);
+  }
+  if (!temporary(previous)) return Infinity;
+  const wait = backoff[(previous.failures || 1) - 1];
+  return wait ? previous.at + wait : Infinity;
+}
+
 // Throttle the full page loads, even across worker restarts. Never advance a
 // reading's time on a cache hit. The desktop hides expired readings separately.
 export function due(previous, force, now) {
@@ -74,7 +98,7 @@ export function due(previous, force, now) {
   // An upgrade wall will not produce a limit by refreshing it repeatedly.
   // Retry on a manual request or a return to the actual usage page instead.
   if (previous.state === 'plan') return false;
-  if (['error', 'offline', 'paused'].includes(previous.state)) return elapsed >= 60;
+  if (temporary(previous)) return automaticAt(previous, now) <= now;
   if (previous.state === 'login') return elapsed >= 900;
   return elapsed >= 300;
 }
