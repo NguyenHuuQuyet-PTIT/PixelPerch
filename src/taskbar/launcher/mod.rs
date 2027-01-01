@@ -517,6 +517,7 @@ impl Launcher {
     /// It has been closed for a while. The icons stay: together they are small,
     /// and reading them again is work.
     pub fn slim(&mut self) {
+        self.search.rest_workers();
         self.grown = Vec::new();
         self.spots = HashMap::new();
     }

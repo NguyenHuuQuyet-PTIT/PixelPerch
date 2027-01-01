@@ -344,6 +344,13 @@ impl SearchPanel {
         Self { field: Field::with_room(MOST_TYPED), ..Self::default() }
     }
 
+    /// Drop the senders after the UI has cooled. The receivers finish any
+    /// outstanding request off the UI thread. on_open recreates both workers.
+    pub(crate) fn rest_workers(&mut self) {
+        self.index = None;
+        self.shell = None;
+    }
+
     /// The dock's own Search, also behind its Start.
     pub fn on_the_dock() -> Self {
         Self { place: Place::Dock, ..Self::new() }
@@ -845,6 +852,7 @@ impl Panel for SearchPanel {
     }
 
     fn on_rest(&mut self) {
+        self.rest_workers();
         if self.icons_asked.len() > 24 {
             self.icons = HashMap::new();
             self.icons_asked = HashSet::new();

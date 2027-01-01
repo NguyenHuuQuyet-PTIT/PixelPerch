@@ -569,6 +569,14 @@ pub fn on_displays_changed() {
     run(Deferred::Displays);
 }
 
+/// Don't cool the process while interacting with the dock or a flyout.
+pub(crate) fn idle() -> bool {
+    !BUSY.get() && HOST.with_borrow(|host| host.as_ref().is_none_or(|h| {
+        h.launcher_hwnd().is_none() && h.flyout.is_none() && h.peek.is_none()
+            && h.press.is_none() && h.hover.is_none() && h.dragged_on.is_none()
+    }))
+}
+
 /// Takes the bars down and gives Windows' taskbar back.
 pub fn shutdown() {
     run(Deferred::Shutdown);
@@ -1279,6 +1287,7 @@ impl Host {
             self.cfg.windows_pins = Some(windows);
         }
         self.tasks.set_pins(entries.iter().map(|e| known.keys(e)).collect());
+        self.icons.prune(self.tasks.groups());
         log::debug(&format!("taskbar: pins took {} ms", started.elapsed().as_millis()));
     }
 
@@ -1379,7 +1388,15 @@ impl Host {
     /// alone changes nothing on the dock).
     fn update_tasks(&mut self, f: impl FnOnce(&mut TaskList) -> bool) {
         let (groups, active) = (self.tasks.groups().to_vec(), self.tasks.active());
-        if f(&mut self.tasks) && (self.tasks.groups() != groups.as_slice() || self.tasks.active() != active) {
+        if !f(&mut self.tasks) {
+            return;
+        }
+        let changed = self.tasks.groups() != groups.as_slice();
+        // A repaint or a focus change alone never retires an icon.
+        if changed {
+            self.icons.prune(self.tasks.groups());
+        }
+        if changed || self.tasks.active() != active {
             log::debug(&format!("taskbar: {} buttons", self.tasks.groups().len()));
             self.redraw_all();
             self.refresh_flyout();

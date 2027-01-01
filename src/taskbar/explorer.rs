@@ -12,7 +12,7 @@ use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::Shell::{ABM_GETSTATE, ABM_GETTASKBARPOS, ABM_SETSTATE, ABS_AUTOHIDE, APPBARDATA, SHAppBarMessage};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EVENT_OBJECT_SHOW, FindWindowExW, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, OBJID_WINDOW, SW_HIDE, SW_SHOWNA, ShowWindow,
+    EVENT_OBJECT_SHOW, FindWindowExW, GetShellWindow, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, OBJID_WINDOW, SW_HIDE, SW_SHOWNA, ShowWindow,
     WINEVENT_OUTOFCONTEXT,
 };
 use windows::core::{PCWSTR, w};
@@ -80,13 +80,20 @@ fn windows_of_class(class: PCWSTR) -> Vec<HWND> {
     let mut out = Vec::new();
     let mut after: Option<HWND> = None;
     unsafe {
+        // A second dock or helper can also own a Shell_TrayWnd. Prefer
+        // the desktop shell's PID. During shell startup retain the fallback.
+        let mut shell = 0;
+        let desktop = GetShellWindow();
+        if !desktop.is_invalid() {
+            GetWindowThreadProcessId(desktop, Some(&mut shell));
+        }
         while let Ok(h) = FindWindowExW(None, after, class, None) {
             if h.is_invalid() {
                 break;
             }
             let mut pid = 0u32;
             GetWindowThreadProcessId(h, Some(&mut pid));
-            if pid != me {
+            if pid != 0 && pid != me && (shell == 0 || pid == shell) {
                 out.push(h);
             }
             after = Some(h);

@@ -332,6 +332,14 @@ fn refresh(weak: &Weak<Shared>) {
         pick_session(&states, current_id.as_deref()).map(|i| if !states[i].playing && current.is_some() { current.unwrap_or(i) } else { i })
     });
 
+    if st.sessions.is_empty() {
+        // The panel owns the last displayed image. There is no longer a
+        // session that could supply a late thumbnail for this track.
+        st.art = None;
+        st.art_before = None;
+        st.art_key = None;
+        st.art_tries = 0;
+    }
     let built = pick.and_then(|i| snapshot(&mut st, i));
     if let Ok(mut shown) = shared.shown.lock() {
         *shown = match (&built, pick) {
@@ -461,9 +469,15 @@ fn snapshot(st: &mut State, i: usize) -> Option<(MediaSnapshot, i64)> {
     // it is read again until the last late look.
     if st.art_tries <= ART_RETRIES {
         let settled = st.art_tries == ART_RETRIES && !st.art_pending;
-        let read = read_thumbnail(&props).map(Arc::new);
+        let read = read_thumbnail(&props).map(|bytes| {
+            // The panel recognizes a previously decoded picture by Arc identity.
+            st.art.as_ref().filter(|a| a.as_slice() == bytes).cloned().unwrap_or_else(|| Arc::new(bytes))
+        });
         st.art = choose_art(read, st.art.take(), st.art_before.as_ref(), settled);
         if settled {
+            if st.art.is_some() {
+                st.art_before = None;
+            }
             st.art_tries += 1;
         }
     }

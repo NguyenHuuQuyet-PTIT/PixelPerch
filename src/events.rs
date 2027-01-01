@@ -114,6 +114,8 @@ pub enum AppEvent {
     Controls(crate::controls::service::ControlsState),
     /// A command picked from the dock's own menu (as from the tray icon's).
     Run(crate::window::tray::TrayCommand),
+    /// Settings, Start or Search closed. Schedule cleanup after the UI settles.
+    AuxiliaryClosed,
     /// The dock's battery was clicked: open the notch's Quick Controls.
     OpenControls,
     /// Found by the Search tab's background threads.

@@ -383,6 +383,10 @@ impl Panel for WallPanel {
         self.look(ctx);
     }
 
+    fn on_rest(&mut self) {
+        *super::PREVIEW.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+
     fn on_close(&mut self, _ctx: &mut Ctx) {
         // The pictures are read again when next opened.
         self.open.store(false, Ordering::Relaxed);

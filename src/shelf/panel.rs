@@ -63,6 +63,7 @@ pub struct ShelfPanel {
     /// Where they are kept, once read.
     file: Option<PathBuf>,
     pictures: HashMap<String, ID2D1Bitmap1>,
+    resting: bool,
     gone: HashSet<String>,
     /// Files are over the island (and can be converted).
     dragged: Option<bool>,
@@ -293,8 +294,15 @@ impl Panel for ShelfPanel {
     }
 
     fn on_open(&mut self, ctx: &mut Ctx) {
+        self.resting = false;
         self.load(data_dir().join("shelf.json"));
         self.look(Duration::ZERO, ctx.tx);
+    }
+
+    fn on_rest(&mut self) {
+        // Keep the first page warm. look() requests only missing images.
+        self.resting = true;
+        self.pictures.retain(|p, _| self.items.iter().take(16).any(|i| i.path == *p));
     }
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
@@ -368,6 +376,7 @@ impl Panel for ShelfPanel {
                 let items = without_moved(&self.items, looked);
                 self.set(items);
             }
+            News::Picture { of, .. } if self.resting || !self.items.iter().any(|i| i.path == *of) => return false,
             News::Picture { of, size, pixels } => match upload_pbgra(ctx.dev, size.0, size.1, pixels) {
                 Ok(b) => {
                     self.pictures.insert(of.clone(), b);

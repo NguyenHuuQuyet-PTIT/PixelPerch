@@ -554,7 +554,10 @@ impl Panel for TimePanel {
             }
             News::Icons(icons) => {
                 for Icon { name, size, pixels } in icons {
-                    self.icons.insert(name.clone(), upload_pbgra(ctx.dev, size.0, size.1, pixels).ok());
+                    // A read started before the tab closed may be late.
+                    if let Some(slot) = self.icons.get_mut(name) {
+                        *slot = upload_pbgra(ctx.dev, size.0, size.1, pixels).ok();
+                    }
                 }
             }
         }

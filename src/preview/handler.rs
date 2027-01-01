@@ -334,6 +334,9 @@ mod tests {
     }
 
     fn save_bmp(path: &Path, w: i32, h: i32, bgra: &[u8]) {
+        if std::env::var_os("NP_NO_SHOTS").is_some() {
+            return;
+        }
         let mut f = Vec::with_capacity(54 + bgra.len());
         f.extend(b"BM");
         f.extend(((54 + bgra.len()) as u32).to_le_bytes());

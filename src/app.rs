@@ -178,6 +178,8 @@ pub struct App {
     solid_now: bool,
     text: TextCache,
     rests_left: u32,
+    compact_surface: bool,
+    last_cooldown: Option<std::time::Instant>,
     monitor: MonitorInfo,
     monitor_count: usize,
     size: SizeClass,
@@ -287,6 +289,23 @@ fn shape_of(island: &crate::config::IslandCfg, size: SizeClass, scale: f32) -> (
     let hang = island.shape == crate::config::Shape::Hanging || size == SizeClass::Slim;
     let edge = hang.then_some(crate::render::shoulder::Edge::Top);
     (corner_radius(island, size, scale), edge, crate::layout::shoulder_dip(island, size) * scale)
+}
+
+fn can_cool(since: Option<std::time::Duration>) -> bool {
+    since.is_none_or(|elapsed| elapsed >= std::time::Duration::from_secs(60))
+}
+
+fn content_extent(cfg: &crate::config::IslandCfg, scale: f32, compact: bool) -> (f32, f32) {
+    let mut extent = (0.0_f32, 0.0_f32);
+    for size in SizeClass::ALL {
+        if compact && size == SizeClass::Expanded {
+            continue;
+        }
+        let (w, h) = island_size_dip(cfg, size);
+        extent.0 = extent.0.max((w * scale).ceil());
+        extent.1 = extent.1.max((h * scale).ceil());
+    }
+    extent
 }
 
 /// Whether the island brings its window in front of other topmost windows
@@ -688,6 +707,8 @@ impl App {
             solid_now: false,
             text: TextCache::default(),
             rests_left: 0,
+            compact_surface: true,
+            last_cooldown: None,
             monitor,
             monitor_count: monitors::enumerate().len(),
             size: SizeClass::Collapsed,
@@ -1163,11 +1184,18 @@ impl App {
         }
     }
 
-    /// The content surface is always expanded-size; the island clip reveals part of it.
+    /// Allocate at the monitor's native scale. The small surface covers every
+    /// non-expanded state, so popups and music never resize mid-transition.
     fn resize_content(&mut self) -> Result<()> {
-        let (w, h) = island_size_dip(&self.cfg.current.island, SizeClass::Expanded);
-        let s = self.monitor.scale;
-        self.visual.resize_content(&self.dev, (w * s).ceil(), (h * s).ceil())
+        let compact = self.size != SizeClass::Expanded && !self.shrinking;
+        self.set_surface_size(compact)
+    }
+
+    fn set_surface_size(&mut self, compact: bool) -> Result<()> {
+        let (w, h) = content_extent(&self.cfg.current.island, self.monitor.scale, compact);
+        self.visual.resize_content(&self.dev, w, h)?;
+        self.compact_surface = compact;
+        Ok(())
     }
 
     /// Moves/resizes the island to `size` on the current monitor.
@@ -1636,6 +1664,11 @@ impl App {
         if !allows_island_action(self.paused, self.presence) || self.size == SizeClass::Expanded {
             return;
         }
+        // Keep the full surface through the entire opening and closing spring.
+        if self.compact_surface && let Err(e) = self.set_surface_size(false) {
+            log::debug(&format!("grow island surface: {e}"));
+            return;
+        }
         // Reminders behind the one showing come once it is closed again.
         self.waiting.extend(self.popups.clear());
         unsafe {
@@ -1707,10 +1740,14 @@ impl App {
         unsafe {
             let _ = KillTimer(Some(self.hwnd()), TIMER_REST);
         }
-        if self.size == SizeClass::Expanded || self.rests_left == 0 {
+        if self.size == SizeClass::Expanded || self.rests_left == 0 || crate::settings::window::is_open() {
             return;
         }
+        let quiet = !self.shrinking && self.shape_animations == 0 && !self.size.is_popup();
         if self.rests_left == RESTS {
+            if quiet && !self.compact_surface && self.set_surface_size(true).is_ok() {
+                self.redraw();
+            }
             self.text.rest();
             crate::ui::app_icons::rest();
             for panel in &mut self.panels {
@@ -1723,6 +1760,16 @@ impl App {
             unsafe {
                 SetTimer(Some(self.hwnd()), TIMER_REST, NEXT_REST_MS, None);
             }
+        } else if quiet && can_cool(self.last_cooldown.map(|t| t.elapsed()))
+            && !self.is_live() && !self.cursor_inside() && taskbar::idle()
+            && !taskbar::winwatch::foreground().is_some_and(taskbar::winwatch::is_this_program)
+        {
+            // Once after the backing stores and caches have been released.
+            // No hard limit, extra polling or background worker. Windows
+            // brings active pages back as needed.
+            use windows::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
+            self.last_cooldown = Some(std::time::Instant::now());
+            let _ = unsafe { SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX) };
         }
     }
 
@@ -1927,6 +1974,7 @@ impl App {
                 }
             }
             AppEvent::Run(cmd) => self.run_tray(cmd),
+            AppEvent::AuxiliaryClosed => self.rest_later(),
             AppEvent::OpenControls => self.open_controls(),
             AppEvent::CloseIsland => self.collapse(),
             AppEvent::Tool(n) => {
@@ -2351,9 +2399,7 @@ impl App {
     }
 
     fn open_settings(&self) {
-        crate::settings::window::open(&self.dev);
-        // For the card of the theme made from it.
-        crate::wallpaper::colours::look(false, self.tx.clone());
+        crate::settings::window::open(&self.dev, &self.tx);
     }
 
     fn run_tray(&mut self, cmd: TrayCommand) {
@@ -3531,6 +3577,28 @@ mod tests {
         assert_eq!(live_middle(SizeClass::Music, false), LiveMiddle::Title);
         assert_eq!(live_middle(SizeClass::Collapsed, true), LiveMiddle::Clock);
         assert_eq!(live_middle(SizeClass::Collapsed, false), LiveMiddle::Empty);
+    }
+
+    #[test]
+    fn idle_release_is_not_repeated_on_every_collapse() {
+        assert!(can_cool(None));
+        assert!(!can_cool(Some(std::time::Duration::from_secs(59))));
+        assert!(can_cool(Some(std::time::Duration::from_secs(60))));
+    }
+
+    #[test]
+    fn compact_surface_fits_all_closed_states_at_native_scale() {
+        let cfg = crate::config::IslandCfg::default();
+        for scale in [1.0, 1.25, 1.5, 1.75, 2.0, 3.0] {
+            let small = content_extent(&cfg, scale, true);
+            let full = content_extent(&cfg, scale, false);
+            assert!(small.0 * small.1 < full.0 * full.1);
+            for size in SizeClass::ALL {
+                let (w, h) = island_size_dip(&cfg, size);
+                let surface = if size == SizeClass::Expanded { full } else { small };
+                assert!(surface.0 >= w * scale && surface.1 >= h * scale);
+            }
+        }
     }
 
     #[test]

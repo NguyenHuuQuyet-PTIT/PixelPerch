@@ -4,6 +4,38 @@ What changed in each version of PixelPerch, newest first: the notes of each rele
 
 The setup and portable links in every entry download the [latest PixelPerch AI release](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest). Notes through 1.4.2 describe the [original PixelPerch project](https://github.com/Rover1218/PixelPerch).
 
+# 1.11.3 (2027-01-01)
+
+**PixelPerch AI 1.11.3** giảm bộ nhớ khi Island thu gọn, dọn dữ liệu sau khi đóng cửa sổ và sửa cách nhận diện thanh tác vụ Windows.
+
+## Which file do I need?
+
+| Máy Windows | Bản cài đặt | Bản chạy trực tiếp |
+|---|---|---|
+| Intel hoặc AMD x64 | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) |
+| ARM64, gồm Snapdragon | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip) |
+
+- Windows 10 phiên bản 2004 trở lên hoặc Windows 11. Nếu dùng bản ZIP, giải nén toàn bộ vào thư mục mới rồi chạy `pixelperch.exe`.
+- Thoát bản gốc trước khi mở PixelPerch AI. Trình cài tạo thư mục và lối tắt riêng. Hai bản dùng chung cơ chế nhận thông báo của Windows. Nếu bản gốc đang giữ quyền này, bản AI sẽ giữ nguyên đăng ký của bản gốc.
+- Các tệp `update.json` và `update-arm64.json` dành cho trình cập nhật. Bản fork dùng khóa ký cập nhật riêng. Các tệp EXE chưa được ký Authenticode.
+
+## Bộ nhớ và giao diện
+
+- Island dùng vùng vẽ nhỏ hơn khi thu gọn. Khi mở, ứng dụng cấp lại vùng vẽ đầy đủ theo tỉ lệ của màn hình. Giữ nguyên độ phân giải, hiệu ứng, 110 chủ đề và nhịp lấy mẫu của Quản lý tác vụ.
+- Cài đặt dùng vùng vẽ riêng. Màu của hình nền được đọc khi vào bộ chủ đề hoặc khi dùng chủ đề Hình nền. Chuyển tab nhanh có thể dùng lại ảnh xem trước hợp lệ.
+- Sau khi đóng Tìm kiếm hoặc Start, ứng dụng trả lại kết nối với chỉ mục Windows và dừng các luồng tìm kiếm khi chúng làm xong. Ảnh bìa trùng được dùng lại. Kệ tệp, biểu tượng trên thanh tác vụ và Thời gian sử dụng giữ ít ảnh cũ hơn.
+- Ứng dụng dùng Segment Heap của Windows. Sau một khoảng nghỉ, PixelPerch có thể yêu cầu Windows thu hồi các trang nhớ của tiến trình chính, tối đa một lần mỗi phút. Bộ nhớ có thể tăng trở lại khi dùng. Lần mở đầu tiên sau khi nghỉ có thể cần nạp lại một số trang. Không đặt trần RAM cố định.
+
+## Thanh tác vụ và nâng cấp
+
+- Nhận diện cửa sổ thuộc Explorer khi có thêm thanh thay thế. Cập nhật biểu tượng Thùng rác sau khi di chuyển tệp thành công. Vẫn giữ tiến trình bảo vệ để khôi phục thanh tác vụ Windows khi cần.
+- Giữ nguyên App và Web cho GPT · Codex, Claude, Antigravity và Gemini Apps với tiện ích 1.7.1. Chọn **Cài đặt → Dữ liệu và thông tin ứng dụng → Kiểm tra cập nhật** để nâng cấp tại chỗ và giữ lại cấu hình.
+- Hạn chế đã biết từ phiên bản trước. Chuyển PDF sang DOCX bằng Microsoft Word có thể bị kẹt trên một số máy. Hãy giữ bản gốc của tài liệu.
+
+## English
+
+The collapsed island uses a smaller drawing surface and expands at native resolution. PixelPerch releases unused search connections, old images and idle memory after the interface closes. Windows can bring pages back on demand. The first interaction after a long pause may take extra time. This update also improves Explorer taskbar detection and Recycle Bin refresh. The previous issue with PDF import through Microsoft Word remains under investigation.
+
 # 1.11.2 (2027-01-01)
 
 **PixelPerch AI 1.11.2** sửa lỗi biểu đồ hiệu năng bị đứng khi bạn tìm ứng dụng hoặc đổi cách sắp xếp. Dữ liệu được lấy mỗi giây trong lúc mở bảng.

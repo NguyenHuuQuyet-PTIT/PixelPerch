@@ -672,12 +672,13 @@ impl IslandVisual {
 
     /// Resizes the content drawing surface (physical pixels) and the visual showing it.
     pub fn resize_content(&mut self, dev: &RenderDevice, w: f32, h: f32) -> Result<()> {
-        self.surface = dev.create_surface(w, h)?;
-        let brush = self.dev_compositor.CreateSurfaceBrushWithSurface(&self.surface)?;
+        let surface = dev.create_surface(w, h)?;
+        let brush = self.dev_compositor.CreateSurfaceBrushWithSurface(&surface)?;
         brush.SetStretch(CompositionStretch::None)?;
         brush.SetHorizontalAlignmentRatio(0.0)?;
         brush.SetVerticalAlignmentRatio(0.0)?;
         self.content.SetBrush(&brush)?;
+        self.surface = surface;
         self.content.SetSize(Vector2 { x: w, y: h })
     }
 

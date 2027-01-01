@@ -24,6 +24,62 @@ use crate::render::image::{decode_pixels, save_cut};
 use desk::Slot;
 use sources::{Picture, SECTIONS, Section, THUMB};
 
+/// A full-size wallpaper can be expensive to decode. Only retain its small
+/// preview while the island is in use. Never keep the source image here.
+struct OwnPreview {
+    path: PathBuf,
+    modified: std::time::SystemTime,
+    bytes: u64,
+    pixels: Pixels,
+}
+
+impl OwnPreview {
+    fn matches(&self, path: &Path, modified: std::time::SystemTime, bytes: u64) -> bool {
+        self.path == path && self.modified == modified && self.bytes == bytes
+    }
+}
+
+static PREVIEW: Mutex<Option<OwnPreview>> = Mutex::new(None);
+// Serialize decoders across quick tab changes. The UI never locks this mutex.
+static READING: Mutex<()> = Mutex::new(());
+
+fn own_preview(tx: &EventSender, path: &Path, open: &AtomicBool) {
+    let _reading = READING.lock().unwrap_or_else(|e| e.into_inner());
+    if !open.load(Ordering::Relaxed) {
+        return;
+    }
+    let stamp = std::fs::metadata(path).ok().and_then(|m| Some((m.modified().ok()?, m.len())));
+    if let Some((modified, bytes)) = stamp {
+        let cache = PREVIEW.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(saved) = cache.as_ref().filter(|p| p.matches(path, modified, bytes)) {
+            let Pixels { w, h, px } = &saved.pixels;
+            send(tx, News::Thumb(Pick::Yours, Pixels { w: *w, h: *h, px: px.clone() }));
+            return;
+        }
+    }
+    let Some((w, h, px)) = std::fs::read(path).ok().and_then(|b| decode_pixels(&b, THUMB.0).ok()) else { return };
+    if let Some((modified, bytes)) = stamp {
+        let mut cache = PREVIEW.lock().unwrap_or_else(|e| e.into_inner());
+        if !open.load(Ordering::Relaxed) {
+            return;
+        }
+        *cache = Some(OwnPreview { path: path.to_owned(), modified, bytes, pixels: Pixels { w, h, px: px.clone() } });
+    }
+    if open.load(Ordering::Relaxed) {
+        send(tx, News::Thumb(Pick::Yours, Pixels { w, h, px }));
+    }
+}
+
+#[test]
+fn preview_reuse_requires_the_same_file_and_revision() {
+    let at = std::time::SystemTime::UNIX_EPOCH;
+    let p = OwnPreview { path: "a".into(), modified: at, bytes: 15, pixels: Pixels { w: 1, h: 1, px: vec![0; 4] } };
+    assert!(p.matches(Path::new("a"), at, 15));
+    assert!(!p.matches(Path::new("b"), at, 15));
+    assert!(!p.matches(Path::new("a"), at + Duration::from_secs(1), 15));
+    assert!(!p.matches(Path::new("a"), at, 16));
+}
+
 /// One job at a time changes the desktop or deletes files.
 static JOB: Mutex<()> = Mutex::new(());
 
@@ -311,7 +367,7 @@ pub fn look(tx: EventSender, section: Section, refresh: bool, open: Arc<AtomicBo
         };
         send(&tx, News::Current(now));
         if let Some(path) = own.filter(|_| open.load(Ordering::Relaxed)) {
-            send_thumb(&tx, Pick::Yours, &path);
+            own_preview(&tx, &path, &open);
         }
         for p in known.pictures.iter().take_while(|_| open.load(Ordering::Relaxed)) {
             send_thumb(&tx, Pick::Picture(p.id.clone()), &small_file(&p.id));

@@ -70,9 +70,7 @@ impl Shell {
 }
 
 fn run(asked: &Receiver<Ask>, tx: &EventSender, tell: Tell) {
-    unsafe {
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-    }
+    let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
     let mut next = None;
     while let Some(ask) = next.take().or_else(|| asked.recv().ok()) {
         match ask {
@@ -105,6 +103,9 @@ fn run(asked: &Receiver<Ask>, tx: &EventSender, tell: Tell) {
                 }
             }
         }
+    }
+    if com {
+        unsafe { windows::Win32::System::Com::CoUninitialize() };
     }
 }
 

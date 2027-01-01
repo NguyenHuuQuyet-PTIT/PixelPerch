@@ -118,7 +118,17 @@ fn recycle_now(files: &[String]) -> Result<()> {
             let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(f.as_str()), None)?;
             op.DeleteItem(&item, None)?;
         }
-        op.PerformOperations()
+        op.PerformOperations()?;
+        // Explorer can omit the virtual folder notification, especially if
+        // the bin was already full. Publish one update for the whole batch.
+        if op.GetAnyOperationsAborted().is_ok_and(|aborted| !aborted.as_bool())
+            && let Ok(pidl) = SHGetKnownFolderIDList(&FOLDERID_RecycleBinFolder, 0, None)
+        {
+            use windows::Win32::UI::Shell::{SHCNF_IDLIST, SHChangeNotify};
+            SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_IDLIST, Some(pidl.cast()), None);
+            ILFree(Some(pidl));
+        }
+        Ok(())
     }
 }
 

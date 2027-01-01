@@ -1,4 +1,4 @@
-# Hạn mức AI trong PixelPerch 1.11.2
+# Hạn mức AI trong PixelPerch 1.11.3
 
 Chọn **AI → Hạn mức AI → Cả hai** để so sánh số còn lại của kỳ 5 giờ và kỳ 7 ngày. Ảnh trong hướng dẫn dùng dữ liệu minh họa.
 

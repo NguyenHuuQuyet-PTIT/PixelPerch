@@ -331,6 +331,7 @@ impl Host {
             l.closed(&self.dev, hwnd);
             self.rests_left = RESTS;
             self.rest_in(REST_AFTER_MS);
+            self.tx.send(crate::events::AppEvent::AuxiliaryClosed);
         }
     }
 

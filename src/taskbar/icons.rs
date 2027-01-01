@@ -448,8 +448,24 @@ fn pixels_of(src: &IWICBitmapSource) -> Result<(u32, u32, Vec<u8>)> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn inactive_icons_and_their_retries_are_evicted_together() {
+        let mut cache = IconCache::default();
+        for k in ["pinned", "zoom:pinned", "recycle bin", "zoom:recycle bin", "gone", "zoom:gone"] {
+            cache.map.insert((k.into(), 48), (Vec::new(), None));
+            cache.waiting.insert((k.into(), 48), (Instant::now(), 1));
+        }
+        cache.retain_groups(["pinned"].into_iter());
+        assert_eq!(cache.map.len(), 4);
+        assert_eq!(cache.waiting.len(), 4);
+        assert!(cache.waiting.keys().all(|(k, _)| !k.ends_with("gone")));
+    }
+
     /// A 32-bit top-down BMP of premultiplied BGRA pixels, to look at.
     fn save_bmp(path: &std::path::Path, w: u32, h: u32, px: &[u8]) {
+        if std::env::var_os("NP_NO_SHOTS").is_some() {
+            return;
+        }
         let mut f = Vec::new();
         let size = 54 + px.len() as u32;
         f.extend(b"BM");
@@ -714,6 +730,23 @@ pub struct IconCache {
 }
 
 impl IconCache {
+    /// Bound the cost of icons left over from apps that have exited. Keep
+    /// both sizes for every live or pinned group, including on other screens.
+    pub(super) fn prune(&mut self, groups: &[super::tasks::Group]) {
+        let limit = groups.len().saturating_add(1).saturating_mul(2).saturating_add(24);
+        if self.map.len() > limit {
+            self.retain_groups(groups.iter().map(|g| g.key.as_str()));
+        }
+    }
+
+    fn retain_groups<'a>(&mut self, keys: impl Iterator<Item = &'a str>) {
+        let live: std::collections::HashSet<_> = keys.chain(["recycle bin"]).collect();
+        self.map.retain(|(key, _), _| {
+            live.contains(key.as_str()) || key.strip_prefix("zoom:").is_some_and(|k| live.contains(k))
+        });
+        self.waiting.retain(|key, _| self.map.contains_key(key));
+    }
+
     /// The icon for `key`, from the first of `sources` that has one.
     pub fn get(&mut self, dev: &RenderDevice, key: &str, sources: &[String], px: i32) -> Option<ID2D1Bitmap1> {
         let k = (key.to_string(), px);

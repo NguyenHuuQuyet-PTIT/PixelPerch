@@ -197,9 +197,7 @@ impl Files {
 }
 
 fn run(asked: &Receiver<(u64, String)>, tx: &EventSender, tell: Tell) {
-    unsafe {
-        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-    }
+    let com = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();
     let mut index: Option<Index> = None;
     while let Ok(first) = asked.recv() {
         let (number, query) = asked.try_iter().last().unwrap_or(first);
@@ -209,6 +207,10 @@ fn run(asked: &Receiver<(u64, String)>, tx: &EventSender, tell: Tell) {
             (None, Some(sql)) => look(&mut index, &sql).inspect_err(|e| log::debug(&format!("file search failed: {e}"))).ok(),
         };
         tx.send(tell(News::Files { asked: number, paths }));
+    }
+    drop(index);
+    if com {
+        unsafe { windows::Win32::System::Com::CoUninitialize() };
     }
 }
 

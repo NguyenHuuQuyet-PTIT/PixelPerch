@@ -226,25 +226,51 @@ mod tests {
         assert_eq!(end_step(&c, EndEvent::Force, 0), c);
     }
 
-    /// Real processes: a polite close ends Notepad (no unsaved text), and a
-    /// windowless process needs (and gets) a force end. Run with --ignored.
+    /// A disposable child owns a real window. Avoid Notepad, which can
+    /// hand off to an existing user process. Run with --ignored.
     #[test]
     #[ignore]
     fn live_polite_and_forced_end() {
+        use std::os::windows::process::CommandExt;
         use std::process::Command;
-        use std::time::Duration;
+        use std::time::{Duration, Instant};
+        use windows::Win32::System::Threading::CREATE_NO_WINDOW;
+        use windows::Win32::UI::WindowsAndMessaging::*;
+
+        const CHILD: &str = "PIXELPERCH_TEST_CLOSE_CHILD";
+        if std::env::var_os(CHILD).is_some() {
+            unsafe {
+                let hwnd = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, w!("STATIC"), w!("Test"),
+                    WS_POPUP | WS_VISIBLE, -32000, -32000, 1, 1, None, None, None, None).unwrap();
+                let mut msg = MSG::default();
+                let until = Instant::now() + Duration::from_secs(10);
+                while Instant::now() < until {
+                    if PeekMessageW(&mut msg, Some(hwnd), WM_CLOSE, WM_CLOSE, PM_REMOVE).as_bool() {
+                        DestroyWindow(hwnd).unwrap();
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            }
+            panic!("test child did not receive WM_CLOSE");
+        }
         let id = |child: &std::process::Child| proc_id(child.id()).expect("process times");
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args(["--ignored", "--exact", "taskmgr::endtask::tests::live_polite_and_forced_end"])
+            .env(CHILD, "1").creation_flags(CREATE_NO_WINDOW.0).spawn().unwrap();
+        let current = id(&child);
+        let until = Instant::now() + Duration::from_secs(8);
+        loop {
+            assert_eq!(polite_close(&[ProcId { create_time: current.create_time ^ 1, ..current }]), 0);
+            if polite_close(&[current]) == 1 {
+                break;
+            }
+            assert!(Instant::now() < until && child.try_wait().unwrap().is_none());
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        assert!(child.wait().unwrap().success());
 
-        let mut np = Command::new("notepad.exe").spawn().unwrap();
-        std::thread::sleep(Duration::from_millis(1500));
-        let current = id(&np);
-        assert_eq!(polite_close(&[ProcId { create_time: current.create_time ^ 1, ..current }]), 0);
-        // Modern Notepad hands off to a packaged process; find its window owner too.
-        let n = polite_close(&[current]);
-        let _ = np.wait();
-        println!("asked {n} notepad window(s)");
-
-        let mut ping = Command::new("ping.exe").args(["-n", "60", "127.0.0.1"]).spawn().unwrap();
+        let mut ping = Command::new("ping.exe").creation_flags(CREATE_NO_WINDOW.0).args(["-n", "60", "127.0.0.1"]).spawn().unwrap();
         std::thread::sleep(Duration::from_millis(300));
         let pid = id(&ping);
         assert_eq!(polite_close(&[pid]), 0, "a console child has no window of its own");

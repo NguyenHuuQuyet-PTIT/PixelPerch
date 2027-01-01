@@ -176,6 +176,20 @@ struct Win {
     scale: f32,
     /// The title bar and Mica are light.
     light: bool,
+    _closed: Closed,
+}
+
+/// Queue cleanup on the island thread, after any nested WM_NCDESTROY.
+struct Closed(crate::events::EventSender);
+
+impl Drop for Closed {
+    fn drop(&mut self) {
+        self.0.send(crate::events::AppEvent::AuxiliaryClosed);
+    }
+}
+
+pub fn is_open() -> bool {
+    OPEN.get() != 0
 }
 
 /// What the window shows, and everything needed to draw it.
@@ -212,7 +226,7 @@ struct View {
 }
 
 /// Opens the Settings window, or brings it forward if it is already open.
-pub fn open(dev: &RenderDevice) {
+pub fn open(dev: &RenderDevice, tx: &crate::events::EventSender) {
     let open = OPEN.with(|o| o.get());
     if open != 0 {
         let h = HWND(open as *mut _);
@@ -224,7 +238,7 @@ pub fn open(dev: &RenderDevice) {
         }
         return;
     }
-    if let Err(e) = create(dev) {
+    if let Err(e) = create(dev, tx) {
         log::debug(&format!("settings window failed: {e}"));
     }
 }
@@ -251,7 +265,7 @@ fn tell(msg: u32) {
     }
 }
 
-fn create(dev: &RenderDevice) -> Result<()> {
+fn create(dev: &RenderDevice, tx: &crate::events::EventSender) -> Result<()> {
     unsafe {
         let instance = GetModuleHandleW(None)?;
         let wc = WNDCLASSEXW {
@@ -286,7 +300,8 @@ fn create(dev: &RenderDevice) -> Result<()> {
         let scale = GetDpiForWindow(hwnd) as f32 / 96.0;
         let _ = SetWindowPos(hwnd, None, 0, 0, (START_W * scale) as i32, (START_H * scale) as i32, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE);
         glass(hwnd, false);
-        let win = Win::new(hwnd, dev.clone(), scale)?;
+        // Large Settings surfaces must not share the long-lived island's atlas.
+        let win = Win::new(hwnd, dev.apart(), scale, Closed(tx.clone()))?;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(win)) as isize);
         OPEN.with(|o| o.set(hwnd.0 as isize));
         let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
@@ -410,7 +425,7 @@ fn run(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> 
 }
 
 impl Win {
-    fn new(hwnd: HWND, dev: RenderDevice, scale: f32) -> Result<Win> {
+    fn new(hwnd: HWND, dev: RenderDevice, scale: f32, closed: Closed) -> Result<Win> {
         // What an earlier window was told is no news; a dialog still up is.
         backup::forget();
         if backup::state() == backup::State::Choosing {
@@ -429,6 +444,7 @@ impl Win {
         let surface = dev.create_surface(1.0, 1.0)?;
         Ok(Win {
             hwnd,
+            _closed: closed,
             dev,
             _target: target,
             content,
@@ -688,6 +704,10 @@ impl Win {
             Hit::Nav(i) => {
                 self.view.close_notes();
                 self.view.page = i;
+                if self.view.pages[i].rows.iter().any(|r| matches!(r.control, Control::Themes)) {
+                    // Read the swatch only when the gallery is actually visible.
+                    crate::wallpaper::colours::look(false, self._closed.0.clone());
+                }
                 self.view.scroll = 0.0;
                 self.view.apps_said = None;
                 self.view.tray.clear();
