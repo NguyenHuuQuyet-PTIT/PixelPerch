@@ -46,7 +46,7 @@ select:disabled { opacity: .9; }
 .service a:hover { text-decoration: underline; }
 .service small { font-size: 12px; font-weight: 450; margin:0 0 0 auto; color:#566888; }
 .service small[data-state="ok"] { color:#006651; }
-.service small[data-state="error"] { color:#a43b19; }
+.service small:is([data-state="error"], [data-state="plan"], [data-state="login"]) { color:#a43b19; }
 .service button { flex: 0 0 34px; height: 20px; border-radius: 14px; padding: 3px; margin:0; background: #c1cde0; }
 .service button::before { content:''; display:block; width:14px; height:14px; border-radius:50%; background:white; box-shadow: 0 1px 3px #24385344; }
 .service [aria-checked="true"] { background:#3156c9; }
@@ -57,4 +57,10 @@ select:disabled { opacity: .9; }
 #manual { margin-top: 13px; }
 summary { cursor:pointer; color: #37569d; font-weight: 550; font-size: 13px; }
 body { max-height: 558px; overflow-y:auto; }
-html { scrollbar-width:thin; }
+html, body { scrollbar-width: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { display:none; }
+@media (prefers-reduced-motion: no-preference) {
+  .service button, #sync { transition: background-color .16s, opacity .16s; }
+  .service button::before { transition: transform .16s; }
+  .service [aria-checked="true"]::before { margin-left: 0; transform: translateX(14px); }
+}

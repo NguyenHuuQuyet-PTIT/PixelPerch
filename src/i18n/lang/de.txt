@@ -39,7 +39,6 @@ Auto-hide	Automatisch ausblenden
 Background	Hintergrund
 Battery opens	Akku öffnet
 Behaviour	Verhalten
-Black	Schwarz
 Bluetooth	Bluetooth
 Bluetooth and devices	Bluetooth und Geräte
 Bluetooth devices	Bluetooth-Geräte
@@ -613,7 +612,6 @@ Voice access	Sprachzugriff
 Volume	Lautstärke
 Volume mixer	Lautstärkemixer
 Wait for this one first	Erst diesen Vorgang abwarten
-Wallpaper	Hintergrund
 Wallpapers	Hintergründe
 Weather	Wetter
 What drops down from the island	Was aus der Insel herunterklappt
@@ -1014,3 +1012,57 @@ Check browser	Browser prüfen
 Enable in extension	In Erweiterung aktivieren
 Last read {}	Gelesen um {}
 Open the browser profile with this service enabled in the extension.	Öffne das Browserprofil, in dem dieser Dienst in der Erweiterung aktiviert ist.
+30 d	30 T.
+Accent	Akzent
+Adaptive	Adaptiv
+Advanced	Erweitert
+Assign to day	Für den Tag
+Assign to night	Für die Nacht
+Battery	Akku
+Battery saver	Energiesparmodus
+CPU 90 °C, GPU 85 °C, battery 45 °C where available	CPU 90 °C, GPU 85 °C, Akku 45 °C, falls messbar
+Check plan	Abo prüfen
+Choose a colour or file in Windows	Wähle eine Farbe oder Datei in Windows
+Claude redirected to plans. Check Usage or try Refresh.	Claude zeigt die Abos an. Prüfe die Nutzung oder aktualisiere die Anzeige.
+Clear history	Verlauf löschen
+Confirm clear	Löschen bestätigen
+Could not save theme	Design nicht gespeichert
+Daily peak used	Tageshöchstwert
+Day and night	Tag und Nacht
+Daytime	Tag
+End colour	Endfarbe
+Export theme	Design exportieren
+Follows the Windows animation setting	Übernimmt die Animationseinstellung von Windows
+Game mode	Spielmodus
+History	Verlauf
+Import theme	Design importieren
+Invalid theme	Ungültiges Design
+Island motion	Inselanimation
+Liquid Glass	Flüssigglas
+Low quota	Wenig Kontingent
+Main text	Haupttext
+Middle	Mitte
+New copy	Neue Kopie
+Nighttime	Nacht
+No history for this source yet	Noch kein Verlauf für diese Quelle
+No temperature sensor	Kein Temperatursensor
+OLED Black	OLED-Schwarz
+Quota reset	Kontingent erneuert
+Reduce animation and background work in fullscreen	Im Vollbild weniger Animationen und Hintergrundaktivität
+Reduce motion and refresh less often on battery	Im Akkubetrieb weniger Animationen und Aktualisierungen
+Secondary	Nebentext
+Select a colour to edit a personal copy	Wähle eine Farbe für deine eigene Kopie
+Select a theme, then assign it to a time of day	Wähle ein Design für den Tag oder die Nacht
+Show scroll bars	Scrollleisten anzeigen
+Smooth	Sanft
+Start colour	Startfarbe
+Static	Statisch
+Temperature alerts	Temperaturwarnungen
+The theme changed. Try again.	Das Design hat sich geändert. Versuche es erneut.
+Theme Studio	Designstudio
+Theme exported	Design exportiert
+Theme imported	Design importiert
+Theme saved	Design gespeichert
+Unpin	Loslösen
+Unpin all	Alle loslösen
+Wheel and touch scrolling always work	Scrollen mit Mausrad und Finger bleibt möglich

@@ -34,6 +34,8 @@ pub enum Control {
     Panel(&'static str),
     /// Theme cards with colour swatches (top-level `theme`).
     Themes,
+    ThemeStudio,
+    ThemeSchedule,
     /// Apps whose copies the clipboard skips, as chips; × keeps them again.
     Skipped,
     /// Muted apps as chips; × unmutes.
@@ -83,7 +85,7 @@ impl Control {
     pub fn is_block(&self) -> bool {
         matches!(
             self,
-            Control::Themes
+            Control::Themes | Control::ThemeStudio | Control::ThemeSchedule
                 | Control::Muted
                 | Control::Skipped
                 | Control::DataFolder
@@ -246,6 +248,19 @@ pub fn pages() -> Vec<Page> {
                     toggle("island", "music_title", |c| c.island.music_title),
                 ),
                 row(k!("Language"), k!("Of the words in the island, the dock and Settings"), Control::Language),
+                row(k!("Island motion"), k!("Follows the Windows animation setting"), Control::Choice {
+                    table: "general", key: "motion",
+                    options: &[("static", k!("Static")), ("smooth", k!("Smooth")), ("advanced", k!("Advanced"))],
+                    get: |c| match c.general.motion {
+                        crate::config::Motion::Static => "static",
+                        crate::config::Motion::Smooth => "smooth",
+                        crate::config::Motion::Advanced => "advanced",
+                    },
+                }).apart(),
+                row(k!("Show scroll bars"), k!("Wheel and touch scrolling always work"), toggle("general", "show_scrollbar", |c| c.general.show_scrollbar)),
+                row(k!("Game mode"), k!("Reduce animation and background work in fullscreen"), toggle("general", "game_mode", |c| c.general.game_mode)).apart(),
+                row(k!("Battery saver"), k!("Reduce motion and refresh less often on battery"), toggle("general", "battery_saver", |c| c.general.battery_saver)),
+                row(k!("Temperature alerts"), k!("CPU 90 °C, GPU 85 °C, battery 45 °C where available"), toggle("general", "temperature_alerts", |c| c.general.temperature_alerts)),
             ],
         },
         Page {
@@ -255,6 +270,15 @@ pub fn pages() -> Vec<Page> {
             colour: Rgba(0xC9, 0x4F, 0xE0, 0xFF),
             rows: vec![
                 row(k!("Theme"), k!("Colours of the island"), Control::Themes),
+                row(k!("Theme Studio"), k!("Select a colour to edit a personal copy"), Control::ThemeStudio),
+                row(
+                    k!("Opacity"),
+                    k!("Lower shows more of what is behind the island and the dock"),
+                    slider("island", "opacity", crate::config::OPACITY_MIN, 100.0, 5.0, "%", |c| c.active_theme().opacity()),
+                ),
+                row(k!("Closed corners"), "", slider("island", "radius_collapsed", 4.0, 22.0, 1.0, "", |c| c.island.radius_collapsed)),
+                row(k!("Open corners"), "", slider("island", "radius_expanded", 12.0, 40.0, 1.0, "", |c| c.island.radius_expanded)),
+                row(k!("Day and night"), k!("Select a theme, then assign it to a time of day"), Control::ThemeSchedule),
                 row(k!("AI quota"), k!("Colours of the quota panel"), Control::Choice {
                     table: "ai", key: "quota_appearance",
                     options: &[("light", k!("Light")), ("auto", k!("Auto")), ("dark", k!("Dark"))],
@@ -278,11 +302,6 @@ pub fn pages() -> Vec<Page> {
                     k!("Themes without an accent of their own use it, and follow when it changes"),
                     toggle("general", "windows_accent", |c| c.general.windows_accent),
                 ).apart(),
-                row(
-                    k!("Opacity"),
-                    k!("Lower shows more of what is behind the island and the dock"),
-                    slider("island", "opacity", crate::config::OPACITY_MIN, 100.0, 5.0, "%", |c| c.active_theme().opacity()),
-                ),
                 row(k!("Solid when closed"), k!("Windows behind don't show through; music colours still do"), toggle("island", "solid", |c| c.island.solid)),
                 row(
                     k!("Shape"),
@@ -299,8 +318,6 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Clock size"), "", slider("island", "clock_size", crate::config::CLOCK_SIZE_MIN, crate::config::CLOCK_SIZE_MAX, 5.0, "%", |c| c.island.clock_size)),
                 row(k!("Open width"), "", slider("island", "expanded_w", OPEN_WIDTH_MIN, 800.0, 10.0, "", |c| c.island.expanded_w)),
                 row(k!("Open height"), "", slider("island", "expanded_h", 200.0, 400.0, 10.0, "", |c| c.island.expanded_h)),
-                row(k!("Closed corners"), "", slider("island", "radius_collapsed", 4.0, 22.0, 1.0, "", |c| c.island.radius_collapsed)).apart(),
-                row(k!("Open corners"), "", slider("island", "radius_expanded", 12.0, 40.0, 1.0, "", |c| c.island.radius_expanded)),
                 row(k!("Gap from top"), k!("Floating shape only"), slider("island", "top_offset", 0.0, 24.0, 1.0, "", |c| c.island.top_offset)),
             ],
         },
@@ -847,9 +864,9 @@ mod tests {
 
     #[test]
     fn rows_are_grouped_into_cards() {
-        assert_eq!(cards_of("General"), [0..3, 3..4, 4..10, 10..14, 14..15]);
-        // Separate the gallery, quota controls, island colour, sizes and corners.
-        assert_eq!(cards_of("Appearance"), [0..1, 1..3, 3..7, 7..12, 12..15]);
+        assert_eq!(cards_of("General"), [0..3, 3..4, 4..10, 10..14, 14..15, 15..17, 17..20]);
+        // Gallery, studio palette, appearance sliders, schedule, quota, island and dimensions.
+        assert_eq!(cards_of("Appearance"), [0..1, 1..2, 2..5, 5..6, 6..8, 8..11, 11..17]);
         let behaviour = cards_of("Behaviour");
         assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..5));
         assert_eq!(cards_of("Data & about"), [0..1, 1..2, 2..3]);

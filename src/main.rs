@@ -20,6 +20,8 @@ mod launch;
 mod layout;
 mod log;
 mod monitors;
+mod motion;
+mod thermal;
 mod music;
 mod net;
 mod panels;

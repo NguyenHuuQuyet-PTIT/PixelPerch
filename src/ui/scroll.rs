@@ -53,6 +53,12 @@ pub fn take() -> Option<ScrollInfo> {
 }
 
 impl ScrollInfo {
+    pub fn with_bar(mut self, visible: bool) -> Self {
+        // Keep offset, view and step, only the visual and its hit box disappear.
+        self.bar &= visible;
+        self
+    }
+
     fn len(&self) -> f32 {
         if self.horizontal { self.view.w } else { self.view.h }
     }
@@ -168,6 +174,20 @@ mod tests {
         report_paged(RectF { x: 0.0, y: 0.0, w: 100.0, h: 80.0 }, 0.0, 160.0, 80.0);
         let i = take().unwrap();
         assert!(i.thumb().is_none() && i.max() == 80.0 && i.step == 80.0);
+    }
+
+    #[test]
+    fn hidden_bars_do_not_intercept_clicks_or_disable_scrolling() {
+        for horizontal in [false,true] {
+            let visible=ScrollInfo { horizontal,..info(0.0) };
+            let pos=visible.thumb().unwrap();
+            let hidden=visible.with_bar(false);
+            assert!(hidden.thumb().is_none() && !hidden.grabs(pos.x,pos.y));
+            assert!(hidden.over(hidden.view.x+1.0,hidden.view.y+1.0));
+            assert_eq!((hidden.max(),hidden.step),(visible.max(),visible.step));
+            assert!(hidden.max()>0.0);
+            assert_eq!(visible.with_bar(true).thumb(),Some(pos));
+        }
     }
 
     #[test]

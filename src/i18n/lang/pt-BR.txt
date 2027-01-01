@@ -39,7 +39,6 @@ Auto-hide	Ocultar automaticamente
 Background	Tela de fundo
 Battery opens	A bateria abre
 Behaviour	Comportamento
-Black	Preto
 Bluetooth	Bluetooth
 Bluetooth and devices	Bluetooth e dispositivos
 Bluetooth devices	Dispositivos Bluetooth
@@ -613,7 +612,6 @@ Voice access	Acesso por voz
 Volume	Volume
 Volume mixer	Mixer de volume
 Wait for this one first	Aguarde este terminar
-Wallpaper	Papel de parede
 Wallpapers	Papéis de parede
 Weather	Clima
 What drops down from the island	O que desce da ilha
@@ -1014,3 +1012,57 @@ Check browser	Verificar navegador
 Enable in extension	Ativar na extensão
 Last read {}	Leitura às {}
 Open the browser profile with this service enabled in the extension.	Abra o perfil do navegador em que este serviço está ativado na extensão.
+30 d	30 d
+Accent	Destaque
+Adaptive	Adaptável
+Advanced	Avançado
+Assign to day	Usar de dia
+Assign to night	Usar à noite
+Battery	Bateria
+Battery saver	Economia de bateria
+CPU 90 °C, GPU 85 °C, battery 45 °C where available	CPU 90 °C, GPU 85 °C e bateria 45 °C se houver sensores
+Check plan	Ver plano
+Choose a colour or file in Windows	Escolha uma cor ou um arquivo no Windows
+Claude redirected to plans. Check Usage or try Refresh.	O Claude abriu os planos. Confira o uso ou toque em Atualizar.
+Clear history	Limpar histórico
+Confirm clear	Confirmar limpeza
+Could not save theme	Falha ao salvar o tema
+Daily peak used	Pico diário
+Day and night	Dia e noite
+Daytime	Dia
+End colour	Final
+Export theme	Exportar tema
+Follows the Windows animation setting	Segue a configuração de animações do Windows
+Game mode	Modo de jogo
+History	Histórico
+Import theme	Importar tema
+Invalid theme	Tema inválido
+Island motion	Animação da ilha
+Liquid Glass	Vidro líquido
+Low quota	Cota baixa
+Main text	Principal
+Middle	Centro
+New copy	Nova cópia
+Nighttime	Noite
+No history for this source yet	Esta fonte ainda não tem histórico
+No temperature sensor	Sem sensor de temperatura
+OLED Black	Preto OLED
+Quota reset	Cota renovada
+Reduce animation and background work in fullscreen	Reduzir animações e tarefas em segundo plano em tela cheia
+Reduce motion and refresh less often on battery	Na bateria, reduzir animações e atualizar com menos frequência
+Secondary	Secundário
+Select a colour to edit a personal copy	Escolha uma cor para editar sua cópia
+Select a theme, then assign it to a time of day	Escolha um tema e atribua ao dia ou à noite
+Show scroll bars	Mostrar barras de rolagem
+Smooth	Suave
+Start colour	Início
+Static	Estático
+Temperature alerts	Alertas de temperatura
+The theme changed. Try again.	O tema mudou. Tente de novo.
+Theme Studio	Estúdio de temas
+Theme exported	Tema exportado
+Theme imported	Tema importado
+Theme saved	Tema salvo
+Unpin	Desafixar
+Unpin all	Desafixar tudo
+Wheel and touch scrolling always work	A rolagem com a roda do mouse e por toque continua ativa

@@ -1,5 +1,7 @@
 //! The AI launcher stays the default. Only the quota view starts workers.
 mod comparison;
+mod insights;
+mod pins;
 mod sync;
 use super::{Failure, Limit, LinkState, Mode, Modes, PROVIDERS, Provider, Report, Snapshot, next_generation, now, refresh};
 use crate::config::{AiCfg, QuotaAppearance, QuotaLayout, Rgba, Theme};
@@ -38,10 +40,16 @@ pub enum Choice {
     Usage(Provider),
     Pin(Provider, usize),
     Unpin,
+    UnpinProvider(Provider),
+    History,
+    HistoryDays(u8),
+    HistoryDay(u8),
+    HistoryNext,
+    ClearHistory,
     Page,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 struct Pin {
     web: bool,
     provider: Provider,
@@ -77,7 +85,10 @@ pub struct Dashboard {
     // Explicit app imports are memory-only and take priority until removed.
     imported: [Option<Result<Snapshot, Failure>>; PROVIDERS.len()],
     page: usize,
-    pin: Option<Pin>,
+    pins: Vec<Pin>,
+    pin_read: [Option<Instant>; PROVIDERS.len()],
+    insights: insights::Insights,
+
     reports: [[Option<Result<Snapshot, Failure>>; PROVIDERS.len()]; 2],
     generation: u64,
     // Dropping the stop signal interrupts the wait on close or source switch.
@@ -174,6 +185,7 @@ fn problem(p: Provider, web: bool, e: Failure) -> &'static str {
     match e {
         Failure::Missing if web => tr("Set up sync"),
         Failure::BrowserSync => tr("Check extension"),
+        Failure::Plan => tr("Check plan"),
         Failure::Missing if p == Provider::Claude => tr("Connect Claude Code"),
         Failure::Missing if p == Provider::Gemini => tr("Set up sync"),
         Failure::Missing => tr("Install CLI"),
@@ -272,6 +284,9 @@ impl Dashboard {
         let pending = self.pending[0];
         let generation = self.source_generation[0];
         self.configure(cfg);
+        if previous != self.modes && self.timer.is_none() && !self.pins.is_empty() {
+            self.watch_pin(tx);
+        }
         if previous == self.modes || self.timer.is_none() {
             return;
         }
@@ -389,6 +404,16 @@ impl Dashboard {
         }
     }
 
+    pub(crate) fn open_pin(&mut self) {
+        if !self.visible && let Some(pin) = self.pins.first() {
+            self.visible = true;
+            self.web = pin.web;
+            self.weekly = pin.period == 10080;
+            self.both = self.layout == QuotaLayout::Both;
+            self.detail = None;
+        }
+    }
+
     pub fn open(&mut self, tx: &EventSender) {
         if self.visible {
             self.start(tx, false);
@@ -399,13 +424,23 @@ impl Dashboard {
     }
     pub fn collapse(&mut self, tx: &EventSender) {
         self.close();
-        if self.pin.is_some() && self.pin_timer.is_none() {
+        self.insights.rest();
+        if !self.pins.is_empty() && self.pin_timer.is_none() {
             self.watch_pin(tx);
         }
     }
 
     pub fn tick(&self) -> Option<u32> {
-        self.visible.then_some(10_000)
+        self.visible.then(|| if self.insights.moving() { 16 } else { 10_000 })
+    }
+
+    fn interval(web: bool) -> u64 {
+        match (web, crate::motion::saving()) {
+            (true, false) => 30,
+            (true, true) => 60,
+            (false, false) => 90,
+            (false, true) => 180,
+        }
     }
 
     fn start(&mut self, tx: &EventSender, manual: bool) {
@@ -426,6 +461,7 @@ impl Dashboard {
             // sites. The manual cooldown is independent of scheduled reads.
             let only = self.detail;
             if !self.web {
+                let mut enabled = [false; PROVIDERS.len()];
                 for id in PROVIDERS {
                     let i = id as usize;
                     if only.is_none_or(|p| id == p)
@@ -434,9 +470,11 @@ impl Dashboard {
                         && self.forced[1][i].is_none_or(|at| at.elapsed().as_secs() >= 5)
                     {
                         self.forced[1][i] = Some(Instant::now());
-                        self.refresh_one(tx, id, true, true, now());
+                        enabled[i] = true;
+                        self.begin_read(id, true, now());
                     }
                 }
+                refresh(tx, true, self.source_generation[1], enabled, self.modes, true);
             }
             self.refresh_slots(tx, self.web, only, true);
             return;
@@ -444,7 +482,7 @@ impl Dashboard {
         // A single cancellable wait covers both views. Each source has its own
         // cadence and generation so switching tabs never restarts a CLI.
         let remaining = [0, 1].map(|i| {
-            let interval = if i == 0 { 90_u64 } else { 30 };
+            let interval = Self::interval(i == 1);
             interval.saturating_sub(self.requested[i].map_or(interval, |t| t.elapsed().as_secs()))
         });
         if !opened && !remaining.contains(&0) {
@@ -453,7 +491,7 @@ impl Dashboard {
         self.pin_timer = None;
         let (stop, wait) = clock(self.modes);
         self.timer = Some(stop);
-        let mut first = 90;
+        let mut first = Self::interval(false);
         for (i, left) in remaining.into_iter().enumerate() {
             let web = i == 1;
             if left == 0 {
@@ -478,13 +516,7 @@ impl Dashboard {
                 self.pending[i] = self.carried.map(|generation| !web && generation.is_some());
                 self.refresh_slots(tx, web, None, manual && i == source);
             }
-            first = first.min(if left > 0 {
-                left
-            } else if web {
-                30
-            } else {
-                90
-            });
+            first = first.min(if left > 0 { left } else { Self::interval(web) });
         }
         self.generation = self.source_generation[source];
         self.refresh_resets(tx, now());
@@ -561,7 +593,7 @@ impl Dashboard {
 
     fn refresh_one(&mut self, tx: &EventSender, provider: Provider, web: bool, manual: bool, at: i64) {
         self.begin_read(provider, web, at);
-        refresh(tx, web, self.source_generation[web as usize], Some(provider), self.modes, manual);
+        refresh(tx, web, self.source_generation[web as usize], PROVIDERS.map(|p| p == provider), self.modes, manual);
     }
 
     // A manual app import shadows its own provider. Avoid running an
@@ -577,23 +609,15 @@ impl Dashboard {
             if manual {
                 enabled[i] &= !self.pending[slot][i] && self.forced[slot][i].is_none_or(|t| t.elapsed().as_secs() >= 5);
             }
-            if enabled[i] && only.is_none_or(|id| id == p) {
+            enabled[i] &= only.is_none_or(|id| id == p);
+            if enabled[i] {
                 if manual {
                     self.forced[slot][i] = Some(Instant::now());
                 }
                 self.begin_read(p, web, at);
             }
         }
-        if enabled.iter().all(|&v| v) {
-            refresh(tx, web, generation, only, self.modes, manual);
-        } else {
-            for p in PROVIDERS
-                .into_iter()
-                .filter(|p| enabled[*p as usize] && only.is_none_or(|id| id == *p))
-            {
-                refresh(tx, web, generation, Some(p), self.modes, manual);
-            }
-        }
+        refresh(tx, web, generation, enabled, self.modes, manual);
     }
 
     fn next_reset(&self, provider: Provider, web: bool) -> Option<i64> {
@@ -624,15 +648,18 @@ impl Dashboard {
                 .flatten()
                 .min();
             timer.arm(next);
-        } else if let (Some(timer), Some(pin)) = (&self.pin_timer, &self.pin) {
-            let snapshot = self.source(pin.provider, pin.web).and_then(|r| r.as_ref().ok());
-            let ttl = snapshot.map(|s| s.at.saturating_add(900)).filter(|&t| t > now());
-            let reset = if !pin.web && self.imported[pin.provider as usize].is_some() {
-                snapshot.and_then(|s| s.limits.iter().find(|w| w.minutes == pin.period && w.label == pin.group)?.reset)
-            } else {
-                deadline(pin.provider, pin.web)
-            };
-            timer.arm(ttl.into_iter().chain(reset).min());
+        } else if let Some(timer) = &self.pin_timer {
+            let next = self.pins.iter().filter_map(|pin| {
+                let snapshot = self.source(pin.provider, pin.web).and_then(|r| r.as_ref().ok());
+                let ttl = snapshot.map(|s| s.at.saturating_add(900)).filter(|&t| t > at);
+                let reset = if self.manual_pin(pin) {
+                    snapshot.and_then(|s| s.limits.iter().find(|w| pin.matches(w))?.reset).filter(|&t| t > at)
+                } else {
+                    deadline(pin.provider, pin.web)
+                };
+                ttl.into_iter().chain(reset).min()
+            }).min();
+            timer.arm(next);
         }
     }
 
@@ -656,26 +683,8 @@ impl Dashboard {
             self.start(tx, false);
             return true;
         }
-        if let Some(pin) = self.pin.as_ref()
-            && self.pin_timer.is_some()
-            && self.timer.is_none()
-            && self.pin_generation == id
-        {
-            let (web, provider) = (pin.web, pin.provider);
-            if !web && self.imported[provider as usize].is_some() {
-                self.pin_timer = None;
-                return true;
-            }
-            // Keep the read tied to the source, not the transient pin timer.
-            // Reopening the dashboard must not discard a running command.
-            let available = !self.pending[web as usize][provider as usize];
-            if available {
-                self.begin_read(provider, web, now());
-            }
-            self.watch_pin(tx);
-            if available {
-                refresh(tx, web, self.source_generation[web as usize], Some(provider), self.modes, false);
-            }
+        if self.pin_timer.is_some() && self.timer.is_none() && self.pin_generation == id {
+            self.wake_pins(tx);
             return true;
         }
         false
@@ -690,7 +699,7 @@ impl Dashboard {
             self.review(r.result.as_ref().ok().cloned());
             return true;
         }
-        let pinned = self.pin.as_ref().is_some_and(|p| p.provider == r.provider && p.web == r.web);
+        let pinned = self.pins.iter().any(|p| p.provider == r.provider && p.web == r.web);
         if self.pin_timer.is_some() && pinned && r.generation == self.pin_generation {
             // The open view has its own, more frequent refresh.
             if self.timer.is_some() {
@@ -729,6 +738,19 @@ impl Dashboard {
             && matches!(r.result, Err(Failure::Missing))
             && cache.as_ref().is_some_and(|v| super::fresh(v, now()));
         if !keep {
+            if let Ok(snapshot) = &r.result {
+                // A delayed file read must not replace a newer message from
+                // the same source, or rewind an alert or animation.
+                if cache.as_ref().and_then(|v| v.as_ref().ok()).is_some_and(|s| s.at > snapshot.at) {
+                    self.arm_reset();
+                    return false;
+                }
+                if r.web || self.imported[r.provider as usize].is_none() {
+                    let mode = self.modes[r.provider as usize];
+                    let pin = self.pins.iter().find(|p| p.provider == r.provider && p.web == r.web);
+                    self.insights.observe(r.provider, r.web, mode, snapshot, pin, self.timer.is_some());
+                }
+            }
             *cache = Some(r.result.clone());
         }
         self.arm_reset();
@@ -771,9 +793,10 @@ impl Dashboard {
 
     fn replace_manual(&mut self, provider: Provider, snapshot: Option<Snapshot>) {
         // Switching accounts or data sources never silently retargets a pin.
-        if self.pin.as_ref().is_some_and(|pin| !pin.web && pin.provider == provider) {
-            self.pin = None;
+        if self.pins.iter().any(|pin| !pin.web && pin.provider == provider) {
+            self.pins.retain(|pin| pin.provider != provider);
             self.pin_timer = None;
+            self.save_pins();
         }
         self.imported[provider as usize] = snapshot.map(Ok);
         self.page = 0;
@@ -784,6 +807,7 @@ impl Dashboard {
         if matches!(c, Choice::Apps | Choice::Quota | Choice::Details(_) | Choice::Back | Choice::Cancel)
             || matches!(c, Choice::Source(web) if web != self.web)
         {
+            self.insights.close_chart();
             self.import = None;
             self.sync = false;
             self.managing = false;
@@ -937,70 +961,34 @@ impl Dashboard {
             }
             Choice::Page => self.page += 1,
             Choice::Usage(provider) => self.open_usage(provider, tx),
-            Choice::Unpin => {
-                self.pin = None;
-                self.pin_timer = None;
+            Choice::History => self.insights.toggle_chart(),
+            Choice::HistoryDay(day) => self.insights.select_day(day),
+            Choice::HistoryDays(days) => self.insights.select_range(days),
+            Choice::HistoryNext => self.insights.next_chart(),
+            Choice::ClearHistory => {
+                if let Some(id) = self.detail {
+                    let source = self.channel(id);
+                    self.insights.clear_history(id, source);
+                }
+            }
+            Choice::Unpin | Choice::UnpinProvider(_) => {
+                self.pins.retain(|pin| matches!(c, Choice::UnpinProvider(p) if p != pin.provider));
+                self.pins_changed(tx);
             }
             Choice::Pin(provider, i) => {
-                if let Some(Ok(s)) = self.get(provider)
-                    && let Some(w) = s.limits.get(i)
+                self.toggle_pin(provider, i, tx);
+                // The next scheduled sample may arrive after a reset. Check
+                // the selected window right away without requesting a reload.
+                let web = self.web || self.web_available(provider);
+                if let Some(pin) = self.pins.iter().find(|p| p.provider == provider && p.web == web)
+                    && !self.manual_pin(pin)
+                    && let Some(Ok(snapshot)) = &self.reports[pin.web as usize][provider as usize]
+                    && snapshot.limits.get(i).is_some_and(|w| pin.matches(w) && w.left <= 20.)
                 {
-                    let pin = Pin {
-                        provider,
-                        web: self.web || self.web_available(provider),
-                        period: w.minutes,
-                        group: w.label.clone(),
-                    };
-                    self.pin = (self.pin.as_ref() != Some(&pin)).then_some(pin);
-                    if self.timer.is_none() {
-                        self.watch_pin(tx);
-                    }
+                    self.insights.observe(provider, pin.web, self.modes[provider as usize], snapshot, Some(pin), false);
                 }
             }
         }
-    }
-    fn watch_pin(&mut self, tx: &EventSender) {
-        use super::listener::Wake;
-        self.pin_timer = None;
-        let Some(pin) = self.pin.as_ref() else { return };
-        let (provider, web) = (pin.provider, pin.web);
-        let imported = !web && self.imported[provider as usize].is_some();
-        let feed = self.modes[provider as usize].feed(web).filter(|_| !imported);
-        let (stop, wait) = super::listener::pin_clock(provider, feed, imported);
-        self.pin_timer = Some(stop);
-        self.arm_reset();
-        let tx = tx.clone();
-        let generation = next_generation();
-        self.pin_generation = generation;
-        crate::net::spawn("quota-pin", move || {
-            let interval = if imported {
-                900
-            } else if feed.is_some() {
-                30
-            } else {
-                180
-            };
-            let deadline = Instant::now() + Duration::from_secs(interval);
-            loop {
-                match wait.wait(deadline.saturating_duration_since(Instant::now())) {
-                    Wake::Cancel => return,
-                    Wake::Claude => Self::read_claude(&tx, generation),
-                    Wake::Changed(p, f) => {
-                        let result = super::bridge::browser_reading(p, f);
-                        tx.send(AppEvent::AiQuota(Report {
-                            provider: p,
-                            web,
-                            generation,
-                            result,
-                        }));
-                    }
-                    Wake::Tick => {
-                        tx.send(AppEvent::AiQuotaTick(generation));
-                        return;
-                    }
-                }
-            }
-        });
     }
 
     fn get(&self, p: Provider) -> Option<&Result<Snapshot, Failure>> {
@@ -1012,26 +1000,6 @@ impl Dashboard {
         }
         self.reports[web as usize][p as usize].as_ref()
     }
-    pub fn indicator(&self) -> Option<StripIndicator> {
-        let pin = self.pin.as_ref()?;
-        let s = self.source(pin.provider, pin.web)?.as_ref().ok()?;
-        let w = s.limits.iter().find(|w| w.minutes == pin.period && w.label == pin.group)?;
-        if s.expired(w, now()) {
-            return None;
-        }
-        let code = match pin.provider {
-            Provider::Codex => "CX",
-            Provider::Claude => "CL",
-            Provider::Antigravity => "AG",
-            Provider::Gemini => "GM",
-        };
-        Some(StripIndicator {
-            glyph: '\u{E718}',
-            color: color(pin.provider, w.left, false),
-            badge: Some(format!("{code} {}", pct(w.left))),
-        })
-    }
-
     // Always label the actual window. A weekly-only plan must not look like
     // it has zero quota or a five-hour quota.
     fn preferred<'a>(&self, s: &'a Snapshot, at: i64) -> Option<&'a Limit> {
@@ -1043,7 +1011,7 @@ impl Dashboard {
     }
 
     fn is_pinned(&self, provider: Provider, w: &Limit) -> bool {
-        self.pin.as_ref().is_some_and(|p| {
+        self.pins.iter().any(|p| {
             p.provider == provider && p.web == (self.web || self.web_available(provider)) && p.group == w.label && p.period == w.minutes
         })
     }
@@ -1105,9 +1073,13 @@ impl Dashboard {
         }
         let body = rect(x, y + 34., width, area.h - 34.);
         if !self.visible {
-            if let Some(pin) = self.pin.as_ref() {
+            if let Some(pin) = self.pins.first() {
                 let source = if pin.web { tr("Web") } else { tr("App") };
-                let s = format!("{} · {} · {}   ×", tr("Pinned"), pin.provider.name(), source);
+                let s = if self.pins.len() == 1 {
+                    format!("{} · {} · {}   ×", tr("Pinned"), pin.provider.name(), source)
+                } else {
+                    format!("{} ({})   ×", tr("Unpin all"), self.pins.len())
+                };
                 button(p, hits, rect(x + width - 216. * k, y, 216. * k, 26.), &s, Choice::Unpin, false);
             }
             return Some(body);
@@ -1267,12 +1239,13 @@ impl Dashboard {
         let fresh = reading.filter(|(s, w)| !s.expired(w, t));
         let paint = color(provider, fresh.map_or(100., |(_, w)| w.left), ink.0 < 128);
         let pinned = reading.is_some_and(|(_, w)| self.is_pinned(provider, w));
+        let slot = r;
+        let r = raised_card(p, slot, paint, pinned);
         let cx = r.x + r.w * 0.5;
         let compact = r.h < 133.;
         let logo = if compact { 14. } else { 18. };
         let title = provider.title();
-        card(p, r, paint, pinned);
-        hit(hits, r, Choice::Details(provider));
+        hit(hits, slot, Choice::Details(provider));
         brands.draw(p, brand(provider), rect(cx - logo / 2., r.y + 6., logo, logo));
         if self.linked(provider) {
             text(
@@ -1285,7 +1258,7 @@ impl Dashboard {
                 Align::Center,
             );
         }
-        self.pin_button(p, rect(r.x + r.w - 25., r.y, 25., 29.), hits, provider, paint, t);
+        self.pin_button(p, rect(slot.x + slot.w - 25., slot.y, 25., 29.), hits, provider, paint, t);
 
         let size = fit(p, title, if compact { 11. } else { 12.5 }, 650, r.w - 10.);
         let title_y = r.y + logo + 6.;
@@ -1294,7 +1267,8 @@ impl Dashboard {
         let mid = (title_y + 18. + footer) * 0.5 + if compact { 1. } else { 4. };
         let radius = ((footer - title_y - 18.) * 0.5 - 2.).clamp(14., 46.).min(r.w * 0.395);
         if let Some((_, w)) = fresh {
-            gauge(p, cx, mid, radius, w.left, paint);
+            self.glow(p, r, provider, w, paint);
+            gauge(p, cx, mid, radius, self.animated(provider, w), paint);
             let period = window(w);
             let size = fit(p, &period, 11.5, 600, r.w - 8.);
             text(
@@ -1398,11 +1372,11 @@ impl Dashboard {
         let fresh = reading.filter(|(s, w)| !s.expired(w, t));
         let paint = color(provider, fresh.map_or(100., |(_, w)| w.left), ink.0 < 128);
         let pinned = reading.is_some_and(|(_, w)| self.is_pinned(provider, w));
+        let pin = rect(r.x + r.w - 28., r.y, 28., r.h);
+        hit(hits, r, Choice::Details(provider));
+        let r = raised_card(p, r, paint, pinned);
         let cy = r.y + r.h / 2.;
         let k = (r.w / 504.).min(1.);
-        let pin = rect(r.x + r.w - 28., r.y, 28., r.h);
-        card(p, r, paint, pinned);
-        hit(hits, r, Choice::Details(provider));
         brands.draw(p, brand(provider), rect(r.x + 9., cy - 8., 16., 16.));
         self.pin_button(p, pin, hits, provider, paint, t);
         let label = if self.linked(provider) {
@@ -1436,11 +1410,13 @@ impl Dashboard {
             let end = pin.x - 91. * k;
             let a = x + 93. * k;
             let bar = rect(a, cy - 2.5, end - 53. * k - a, 5.);
-            meter(p, bar, paint, w.left);
+            let animated = self.animated(provider, w);
+            self.glow(p, r, provider, w, paint);
+            meter(p, bar, paint, animated);
             text(
                 p,
                 rect(end - 49. * k, r.y, 47. * k, r.h),
-                &pct(w.left),
+                &pct(animated),
                 12.5,
                 700,
                 paint,
@@ -1600,6 +1576,13 @@ impl Dashboard {
         }
         if self.sync {
             button(p, hits, rect(x + 136., y, 85., 26.), tr("Back"), Choice::Cancel, false);
+        } else {
+            let history = rect(x + 222., y, 72., 26.);
+            button(p, hits, history, if self.chart_open() { tr("Back") } else { tr("History") }, Choice::History, self.chart_open());
+            if self.chart_open() {
+                self.chart(p, box_r, hits, provider);
+                return;
+            }
         }
         let (label, action) = if self.sync {
             (tr("Open usage"), Choice::Usage(provider))
@@ -1615,6 +1598,9 @@ impl Dashboard {
         let s = match self.get(provider) {
             Some(Ok(s)) if !s.limits.is_empty() && (manual || s.limits.iter().any(|w| !s.expired(w, now()))) => s,
             _ => {
+                if self.pins.iter().any(|pin| pin.provider == provider) {
+                    button(p, hits, rect(x + 136., y, 80., 26.), tr("Unpin"), Choice::UnpinProvider(provider), false);
+                }
                 self.empty_view(p, box_r, hits, provider);
                 return;
             }
@@ -1622,28 +1608,28 @@ impl Dashboard {
         button(
             p,
             hits,
-            rect(x + 136., y, 85., 26.),
+            rect(x + 136., y, 80., 26.),
             if manual { tr("Imported") } else { tr("Sync") },
-            if manual { Choice::Import } else { Choice::Sync },
+            if manual { Choice::Import } else { Choice::Refresh },
             !manual,
         );
         let pages = s.limits.len().div_ceil(2);
         let page = self.page % pages;
-        let more = if pages > 1 { (usage.x - x - 226.).clamp(44., 62.) } else { 0. };
+        let more = if pages > 1 { (usage.x - x - 298.).clamp(40., 56.) } else { 0. };
         let t = now();
         let last_update = stamp(s.at, t.saturating_sub(s.at) > 86400);
-        let room = usage.x - more - (x + 234.);
+        let room = usage.x - more - (x + 306.);
         if room > 36. {
             let time = if room >= 78. {
                 trf("Updated {}", &[&last_update])
             } else {
-                p.icon('\u{E72C}', rect(x + 226., y, 12., 26.), 9., soft);
+                p.icon('\u{E72C}', rect(x + 298., y, 12., 26.), 9., soft);
                 last_update
             };
             let inset = if room >= 78. { 0. } else { 13. };
             text(
                 p,
-                rect(x + 227. + inset, y, room - inset, 26.),
+                rect(x + 299. + inset, y, room - inset, 26.),
                 &time,
                 fit(p, &time, 11., 450, room - inset),
                 450,
@@ -1668,7 +1654,8 @@ impl Dashboard {
             let old = s.expired(w, t);
             let paint = color(provider, if old { 100. } else { w.left }, ink.0 < 128);
             let pinned = self.is_pinned(provider, w);
-            card(p, item, paint, pinned);
+            let slot = item;
+            let item = raised_card(p, slot, paint, pinned);
             let label = window(w);
             let title_width = item.w - 109.;
             let size = fit(p, &label, 13.5, 650, title_width);
@@ -1682,7 +1669,7 @@ impl Dashboard {
                 Align::Left,
             );
             if !old || pinned {
-                let pin = rect(item.x + item.w - 91., item.y + 5., 84., 25.);
+                let pin = rect(slot.x + slot.w - 91., slot.y + 5., 84., 25.);
                 p.round_rect(pin, 9., tint(if pinned { paint } else { ink }, if pinned { 42 } else { 18 }));
                 pin_icon(p, rect(pin.x + 3., pin.y, 21., pin.h), paint, pinned);
                 let label = if pinned { tr("Pinned") } else { tr("Pin") };
@@ -1714,7 +1701,8 @@ impl Dashboard {
                     Align::Center,
                 );
             } else {
-                gauge(p, cx, mid, rad, w.left, paint);
+                self.glow(p, item, provider, w, paint);
+                gauge(p, cx, mid, rad, self.animated(provider, w), paint);
                 let countdown = w.reset.map(|v| soon(v - t)).unwrap_or_default();
                 let date = w.reset.map(|v| stamp(v, true)).unwrap_or_else(|| "—".into());
                 if item.h < 98. {
@@ -1801,7 +1789,23 @@ fn switch(p: &mut Painter, hits: &mut Vec<HitRegion>, slot: RectF, s: &str, c: C
     hit(hits, slot, c);
 }
 fn card(p: &mut Painter, r: RectF, paint: Rgba, selected: bool) {
+    surface(p, r, r, paint, selected, 0.);
+}
+
+// Keep pointer targets at their original positions throughout the lift.
+fn raised_card(p: &mut Painter, slot: RectF, paint: Rgba, selected: bool) -> RectF {
+    let progress = crate::motion::lift(slot);
+    let depth = if slot.h < 48. { 0.75 } else if crate::motion::advanced() { 2. } else { 1.4 };
+    let r = RectF { y: slot.y - progress * depth, ..slot };
+    surface(p, slot, r, paint, selected, progress);
+    r
+}
+
+fn surface(p: &mut Painter, slot: RectF, r: RectF, paint: Rgba, selected: bool, lift: f32) {
     let radius = if r.h < 48. { 9. } else { 14. };
+    if lift > 0. {
+        p.round_rect(slot, radius, tint(paint, (46. * lift) as u8));
+    }
     if p.theme.text.0 < 128 {
         p.round_rect(r, radius, Rgba(255, 255, 255, 239));
         p.sheen(r, radius, paint, if selected { 22 } else { 9 });
@@ -1810,7 +1814,16 @@ fn card(p: &mut Painter, r: RectF, paint: Rgba, selected: bool) {
         p.blend_rect(r, radius, tint(paint, if selected { 47 } else { 26 }), tint(paint, 5));
     }
     p.round_rect_stroke(r.inset(0.5), radius, 1., tint(paint, if selected { 135 } else { 27 }));
-    p.light_as(r, radius);
+    if lift > 0. {
+        p.round_rect_stroke(r.inset(0.75), radius, 1.5, tint(paint, (132. * lift) as u8));
+        if r.w >= 2. * radius + 18. && let Some((x, y)) = crate::motion::pointer().filter(|&(x, y)| slot.contains(x, y)) {
+            let width = (r.w * 0.23).clamp(18., 58.);
+            let x = (x - width / 2.).clamp(r.x + radius, r.x + r.w - radius - width);
+            let edge = if y <= r.y + r.h * 0.5 { r.y } else { r.y + r.h - 1.5 };
+            p.round_rect(rect(x, edge, width, 1.5), 0.75, tint(paint, (211. * lift) as u8));
+        }
+    }
+    p.light_as(slot, radius);
 }
 fn meter(p: &mut Painter, bar: RectF, paint: Rgba, left: f64) {
     p.round_rect(bar, bar.h * 0.5, tint(paint, 36));
@@ -2225,7 +2238,7 @@ mod tests {
         assert!(d.linked(id));
         assert_eq!(d.reading(id, now()).unwrap().1.left, 42.);
         d.choose(Choice::Pin(id, 0), &tx);
-        assert!(d.pin.as_ref().unwrap().web);
+        assert!(d.pins[0].web);
         d.reports[0][3] = Some(Ok(Snapshot::new(vec![sample(300, 70., now() + 600)])));
         assert!(!d.linked(id));
         assert_eq!(d.reading(id, now()).unwrap().1.left, 70.);
@@ -2421,7 +2434,7 @@ mod tests {
         assert!(d.indicator().is_none());
         d.reports[0][0] = Some(Err(Failure::Unavailable));
         d.choose(Choice::Unpin, &tx);
-        assert!(d.pin.is_none());
+        assert!(d.pins.is_empty());
         assert!(d.pin_timer.is_none());
     }
 
@@ -2491,7 +2504,7 @@ mod tests {
         d.choose(Choice::Source(false), &tx);
         assert!(d.get(p).is_some());
         d.choose(Choice::Clear, &tx);
-        assert!(d.get(p).is_none() && d.pin.is_none());
+        assert!(d.get(p).is_none() && d.pins.is_empty());
         d.import = Some(Import::Waiting(104));
         d.choose(Choice::Source(true), &tx);
         assert!(!d.receive(&event));
@@ -2633,7 +2646,7 @@ mod tests {
         }
         d.reports[0][3] = Some(Ok(Snapshot::new(vec![sample(300, 87., t + 9250), sample(10080, 19., t + 98500)])));
         d.reports[1] = d.reports[0].clone();
-        d.pin = Some(Pin {
+        d.pins.push(Pin {
             provider: Provider::Codex,
             web: false,
             period: 300,
@@ -2657,6 +2670,12 @@ mod tests {
             ("quota-night", None),
             ("quota-dialog", Some(Provider::Gemini)),
             ("quota-preview", Some(Provider::Gemini)),
+            ("quota-pins", None),
+            ("quota-both-pins", None),
+            ("quota-pins-detail", Some(Provider::Claude)),
+            ("quota-history-week", Some(Provider::Codex)),
+            ("quota-history-month", Some(Provider::Codex)),
+            ("quota-history-night", Some(Provider::Codex)),
             ("quota-missing", None),
         ] {
             d.web = matches!(name, "quota-web" | "sync-browser" | "sync-connected");
@@ -2677,7 +2696,21 @@ mod tests {
                 LinkState::Off
             };
             d.modes[Provider::Gemini as usize] = if name == "sync-shared" { Mode::Shared } else { Mode::Local };
-            let night = matches!(name, "quota-night" | "quota-both-dark");
+            d.insights.close_chart();
+            if name == "quota-pins" {
+                for id in [Provider::Claude, Provider::Antigravity, Provider::Gemini] {
+                    let limit = &d.reports[0][id as usize].as_ref().unwrap().as_ref().unwrap().limits[0];
+                    d.pins.push(Pin { provider: id, web: false, period: limit.minutes, group: limit.label.clone() });
+                }
+                assert_eq!(d.indicator().unwrap().badge.as_deref(), Some("GPT 72% · CL 14% · AG 46% · GM 87%"));
+            } else if name.starts_with("quota-history-") {
+                d.insights.example_history(t);
+                d.insights.select_range(if name == "quota-history-week" { 7 } else { 30 });
+                d.insights.select_day(2);
+            } else if name == "quota-missing" {
+                d.pins.truncate(1);
+            }
+            let night = matches!(name, "quota-night" | "quota-both-dark" | "quota-history-night");
             let theme = &cfg.themes[if night { "aurora" } else { "mist" }];
             d.layout = if name == "quota-bars" {
                 QuotaLayout::Bars

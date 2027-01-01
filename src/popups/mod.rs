@@ -34,6 +34,8 @@ pub enum PopupKind {
     Notification { app: String, title: String, body: String, aumid: String },
     /// Something the Tools tab has done (or couldn't do).
     Note { glyph: char, title: String, detail: String },
+    /// Alerts from pinned limits and the optional thermal monitor.
+    Usage { glyph: char, title: String, detail: String },
 }
 
 const ERROR_MS: u64 = 5000;
@@ -48,7 +50,7 @@ impl PopupKind {
             PopupKind::Error(_) => ERROR_MS,
             PopupKind::Timer { .. } => TIMER_MS,
             PopupKind::Reminder { .. } => REMINDER_MS,
-            PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } => LONG_MS,
+            PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } | PopupKind::Usage { .. } => LONG_MS,
             _ => configured,
         }
     }
@@ -57,7 +59,7 @@ impl PopupKind {
     pub fn size(&self) -> SizeClass {
         match self {
             PopupKind::Volume { .. } | PopupKind::Brightness(_) | PopupKind::Mic(_) | PopupKind::Caps(_) => SizeClass::Level,
-            PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Error(_) | PopupKind::Timer { .. } | PopupKind::Reminder { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } => {
+            PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Error(_) | PopupKind::Timer { .. } | PopupKind::Reminder { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } | PopupKind::Usage { .. } => {
                 SizeClass::Popup
             },
         }
@@ -70,7 +72,7 @@ impl PopupKind {
 
     /// Waits until it can be seen, when the island is hidden or open.
     pub fn can_wait(&self) -> bool {
-        matches!(self, PopupKind::Reminder { .. })
+        matches!(self, PopupKind::Reminder { .. } | PopupKind::Usage { .. })
     }
 
     /// `other` takes its place; two reminders both show.
@@ -211,7 +213,7 @@ pub fn popup_content(k: &PopupKind) -> PopupContent {
             let (head, line) = notification_lines(app, title, body);
             ('\u{EA8F}', head, line, None)
         }
-        PopupKind::Note { glyph, title, detail } => (*glyph, title.clone(), detail.clone(), None),
+        PopupKind::Note { glyph, title, detail } | PopupKind::Usage { glyph, title, detail } => (*glyph, title.clone(), detail.clone(), None),
     };
     let muted = matches!(k, PopupKind::Volume { muted: true, .. });
     PopupContent { glyph, title, detail, level, muted }
@@ -270,6 +272,19 @@ pub fn draw(p: &mut Painter, r: RectF, k: &PopupKind) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn alerts_from_distinct_services_survive_a_hidden_island() {
+        let make = |name: &str| PopupKind::Usage { glyph: '!', title: name.into(), detail: "10%".into() };
+        let mut queue = PopupQueue::default();
+        assert!(make("A").can_wait());
+        queue.push(make("A"), 0, 100);
+        queue.push(make("B"), 0, 100);
+        queue.push(make("B"), 0, 100);
+        assert_eq!(queue.current(0), Some(&make("A")));
+        assert_eq!(queue.current(LONG_MS), Some(&make("B")));
+        assert!(queue.current(2 * LONG_MS).is_none());
+    }
 
     #[test]
     fn a_notification_says_who_it_is_from_and_what() {

@@ -4,6 +4,8 @@
 //! written straight into config.toml, which the island already watches, so
 //! it applies live.
 
+mod studio;
+
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::ops::Range;
@@ -122,6 +124,7 @@ enum Hit {
     Slider(usize, RectF),
     Panel(&'static str, bool),
     Theme(String),
+    Studio(studio::Action),
     ThemeGroup(ThemeGroup),
     ThemePage(usize),
     Unmute(String),
@@ -158,6 +161,7 @@ const CHECK_MS: u32 = 250;
 const TIMER_SLIDE: usize = 3;
 /// Looks again while Windows' dialog for a backup is up.
 const TIMER_BACKUP: usize = 4;
+const TIMER_STUDIO: usize = 5;
 const SLIDE_FRAME_MS: u32 = 15;
 
 struct Win {
@@ -177,6 +181,7 @@ struct Win {
     /// The title bar and Mica are light.
     light: bool,
     _closed: Closed,
+    studio_job: Option<std::sync::mpsc::Receiver<studio::Reply>>,
 }
 
 /// Queue cleanup on the island thread, after any nested WM_NCDESTROY.
@@ -198,6 +203,7 @@ struct View {
     theme_group: ThemeGroup,
     /// Index of the first swatch requested, or follow the active theme.
     theme_page: Option<usize>,
+    studio_notice: Option<&'static str>,
     page: usize,
     cfg: Config,
     scroll: f32,
@@ -445,12 +451,13 @@ impl Win {
         Ok(Win {
             hwnd,
             _closed: closed,
+            studio_job: None,
             dev,
             _target: target,
             content,
             surface,
             text: TextCache::default(),
-            view: View { pages: pages(), theme_group: ThemeGroup::All, theme_page: None, page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() },
+            view: View { pages: pages(), theme_group: ThemeGroup::All, theme_page: None, studio_notice: None, page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() },
             hits: Vec::new(),
             finger: None,
             tracking: false,
@@ -574,6 +581,7 @@ impl Win {
                 }
                 self.redraw();
             }
+            WM_TIMER if wparam.0 == TIMER_STUDIO => self.receive_studio(),
             WM_REDRAW_NOW => self.redraw(),
             WM_TRAY_NOW => {
                 if self.look_at_tray() {
@@ -659,6 +667,10 @@ impl Win {
 
     /// Slides the switch for `table`.`key` over to `on`.
     fn start_slide(&mut self, table: &'static str, key: &'static str, on: bool) {
+        if !crate::motion::enabled() {
+            self.view.flip = None;
+            return;
+        }
         self.view.flip = Some((table, key, on, Instant::now()));
         unsafe {
             SetTimer(Some(self.hwnd), TIMER_SLIDE, SLIDE_FRAME_MS, None);
@@ -741,8 +753,11 @@ impl Win {
             }
             Hit::Theme(name) => {
                 self.view.theme_page = None;
-                self.write("", "theme", &toml_string(&name));
+                self.view.studio_notice = None;
+                let (table, key) = self.studio_selection();
+                self.write(table, key, &toml_string(&name));
             }
+            Hit::Studio(action) => self.on_studio(action),
             Hit::ThemeGroup(group) => {
                 self.view.theme_group = group;
                 self.view.theme_page = Some(0);
@@ -871,7 +886,9 @@ impl Win {
         self.view.ptr = if touch::from_finger() { Pointer::default() } else { Pointer { down: false, ..self.view.ptr } };
         let Some((i, _, v)) = drag else { return };
         if let Some((t, k, _, _, step)) = self.view.slider_of(i) {
-            self.write(t, k, &slider_toml(v, step));
+            if t != "island" || !self.studio_slide(k, v) {
+                self.write(t, k, &slider_toml(v, step));
+            }
         }
         self.redraw();
     }
@@ -1111,6 +1128,7 @@ impl View {
     fn control_w(&self, p: &Painter, row: &Row) -> f32 {
         match &row.control {
             Control::Themes => widgets::segments_width(p, &gallery_filters()),
+            Control::ThemeSchedule => 62.,
             Control::Toggle { .. } | Control::Panel(_) => {
                 let st = TextStyle { size: 14.0, ..TextStyle::default() };
                 let words = p.text_width(tr("On"), &st).max(p.text_width(tr("Off"), &st)).ceil();
@@ -1164,6 +1182,8 @@ impl View {
             }
             Control::Slider { .. } => self.draw_slider(p, right, cy, i, row, hits),
             Control::Themes => self.draw_themes(p, r, hits),
+            Control::ThemeStudio => self.draw_studio(p, r, hits),
+            Control::ThemeSchedule => self.draw_schedule(p, r, hits),
             Control::Muted => {
                 let hint = tr("None. Use the bell-off button on a notification to mute its app.");
                 self.draw_chips(p, r, &self.cfg.notifications.muted_apps, hint, Hit::Unmute, hits);
@@ -1230,18 +1250,26 @@ impl View {
 
     fn gallery(&self) -> Vec<&str> {
         let (earlier, latest) = config::GALLERY.split_at(config::NEW_THEMES_START);
-        if self.theme_group == ThemeGroup::New {
-            return latest.to_vec();
-        }
+        let featured = ["liquid", "aurora", "black", config::WALLPAPER_THEME];
         let names = self.cfg.theme_names();
-        latest.iter().chain(earlier).copied()
-            .chain(names.into_iter().filter(|key| !config::GALLERY.contains(key)))
+        let mut ordered: Vec<_> = featured.into_iter().chain(latest.iter().copied())
+            .chain(earlier.iter().copied().filter(|key| !featured.contains(key)))
+            .chain(names.into_iter().filter(|key| !config::GALLERY.contains(key) && !featured.contains(key)))
+            .filter(|key| self.theme_group != ThemeGroup::New || featured.contains(key) || latest.contains(key))
             .filter(|key| self.cfg.themes.get(*key).is_some_and(|t| match self.theme_group {
                 ThemeGroup::All | ThemeGroup::New => true,
                 ThemeGroup::Light => is_light_theme(t),
                 ThemeGroup::Dark => !is_light_theme(t),
             }))
-            .collect()
+            .collect();
+        if !self.cfg.studio.favorites.is_empty() || !self.cfg.studio.designs.is_empty() {
+            ordered.sort_by_key(|key| {
+                if self.cfg.studio.favorites.iter().any(|f| f == *key) { 0 }
+                else if self.cfg.studio.designs.contains_key(*key) { 1 }
+                else { 2 }
+            });
+        }
+        ordered
     }
 
     fn gallery_page(&self, names: &[&str]) -> GalleryPage {
@@ -1281,15 +1309,15 @@ impl View {
             theme_fill(p, card, 9.0, t, 255);
             p.sheen(card, 9.0, t.accent, if look == Look::Idle { 31 } else { 53 });
             p.round_rect_stroke(card, 9.0, 1.0, translucent(t.text, 23));
-            p.round_rect(RectF { x, y: y - 6.5, w: 47.0, h: 13.0 }, 6.5, translucent(t.text, 26));
+            p.round_rect(RectF { x, y: y - 6.5, w: 37.0, h: 13.0 }, 6.5, translucent(t.text, 26));
             p.circle(x + 7.0, y, 2.7, t.accent);
-            wave(p, x + 22.0, y, 0.53, t.text);
+            wave(p, x + 15.0, y, 0.51, t.text);
             if on {
-                p.circle(card.x + card.w - 17.0, y, 8.0, t.accent);
-                p.icon('\u{E73E}', RectF { x: card.x + card.w - 25.0, y: y - 8.0, w: 16.0, h: 16.0 },
+                p.circle(card.x + card.w - 41.0, y, 8.0, t.accent);
+                p.icon('\u{E73E}', RectF { x: card.x + card.w - 49.0, y: y - 8.0, w: 16.0, h: 16.0 },
                     9.0, if is_light_theme(t) { WHITE } else { translucent(t.tint, 255) });
             } else {
-                p.circle(card.x + card.w - 16.0, y, 4.6, t.accent);
+                p.circle(card.x + card.w - 41.0, y, 4.6, t.accent);
             }
             let label = theme_name(name);
             let room = card.w - 17.0;
@@ -1302,6 +1330,15 @@ impl View {
                 p.round_rect(card, 9.0, translucent(t.text, 29));
             }
             hits.push((card, Hit::Theme(name.to_string())));
+            let star = RectF { x: card.x + card.w - 29., y: y - 13., w: 26., h: 26. };
+            let pinned = self.cfg.studio.favorites.iter().any(|f| f == name);
+            let star_look = self.ptr.look(star);
+            if star_look != Look::Idle {
+                p.round_rect(star, 9., translucent(t.text, 32));
+            }
+            p.icon(if pinned { '\u{E735}' } else { '\u{E734}' }, star, 14.,
+                if pinned { t.accent } else { translucent(t.text, if star_look == Look::Idle { 166 } else { 255 }) });
+            hits.push((star, Hit::Studio(studio::Action::Favorite(name.to_owned()))));
         }
     }
 
@@ -1544,6 +1581,8 @@ fn themes_in_row(w: f32) -> usize {
 fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
     match r.control {
         Control::Themes => theme_height(w, START_H, cfg.themes.len()),
+        Control::ThemeStudio => 226.,
+        Control::ThemeSchedule => 178.,
         Control::AiAssistants => apps::assistants_height(cfg, w),
         Control::AiAdd => apps::add_height(cfg, w),
         Control::Player => apps::player_height(cfg, w),
@@ -1687,10 +1726,11 @@ fn button_rows(labels: &[&str], w: f32) -> Vec<usize> {
 /// one of the user's own as it is named.
 fn theme_name(name: &str) -> String {
     let builtin = match name {
-        config::WALLPAPER_THEME => k!("Wallpaper"),
+        config::WALLPAPER_THEME => k!("Adaptive"),
+        "liquid" => k!("Liquid Glass"),
         "glass" => k!("Glass"),
         "mono" => k!("Mono"),
-        "black" => k!("Black"),
+        "black" => k!("OLED Black"),
         "graphite" => k!("Graphite"),
         "light" => k!("Light"),
         "ocean" => k!("Ocean"),
@@ -1857,7 +1897,7 @@ mod tests {
     fn view(title: &str, ptr: Pointer) -> View {
         let pages = pages();
         let page = pages.iter().position(|p| p.title == title).expect("page");
-        let mut v = View { pages, theme_group: ThemeGroup::All, theme_page: None, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() };
+        let mut v = View { pages, theme_group: ThemeGroup::All, theme_page: None, studio_notice: None, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() };
         v.clamp_scroll();
         v
     }
@@ -1872,18 +1912,29 @@ mod tests {
     fn gallery_filters_use_the_effective_palette_and_keep_custom_themes() {
         let mut v = view("Appearance", Pointer::default());
         v.cfg.themes.insert("Blue".into(), v.cfg.themes["mist"].clone());
-        assert_eq!(v.gallery().len(), 111);
+        assert_eq!(v.gallery().len(), 112);
         v.theme_group = ThemeGroup::New;
         let latest = v.gallery();
-        assert_eq!(latest.len(), 15);
-        assert_eq!(latest.iter().filter(|&&key| is_light_theme(&v.cfg.themes[key])).count(), 8);
-        assert!(latest.iter().all(|&key| v.cfg.themes[key].tint_mid.is_some() && v.cfg.themes[key].tint_end.is_some()));
+        assert_eq!(latest.len(), 19);
+        assert_eq!(latest[..4], ["liquid", "aurora", "black", config::WALLPAPER_THEME]);
+        assert_eq!(latest[4..].iter().filter(|&&key| is_light_theme(&v.cfg.themes[key])).count(), 8);
+        assert!(latest[4..].iter().all(|&key| v.cfg.themes[key].tint_mid.is_some() && v.cfg.themes[key].tint_end.is_some()));
         assert!(!latest.contains(&"Blue"));
         v.theme_group = ThemeGroup::Light;
         assert!(v.gallery().contains(&"Blue"));
         let n = v.gallery().len();
         v.theme_group = ThemeGroup::Dark;
-        assert_eq!(n + v.gallery().len(), 111);
+        assert_eq!(n + v.gallery().len(), 112);
+    }
+
+    #[test]
+    fn favorites_come_first_without_duplicating_an_existing_theme() {
+        let mut v = view("Appearance", Pointer::default());
+        v.cfg.studio.favorites = vec!["violet".into(), "violet".into(), "absent".into()];
+        let gallery = v.gallery();
+        assert_eq!(gallery[0], "violet");
+        assert_eq!(gallery.len(), v.cfg.themes.len());
+        assert_eq!(gallery.iter().filter(|k| **k == "violet").count(), 1);
     }
 
     #[test]
@@ -1923,6 +1974,26 @@ mod tests {
     }
 
     #[test]
+    fn the_studio_and_hours_fit_the_smallest_page_and_have_separate_hit_targets() {
+        let mut v = view("Appearance", Pointer::default());
+        v.size = (MIN_W, MIN_H - 32.);
+        let mut all = Vec::new();
+        crate::ui::painter::shot::take("settings-studio-hits", v.content_w() as u32, 411, |p| {
+            let studio = RectF { x: 0., y: 0., w: v.content_w(), h: 226. };
+            v.draw_studio(p, studio, &mut all);
+            v.draw_schedule(p, RectF { y: 233., h: 178., ..studio }, &mut all);
+        });
+        assert_eq!(all.len(), 16);
+        for (i, (r, h)) in all.iter().enumerate() {
+            assert!(r.x >= 0. && r.y >= 0. && r.x + r.w <= v.content_w() && r.y + r.h <= 411., "{h:?}");
+            for (s, other) in &all[..i] {
+                assert!(s.x + s.w <= r.x || r.x + r.w <= s.x || s.y + s.h <= r.y || r.y + r.h <= s.y,
+                    "{h:?} {r:?} overlaps {other:?} {s:?}");
+            }
+        }
+    }
+
+    #[test]
     #[ignore = "picture"]
     fn picture_ai_themes() {
         let lang = crate::i18n::current();
@@ -1940,6 +2011,19 @@ mod tests {
             widgets::set_light(is_light_theme(active));
             let t = Theme { text: ink(), subtext: faint(0x9E), accent: widgets::window_accent(active.accent), ..Theme::default() };
             crate::ui::painter::shot::take(name, W as u32, v.size.1 as u32, |p| {
+                p.with_theme(&t, |p| v.draw(p, true, &mut Vec::new()))
+            });
+        }
+        v.theme_group = ThemeGroup::All;
+        v.cfg.theme = "aurora".into();
+        v.cfg.studio.schedule = true;
+        v.cfg.studio.favorites = vec!["liquid".into(), "aurora".into()];
+        let narrow = std::env::var_os("NP_AS_10").is_some();
+        v.size = (if narrow { MIN_W } else { W }, 736.);
+        let t = Theme { text: ink(), subtext: faint(0x9E), accent: widgets::window_accent(v.cfg.active_theme().accent), ..Theme::default() };
+        for (name, scroll) in [("themes-featured", 0.), ("themes-studio", PREVIEW_H + 2. * CARD_GAP + v.row_heights()[0])] {
+            v.scroll = scroll;
+            crate::ui::painter::shot::take(name, v.size.0 as u32, v.size.1 as u32, |p| {
                 p.with_theme(&t, |p| v.draw(p, true, &mut Vec::new()))
             });
         }

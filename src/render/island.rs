@@ -45,6 +45,7 @@ pub struct IslandVisual {
     geometry: CompositionRoundedRectangleGeometry,
     backdrop: SpriteVisual,
     tint: SpriteVisual,
+    wash: Option<SpriteVisual>,
     content: SpriteVisual,
     /// The glass highlight under the hovered taskbar icon.
     hl: SpriteVisual,
@@ -102,6 +103,23 @@ fn island_brush(c: &Compositor, start: Rgba, theme: &Theme) -> Result<Compositio
         brush.SetStartPoint(Vector2 { x: 0.0, y: 0.5 })?;
         brush.SetEndPoint(Vector2 { x: 1.0, y: 0.5 })?;
         let stops = brush.ColorStops()?;
+        if theme.finish == crate::config::studio::Finish::Liquid {
+            // A narrow rim and a second, dim reflection, stretched by the
+            // compositor with the island. No texture, clock or extra visual.
+            brush.SetStartPoint(Vector2 { x: 0.5, y: 0.0 })?;
+            brush.SetEndPoint(Vector2 { x: 0.5, y: 1.0 })?;
+            let frost = |v: Rgba, n: u16| {
+                let ch = |channel: u8| (u16::from(channel) + (255 - u16::from(channel)) * n / 100) as u8;
+                Rgba(ch(v.0), ch(v.1), ch(v.2), start.3)
+            };
+            let mut mid = theme.tint_mid.unwrap_or(start);
+            mid.3 = start.3;
+            for (at, shade) in [(0., frost(start, 74)), (0.014, frost(start, 15)), (0.18, start),
+                (0.52, mid), (0.96, end), (0.992, frost(end, 7)), (1., frost(end, 48))] {
+                stops.Append(&c.CreateColorGradientStopWithOffsetAndColor(at, color(shade))?)?;
+            }
+            return brush.cast();
+        }
         stops.Append(&c.CreateColorGradientStopWithOffsetAndColor(0.0, color(start))?)?;
         if let Some(mut mid) = theme.tint_mid {
             mid.3 = start.3;
@@ -114,6 +132,29 @@ fn island_brush(c: &Compositor, start: Rgba, theme: &Theme) -> Result<Compositio
         return Ok(brush);
     }
     c.CreateColorBrushWithColor(color(start))?.cast()
+}
+
+impl IslandVisual {
+    /// One pass of light through the existing middle stop. Host backdrop
+    /// unavailable, a legacy compositor or a music tint simply skip it.
+    pub fn animate_aurora(&self) -> Result<()> {
+        use windows::UI::Composition::CompositionLinearGradientBrush;
+        if !crate::motion::enabled() { return Ok(()); }
+        for layer in [&self.tint, &self.backdrop] {
+            let Ok(brush) = layer.Brush().and_then(|b| b.cast::<CompositionLinearGradientBrush>()) else { continue };
+            let stops = brush.ColorStops()?;
+            if stops.Size()? != 3 { continue; }
+            let sweep = self.dev_compositor.CreateScalarKeyFrameAnimation()?;
+            let advanced = crate::motion::advanced();
+            for (at, x) in [(0., if advanced { 0.12 } else { 0.23 }), (0.47, 0.68), (0.76, 0.54), (1., 0.5)] {
+                sweep.InsertKeyFrame(at, x)?;
+            }
+            let duration = if advanced { 760. } else { 520. };
+            sweep.SetDuration(TimeSpan { duration: (duration * self.pace) as i64 * 10_000 })?;
+            return stops.GetAt(1)?.StartAnimation(&HSTRING::from("Offset"), &sweep);
+        }
+        Ok(())
+    }
 }
 
 /// The closed island's fade when it is hidden, and back.
@@ -160,7 +201,7 @@ fn period(pace: f32) -> TimeSpan {
 fn spring2(c: &windows::UI::Composition::Compositor, pace: f32, v: Vector2) -> Result<windows::UI::Composition::SpringVector2NaturalMotionAnimation> {
     let a = c.CreateSpringVector2Animation()?;
     a.SetFinalValue(&IReference::from(v))?;
-    a.SetDampingRatio(SPRING_DAMPING)?;
+    a.SetDampingRatio(if crate::motion::advanced() { 0.73 } else { SPRING_DAMPING })?;
     a.SetPeriod(period(pace))?;
     Ok(a)
 }
@@ -168,7 +209,7 @@ fn spring2(c: &windows::UI::Composition::Compositor, pace: f32, v: Vector2) -> R
 fn spring3(c: &windows::UI::Composition::Compositor, pace: f32, v: Vector3) -> Result<windows::UI::Composition::SpringVector3NaturalMotionAnimation> {
     let a = c.CreateSpringVector3Animation()?;
     a.SetFinalValue(&IReference::from(v))?;
-    a.SetDampingRatio(SPRING_DAMPING)?;
+    a.SetDampingRatio(if crate::motion::advanced() { 0.73 } else { SPRING_DAMPING })?;
     a.SetPeriod(period(pace))?;
     Ok(a)
 }
@@ -264,7 +305,8 @@ impl IslandVisual {
         let shoulders = Shoulders::new(c, &dev.d2d_factory, &root, &island)?;
         let anchor = c.CreatePropertySet()?;
         anchor.InsertVector3(&HSTRING::from("at"), Vector3::default())?;
-        let pin = c.CreateExpressionAnimationWithExpression(&HSTRING::from("anchor.at - island.Offset"))?;
+        anchor.InsertScalar(&HSTRING::from("slide"), 0.0)?;
+        let pin = c.CreateExpressionAnimationWithExpression(&HSTRING::from("anchor.at - island.Offset + Vector3(anchor.slide, 0.0, 0.0)"))?;
         pin.SetReferenceParameter(&HSTRING::from("island"), &island)?;
         pin.SetReferenceParameter(&HSTRING::from("anchor"), &anchor)?;
         content.StartAnimation(&HSTRING::from("Offset"), &pin)?;
@@ -278,6 +320,7 @@ impl IslandVisual {
             geometry,
             backdrop,
             tint,
+            wash: None,
             content,
             hl,
             hl_geo,
@@ -330,6 +373,41 @@ impl IslandVisual {
 
     pub fn set_pace(&mut self, pace: f32) {
         self.pace = pace.clamp(0.25, 4.0);
+    }
+
+    /// Animate only a small brush and the existing content. No copied texture.
+    pub fn fade_theme(&mut self, old: &Theme) -> Result<()> {
+        let c = &self.dev_compositor;
+        if self.wash.is_none() {
+            let layer = c.CreateSpriteVisual()?;
+            layer.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
+            layer.SetOpacity(0.0)?;
+            self.island.Children()?.InsertAbove(&layer, &self.tint)?;
+            self.wash = Some(layer);
+        }
+        if let Some(wash) = &self.wash {
+            wash.SetBrush(&island_brush(c,old.tint,old)?)?;
+            let a = fade(c,self.pace,0.0,if crate::motion::advanced() {285} else {190})?;
+            a.InsertKeyFrame(0.0,1.0)?;
+            wash.StartAnimation(&HSTRING::from("Opacity"), &a)?;
+        }
+        Ok(())
+    }
+
+    pub fn enter_tab(&self, direction: f32) -> Result<()> {
+        let c=&self.dev_compositor;
+        let extra=crate::motion::advanced();
+        let time=if extra {220} else {155};
+        let by=direction * if extra {20.0} else {11.0};
+        let ease=c.CreateCubicBezierEasingFunction(Vector2{x:0.16,y:0.80},Vector2{x:0.22,y:1.0})?;
+        let slide=c.CreateScalarKeyFrameAnimation()?;
+        slide.InsertKeyFrame(0.0,by)?;
+        slide.InsertKeyFrameWithEasingFunction(1.0,0.0,&ease)?;
+        slide.SetDuration(TimeSpan { duration: time*10_000 })?;
+        self.anchor.StartAnimation(&HSTRING::from("slide"), &slide)?;
+        let fade=fade(c,1.0,1.0,time)?;
+        fade.InsertKeyFrame(0.0,if extra {0.38} else {0.62})?;
+        self.content.StartAnimation(&HSTRING::from("Opacity"), &fade)
     }
 
     pub fn set_theme(&mut self, t: &Theme) -> Result<()> {
@@ -620,6 +698,7 @@ impl IslandVisual {
 
     /// Fades the content layer to `to` over `duration_ms`, after `delay_ms`.
     pub fn fade_content(&self, to: f32, duration_ms: i64, delay_ms: i64) -> Result<()> {
+        if !crate::motion::enabled() { return self.set_content_opacity(to); }
         let a = self.dev_compositor.CreateScalarKeyFrameAnimation()?;
         a.InsertKeyFrame(1.0, to)?;
         a.SetDuration(TimeSpan { duration: duration_ms * 10_000 })?;
@@ -655,7 +734,10 @@ impl IslandVisual {
             b.SetSize(Vector2 { x: w, y: h })?;
             b.SetOffset(Vector3 { x: i as f32 * (w + gap), y: 0.0, z: 0.0 })?;
             b.SetCenterPoint(Vector3 { x: w / 2.0, y: h / 2.0, z: 0.0 })?;
-            if !self.bars_on {
+            if !crate::motion::enabled() {
+                b.StopAnimation(&HSTRING::from("Scale.Y"))?;
+                b.SetScale(Vector3{x:1.0,y:[0.42,0.84,0.64,0.36][i],z:1.0})?;
+            } else if !self.bars_on {
                 let a = c.CreateScalarKeyFrameAnimation()?;
                 a.InsertKeyFrame(0.0, 0.3)?;
                 a.InsertKeyFrame(0.5, 1.0)?;
@@ -742,6 +824,13 @@ mod tests {
             let hwnd =
                 unsafe { CreateWindowExW(ex, w!("Static"), w!("PixelPerch test"), WS_POPUP, at.left, at.top, W, H, None, None, None, None).unwrap() };
             let mut v = IslandVisual::new(&dev, hwnd).unwrap();
+            // A NOREDIRECTIONBITMAP host is transparent outside the moving
+            // shape. Mask desktop pixels so a red icon behind it is not
+            // counted by red(). The island itself keeps the original bounds.
+            let backing = dev.compositor.CreateSpriteVisual().unwrap();
+            backing.SetRelativeSizeAdjustment(Vector2{x:1.0,y:1.0}).unwrap();
+            backing.SetBrush(&dev.compositor.CreateColorBrushWithColor(color(Rgba(0,0,0,255))).unwrap()).unwrap();
+            v.root.Children().unwrap().InsertAtBottom(&backing).unwrap();
             v.resize_content(&dev, W as f32, H as f32).unwrap();
             unsafe {
                 SetWindowPos(hwnd, Some(HWND_TOPMOST), at.left, at.top, W, H, SWP_SHOWWINDOW | SWP_NOACTIVATE).unwrap();
@@ -805,6 +894,32 @@ mod tests {
     }
 
     const RED: Rgba = Rgba(255, 0, 0, 255);
+
+    #[test]
+    #[ignore = "shows a small test window and reads only its colour bounds"]
+    fn live_transition_ends_on_new_theme_and_resets_tab_position() {
+        let (stage,mut v)=Stage::new();
+        // Match App::new, which positions content relative to the island.
+        v.content_from_island();
+        let old=solid(RED);
+        v.set_theme(&old).unwrap();
+        v.set_shape(Vector2{x:300.,y:48.},Vector2{x:60.,y:6.},0.,None,0.,false).unwrap();
+        wait(450);
+        assert_eq!(red(stage.at),Some((60,6,360,54)));
+        let mut new=solid(Rgba(4,14,28,255));
+        new.finish=crate::config::studio::Finish::Aurora;
+        new.tint_mid=Some(Rgba(16,90,78,255));
+        new.tint_end=Some(Rgba(20,40,110,255));
+        v.set_theme(&new).unwrap();
+        v.fade_theme(&old).unwrap();
+        v.animate_aurora().unwrap();
+        v.set_highlight_now(Some(RectF{x:65.,y:8.,w:30.,h:30.}),4.,RED).unwrap();
+        v.enter_tab(1.).unwrap();
+        wait(40);
+        v.enter_tab(-1.).unwrap();
+        wait(850);
+        assert_eq!(red(stage.at),Some((125,14,155,44)));
+    }
 
     #[test]
     #[ignore = "shows a window and reads its pixels"]

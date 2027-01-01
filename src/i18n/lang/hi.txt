@@ -39,7 +39,6 @@ Auto-hide	स्वतः छिपाएँ
 Background	पृष्ठभूमि
 Battery opens	बैटरी क्लिक पर खुले
 Behaviour	व्यवहार
-Black	काला
 Bluetooth	Bluetooth
 Bluetooth and devices	Bluetooth और डिवाइस
 Bluetooth devices	Bluetooth डिवाइस
@@ -613,7 +612,6 @@ Voice access	वॉइस एक्सेस
 Volume	वॉल्यूम
 Volume mixer	वॉल्यूम मिक्सर
 Wait for this one first	पहले इसके पूरा होने की प्रतीक्षा करें
-Wallpaper	वॉलपेपर
 Wallpapers	वॉलपेपर
 Weather	मौसम
 What drops down from the island	आइलैंड से क्या नीचे आता है
@@ -1014,3 +1012,57 @@ Check browser	ब्राउज़र जाँचें
 Enable in extension	एक्सटेंशन में चालू करें
 Last read {}	अंतिम रीडिंग {}
 Open the browser profile with this service enabled in the extension.	वह ब्राउज़र प्रोफ़ाइल खोलें जिसमें एक्सटेंशन के लिए यह सेवा चालू है।
+30 d	30 दिन
+Accent	एक्सेंट रंग
+Adaptive	अनुकूली
+Advanced	उन्नत
+Assign to day	दिन के लिए चुनें
+Assign to night	रात के लिए चुनें
+Battery	बैटरी
+Battery saver	बैटरी बचतकर्ता
+CPU 90 °C, GPU 85 °C, battery 45 °C where available	सेंसर उपलब्ध होने पर CPU 90 °C, GPU 85 °C, बैटरी 45 °C
+Check plan	प्लान जाँचें
+Choose a colour or file in Windows	Windows में रंग या फ़ाइल चुनें
+Claude redirected to plans. Check Usage or try Refresh.	Claude ने प्लान का पेज खोला। इस्तेमाल देखें या रीफ़्रेश करें।
+Clear history	इतिहास साफ़ करें
+Confirm clear	साफ़ करने की पुष्टि करें
+Could not save theme	थीम सहेजी नहीं जा सकी
+Daily peak used	दिन का सर्वाधिक उपयोग
+Day and night	दिन और रात
+Daytime	दिन
+End colour	अंतिम रंग
+Export theme	थीम निर्यात करें
+Follows the Windows animation setting	Windows की ऐनिमेशन सेटिंग के अनुसार
+Game mode	गेम मोड
+History	इतिहास
+Import theme	थीम आयात करें
+Invalid theme	अमान्य थीम
+Island motion	आइलैंड का ऐनिमेशन
+Liquid Glass	लिक्विड ग्लास
+Low quota	कोटा कम बचा है
+Main text	मुख्य टेक्स्ट
+Middle	मध्य
+New copy	नई कॉपी
+Nighttime	रात
+No history for this source yet	इस स्रोत का अभी कोई इतिहास नहीं है
+No temperature sensor	तापमान सेंसर नहीं मिला
+OLED Black	OLED काला
+Quota reset	कोटा रीसेट हुआ
+Reduce animation and background work in fullscreen	फ़ुल स्क्रीन में ऐनिमेशन और बैकग्राउंड गतिविधि घटाएँ
+Reduce motion and refresh less often on battery	बैटरी पर ऐनिमेशन घटाएँ और कम बार रीफ़्रेश करें
+Secondary	द्वितीयक
+Select a colour to edit a personal copy	अपनी कॉपी में बदलाव के लिए रंग चुनें
+Select a theme, then assign it to a time of day	थीम चुनें, फिर तय करें कि उसे कब दिखाना है
+Show scroll bars	स्क्रॉल बार दिखाएँ
+Smooth	सहज
+Start colour	शुरुआती रंग
+Static	स्थिर
+Temperature alerts	तापमान की चेतावनियाँ
+The theme changed. Try again.	थीम बदल गई है। फिर कोशिश करें।
+Theme Studio	थीम स्टूडियो
+Theme exported	थीम निर्यात की गई
+Theme imported	थीम आयात की गई
+Theme saved	थीम सहेजी गई
+Unpin	अनपिन करें
+Unpin all	सभी अनपिन करें
+Wheel and touch scrolling always work	माउस व्हील और टच से हमेशा स्क्रॉल कर सकते हैं

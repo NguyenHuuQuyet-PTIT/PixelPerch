@@ -404,6 +404,21 @@ mod tests {
     }
 
     #[test]
+    fn settings_transfer_keeps_studio_favorites_motion_and_power_preferences() {
+        let (old,new)=(folder("studio-source"),folder("studio-destination"));
+        let settings="theme = \"aurora\"\n[general]\nmotion = \"advanced\"\ngame_mode = false\ntemperature_alerts = true\n[studio]\nfavorites = [\"aurora\", \"black\"]\nday_hour = 8\nnight_hour = 20\n";
+        fill(&old,settings,"private note");
+        let parsed=crate::config::parse(settings).unwrap();
+        let export=serde_json::to_vec(&collect(&old).unwrap()).unwrap();
+        stage(&new,parse(&export).unwrap(),NOBODY).unwrap();
+        assert!(finish_in(&new));
+        let restored=crate::config::parse(&std::fs::read_to_string(new.join(SETTINGS)).unwrap()).unwrap();
+        assert_eq!(parsed.general,restored.general);
+        assert_eq!(parsed.studio,restored.studio);
+        for d in [old,new] {std::fs::remove_dir_all(d).unwrap();}
+    }
+
+    #[test]
     fn what_was_there_is_kept_beside_it() {
         let (a, b) = (folder("a"), folder("b"));
         fill(&a, "theme = \"black\"", "new");

@@ -81,6 +81,7 @@ struct Message {
 #[serde(rename_all = "lowercase")]
 enum Issue {
     Login,
+    Plan,
     Unreadable,
     Error,
 }
@@ -94,11 +95,14 @@ struct IssueRecord {
 
 impl IssueRecord {
     fn failure(&self, at: i64) -> Failure {
-        if self.at <= 0 || self.at > at + 60 || at.saturating_sub(self.at) >= 900 {
+        // A Claude upgrade redirect suspends automatic retries until the user
+        // visits Usage or asks to retry. Keep the hint until the next reply.
+        if self.at <= 0 || self.at > at + 60 || (!matches!(self.issue, Issue::Plan) && at.saturating_sub(self.at) >= 900) {
             return Failure::Missing;
         }
         match self.issue {
             Issue::Login => Failure::SignIn,
+            Issue::Plan => Failure::Plan,
             Issue::Unreadable => Failure::Unsupported,
             Issue::Error => Failure::Unavailable,
         }
@@ -168,6 +172,7 @@ fn read_message(mut input: impl Read) -> Option<Request> {
     input.read_exact(&mut body).ok()?;
     let msg: Request = serde_json::from_slice(&body).ok()?;
     match &msg {
+        Request::Failed(m) if matches!(m.issue, Issue::Plan) && m.provider != Provider::Claude => None,
         Request::Failed(_) | Request::Subscribe(_) => Some(msg),
         Request::Reading(m) if valid(m.provider, &m.limits) => Some(msg),
         _ => None,
@@ -372,6 +377,16 @@ mod tests {
         assert_eq!(login.failure(150), Failure::SignIn);
         assert_eq!(login.failure(1000), Failure::Missing);
         assert_eq!(login.failure(0), Failure::Missing);
+    }
+
+    #[test]
+    fn upgrade_redirect_remains_actionable_until_claude_replies_again() {
+        let msg = r#"{"provider":"claude","target":"web","issue":"plan"}"#;
+        assert!(matches!(read_message(&frame(msg)[..]), Some(Request::Failed(FailedRead { issue: Issue::Plan, .. }))));
+        assert!(read_message(&frame(&msg.replace("claude","gemini"))[..]).is_none());
+        let plan = IssueRecord { issue: Issue::Plan, at: 100 };
+        assert_eq!(plan.failure(1800), Failure::Plan);
+        assert_eq!(plan.failure(0), Failure::Missing);
     }
 
     #[test]

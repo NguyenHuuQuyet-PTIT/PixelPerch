@@ -4,6 +4,43 @@ What changed in each version of PixelPerch, newest first: the notes of each rele
 
 The setup and portable links in every entry download the [latest PixelPerch AI release](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest). Notes through 1.4.2 describe the [original PixelPerch project](https://github.com/Rover1218/PixelPerch).
 
+# 1.12.0 (2027-01-01)
+
+**PixelPerch AI 1.12.0** mang đến Theme Studio, lịch sử hạn mức và thanh ghim nhiều dịch vụ.
+
+## Which file do I need?
+
+| Máy Windows | Bản cài đặt | Bản chạy trực tiếp |
+|---|---|---|
+| Intel hoặc AMD x64 | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) |
+| ARM64, gồm Snapdragon | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip) |
+
+- Windows 10 phiên bản 2004 trở lên hoặc Windows 11. Nếu dùng bản ZIP, giải nén toàn bộ vào thư mục mới rồi chạy `pixelperch.exe`.
+- Thoát bản gốc trước khi mở PixelPerch AI. Trình cài tạo thư mục và lối tắt riêng. Hai bản dùng chung cơ chế nhận thông báo của Windows. Nếu bản gốc đang giữ quyền này, bản AI sẽ giữ nguyên đăng ký của bản gốc.
+- Các tệp `update.json` và `update-arm64.json` dành cho trình cập nhật. Bản fork dùng khóa ký cập nhật riêng. Các tệp EXE chưa được ký Authenticode.
+
+## Sau khi cập nhật
+
+Trong trình duyệt, mở trang quản lý tiện ích và bấm **Nạp lại** một lần cho **PixelPerch · AI quota**. Kiểm tra phiên bản **1.8.0**. Tiện ích không yêu cầu thêm quyền. Giữ cửa sổ thường của hồ sơ đã đăng nhập mở.
+
+## Hạn mức AI
+
+- Bảng và tiện ích tự yêu cầu dữ liệu đến hạn. Một lượt đọc dùng chung một tab nền tạm, lần lượt kiểm tra từng dịch vụ đã bật và đóng tab khi xong. Tab bạn mở để đăng nhập hoặc chủ động tiếp quản vẫn được giữ.
+- **Ghim** một kỳ cho mỗi dịch vụ để xem cùng lúc trên Island. Di chuột vào để xem chi tiết. Các thông báo và hoạt động khác vẫn có thể được ưu tiên hiển thị.
+- Cảnh báo cho kỳ đã ghim khi còn 20%, 10%, 5% và khi có số mới xác nhận reset. Biểu đồ 7 hoặc 30 ngày ghi mức dùng cao nhất đã quan sát mỗi ngày trên máy. Thiếu dữ liệu sẽ để trống.
+- Dữ liệu và độ chính xác của giờ reset phụ thuộc từng tài khoản và trang dịch vụ. [Hướng dẫn kết nối](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/blob/main/docs/AI-QUOTA.vi.md).
+
+## Giao diện và hệ thống
+
+- Ba mức chuyển động **Tĩnh**, **Mượt** và **Nâng cao**. Ẩn thanh cuộn mặc định trên Island, vẫn cuộn được bằng chuột hoặc cảm ứng. Có thể bật lại trong Cài đặt.
+- Theme Studio, chủ đề yêu thích, lịch ngày và đêm, chia sẻ tệp .pptheme. Thử Liquid Glass, Aurora, OLED Black hoặc màu theo hình nền.
+- Giảm hiệu ứng và giãn thời gian làm mới khi dùng pin hoặc khi ứng dụng toàn màn hình. Có thể bật cảnh báo nhiệt độ nếu máy cung cấp cảm biến phù hợp.
+- Thêm tỷ lệ thời gian sử dụng ứng dụng theo kỳ. Sao lưu cấu hình giữ cả các tùy chọn mới. Việc nhập PDF bằng Word vẫn có thể gặp trục trặc trên một số máy.
+
+## English
+
+Reload the bundled quota extension once after updating to 1.8.0. Automatic readings share a temporary background tab per batch. Pin multiple limits, review local 7/30-day peaks and get alerts on confirmed resets. Theme Studio adds editable colours, favourites, import/export and day/night schedules. Motion and power controls are in Settings. Sensor availability varies by device.
+
 # 1.11.4 (2027-01-01)
 
 **PixelPerch AI 1.11.4** giúp bảng Hạn mức AI cập nhật ngay khi trình duyệt kết nối lại. Bạn có thể mở PixelPerch trước, sau đó mở hồ sơ trình duyệt đã bật tiện ích.

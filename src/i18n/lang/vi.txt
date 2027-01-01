@@ -38,7 +38,6 @@ Auto-hide	Tự động ẩn
 Background	Nền
 Battery opens	Nhấp vào pin để mở
 Behaviour	Hành vi
-Black	Đen
 Bluetooth	Bluetooth
 Bluetooth and devices	Bluetooth & thiết bị
 Bluetooth devices	Thiết bị Bluetooth
@@ -587,7 +586,6 @@ Volume	Âm lượng
 Volume mixer	Bộ trộn âm lượng
 Volume with the wheel	Chỉnh âm lượng bằng con lăn
 Wait for this one first	Hãy đợi mục này xong trước
-Wallpaper	Hình nền
 Wallpapers	Hình nền
 Weather	Thời tiết
 What drops down from the island	Những gì trượt xuống từ island
@@ -1014,3 +1012,57 @@ Move link here	Chuyển kết nối sang đây
 Connection	Kết nối
 Return to Auto	Về tự động
 Allow app reading	Cho phép đọc app
+30 d	30 ngày
+Accent	Màu nhấn
+Adaptive	Đổi theo nền
+Advanced	Nâng cao
+Assign to day	Đặt cho ban ngày
+Assign to night	Đặt cho ban đêm
+Battery	Pin
+Battery saver	Tiết kiệm pin
+CPU 90 °C, GPU 85 °C, battery 45 °C where available	Khi có cảm biến, báo ở 90 °C cho CPU, 85 °C cho GPU và 45 °C cho pin
+Check plan	Kiểm tra gói
+Choose a colour or file in Windows	Chọn màu hoặc tệp trong Windows
+Claude redirected to plans. Check Usage or try Refresh.	Claude chuyển sang trang gói. Hãy xem mức dùng hoặc thử Làm mới.
+Clear history	Xóa lịch sử
+Confirm clear	Xác nhận xóa
+Could not save theme	Không lưu được chủ đề
+Daily peak used	Mức dùng cao nhất trong ngày
+Day and night	Ngày và đêm
+Daytime	Ban ngày
+End colour	Màu cuối
+Export theme	Xuất chủ đề
+Follows the Windows animation setting	Tôn trọng tùy chọn chuyển động của Windows
+Game mode	Chế độ chơi game
+History	Lịch sử
+Import theme	Nhập chủ đề
+Invalid theme	Tệp không hợp lệ
+Island motion	Chuyển động của Island
+Liquid Glass	Kính lỏng
+Low quota	Sắp hết hạn mức
+Main text	Chữ chính
+Middle	Màu giữa
+New copy	Tạo bản sao
+Nighttime	Ban đêm
+No history for this source yet	Chưa có lịch sử cho nguồn này
+No temperature sensor	Không có cảm biến nhiệt
+OLED Black	Đen OLED
+Quota reset	Đã đặt lại hạn mức
+Reduce animation and background work in fullscreen	Giảm chuyển động và tác vụ nền khi toàn màn hình
+Reduce motion and refresh less often on battery	Giảm chuyển động và tần suất làm mới khi dùng pin
+Secondary	Chữ phụ
+Select a colour to edit a personal copy	Chọn màu để chỉnh sửa bản riêng
+Select a theme, then assign it to a time of day	Chọn mẫu rồi đặt cho ban ngày hoặc ban đêm
+Show scroll bars	Hiện thanh cuộn
+Smooth	Mượt
+Start colour	Màu đầu
+Static	Tĩnh
+Temperature alerts	Cảnh báo nhiệt độ
+The theme changed. Try again.	Chủ đề đã thay đổi. Hãy thử lại.
+Theme Studio	Theme Studio
+Theme exported	Đã xuất chủ đề
+Theme imported	Đã nhập chủ đề
+Theme saved	Đã lưu chủ đề
+Unpin	Bỏ ghim
+Unpin all	Bỏ ghim tất cả
+Wheel and touch scrolling always work	Vẫn cuộn được bằng chuột và cảm ứng khi ẩn thanh

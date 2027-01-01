@@ -362,6 +362,13 @@ impl TaskPanel {
             hits.push(HitRegion { rect: pill, action: Action::Task(TaskAction::SortBy(by)), drag: false });
             x -= 4.0;
         }
+        if let Some(summary)=crate::thermal::status(){
+            let gap=RectF { x:find.x+find.w+5.0, w:x-find.x-find.w-10.0, ..r };
+            let style=TextStyle{color:theme.subtext,align:Align::Center,size:10.0,..TextStyle::default()};
+            if p.text_width(&summary,&style) <= gap.w {
+                p.text(&summary,gap,&style);
+            }
+        }
     }
 
     fn draw_row(&self, p: &mut Painter, r: RectF, row: &AppRow, hits: &mut Vec<HitRegion>) {

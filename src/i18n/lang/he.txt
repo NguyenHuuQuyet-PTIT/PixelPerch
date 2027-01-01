@@ -48,7 +48,6 @@ Automatic	אוטומטי
 Background	רקע
 Battery opens	לחיצה על הסוללה פותחת
 Behaviour	התנהגות
-Black	שחור
 Bluetooth	Bluetooth
 Bluetooth and devices	Bluetooth והתקנים
 Bluetooth devices	התקני Bluetooth
@@ -689,7 +688,6 @@ Volume per app	עוצמת קול לכל יישום
 Volume with the wheel	עוצמת קול עם הגלגלת
 Volume, Wi-Fi and more in one click	עוצמת קול, Wi-Fi ועוד בלחיצה אחת
 Wait for this one first	המתן קודם לזה
-Wallpaper	תמונת רקע
 Wallpapers	תמונות רקע
 Weather	מזג אוויר
 Website	אתר אינטרנט
@@ -1015,3 +1013,57 @@ Check browser	בדיקת הדפדפן
 Enable in extension	הפעלה בתוסף
 Last read {}	נקרא ב־{}
 Open the browser profile with this service enabled in the extension.	יש לפתוח את פרופיל הדפדפן שבו השירות הזה מופעל בתוסף.
+30 d	30 ימים
+Accent	צבע הדגשה
+Adaptive	מותאם לרקע
+Advanced	מתקדמת
+Assign to day	בחירה ליום
+Assign to night	בחירה ללילה
+Battery	סוללה
+Battery saver	חיסכון בסוללה
+CPU 90 °C, GPU 85 °C, battery 45 °C where available	מעבד 90 °C, מעבד גרפי 85 °C, סוללה 45 °C אם יש חיישנים
+Check plan	בדיקת המינוי
+Choose a colour or file in Windows	בחירת צבע או קובץ ב־Windows
+Claude redirected to plans. Check Usage or try Refresh.	Claude הפנה לדף המינויים. יש לבדוק את השימוש או לנסות לרענן.
+Clear history	ניקוי היסטוריה
+Confirm clear	אישור ניקוי
+Could not save theme	לא ניתן לשמור את ערכת הנושא
+Daily peak used	שיא השימוש היומי
+Day and night	יום ולילה
+Daytime	יום
+End colour	צבע סיום
+Export theme	ייצוא ערכת נושא
+Follows the Windows animation setting	בהתאם להגדרת ההנפשה של Windows
+Game mode	מצב משחק
+History	היסטוריה
+Import theme	ייבוא ערכת נושא
+Invalid theme	ערכת הנושא אינה תקינה
+Island motion	הנפשת האי
+Liquid Glass	זכוכית נוזלית
+Low quota	נותרה מכסה קטנה
+Main text	טקסט ראשי
+Middle	אמצע
+New copy	עותק חדש
+Nighttime	לילה
+No history for this source yet	עדיין אין היסטוריה למקור הזה
+No temperature sensor	אין חיישן טמפרטורה
+OLED Black	שחור OLED
+Quota reset	המכסה התאפסה
+Reduce animation and background work in fullscreen	הפחתת הנפשות ופעילות ברקע במסך מלא
+Reduce motion and refresh less often on battery	פחות הנפשות ועדכונים בתדירות נמוכה יותר בעת שימוש בסוללה
+Secondary	משני
+Select a colour to edit a personal copy	יש לבחור צבע כדי לערוך עותק אישי
+Select a theme, then assign it to a time of day	יש לבחור ערכת נושא ולשייך אותה לשעה ביום
+Show scroll bars	הצג פסי גלילה
+Smooth	חלקה
+Start colour	צבע התחלה
+Static	ללא הנפשה
+Temperature alerts	התראות טמפרטורה
+The theme changed. Try again.	ערכת הנושא השתנתה. יש לנסות שוב.
+Theme Studio	סטודיו לערכות נושא
+Theme exported	ערכת הנושא יוצאה
+Theme imported	ערכת הנושא יובאה
+Theme saved	ערכת הנושא נשמרה
+Unpin	בטל הצמדה
+Unpin all	בטל את כל ההצמדות
+Wheel and touch scrolling always work	אפשר תמיד לגלול בגלגלת או במגע

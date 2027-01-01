@@ -110,6 +110,9 @@ const TIMER_REVEAL: usize = 19;
 /// config.toml couldn't be read: another look soon, as Windows says nothing
 /// when it can be.
 const TIMER_CONFIG: usize = 20;
+const TIMER_THEME: usize = 21;
+const TIMER_TEMP: usize = 22;
+const TIMER_CARD: usize = 23;
 const CONFIG_AGAIN_MS: u32 = 2000;
 /// The pointer moving over a scrolling tab wakes its bar this often at most (ms).
 const BAR_WAKE_MS: u64 = 500;
@@ -160,6 +163,8 @@ const REVEAL_MS: u32 = FADE_OUT_MS as u32 + 16;
 
 pub struct App {
     pub cfg: ConfigHolder,
+    applied_theme: crate::config::Theme,
+    thermal: crate::thermal::Monitor,
     started: std::time::Instant,
     /// The graphics device is gone, and a new start waits for one.
     gpu_lost: bool,
@@ -219,6 +224,7 @@ pub struct App {
     bar_shown: Option<RectF>,
     /// When the bar last woke (ms): moving over the tab wakes it at most this often.
     bar_woke: u64,
+    card_timer: bool,
     /// The seek bar being dragged (DIP rect), while the button is down.
     /// A slider or seek bar being dragged: its rect and its action.
     dragging: Option<(RectF, Action)>,
@@ -511,6 +517,41 @@ fn draw_indicator(p: &mut Painter, ind: &crate::panels::StripIndicator, slot: Re
     }
 }
 
+fn multi_pin(mark: &crate::panels::StripIndicator) -> Option<&str> {
+    mark.badge.as_deref().filter(|s| s.contains(" · "))
+}
+
+fn pin_strip(p: &mut Painter, area: RectF, theme: &config::Theme, labels: &str) {
+    let count = labels.split(" · ").count().max(1);
+    let pad = (area.h * 0.28).min(10.0);
+    let w = ((area.w - pad*2.0)/count as f32).max(1.0);
+    let stacked = area.h >= 24.0 && w < 62.0;
+    let style = |size, color| TextStyle { size, color, weight: 600, align: Align::Center, ..TextStyle::default() };
+    for (i,label) in labels.split(" · ").enumerate() {
+        let r = RectF { x:area.x+pad+i as f32*w,w,..area };
+        if i > 0 {
+            let config::Rgba(a,b,c,_) = theme.text;
+            p.round_rect(RectF{x:r.x-0.5, y:r.y+r.h*0.25, w:1.0, h:r.h*0.5},0.5,config::Rgba(a,b,c,42));
+        }
+        let (name, value) = label.rsplit_once(' ').unwrap_or((label,""));
+        let color = match value.trim_end_matches('%').parse::<u8>() {
+            Ok(0..=10) => config::Rgba(0xef,0x61,0x63,255),
+            Ok(_) => theme.text,
+            Err(_) => theme.subtext,
+        };
+        if stacked {
+            let h = r.h*0.43;
+            p.text(name,RectF{h,y:r.y+1.0,..r},&style(9.0_f32.min(h*0.84),theme.subtext));
+            let size=(r.h*0.37).clamp(8.0,12.0);
+            let fit=(w-1.0)/p.text_width(value,&style(size,color)).max(1.0);
+            p.text(value,RectF{y:r.y+h-1.0,h:r.h-h,..r},&style(size*fit.min(1.0),color));
+        } else {
+            let fit=(w-2.0)/p.text_width(label,&style(11.0,color)).max(1.0);
+            p.text(label,r,&style(11.0*fit.min(1.0).max(0.5),color));
+        }
+    }
+}
+
 // Reminders and unread notifications keep their old priority over a quota pin.
 fn idle_indicator(panels: &[Box<dyn Panel>]) -> Option<crate::panels::StripIndicator> {
     panels.iter().filter(|p| p.id() != PanelId::Ai).find_map(|p| p.strip_indicator())
@@ -520,6 +561,14 @@ fn idle_indicator(panels: &[Box<dyn Panel>]) -> Option<crate::panels::StripIndic
 /// The closed island with nothing going on: the time, the day (or what is
 /// left of a running timer), and a dot for unread notifications.
 fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, date: ClockDate, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>, scale: f32) {
+    let dot = match dot {
+        Some(d) if multi_pin(&d).is_some() && countdown.is_none() => {
+            pin_strip(p,area,theme,multi_pin(&d).unwrap());
+            return;
+        }
+        Some(d) if multi_pin(&d).is_some() => None,
+        other => other,
+    };
     let time = clock::clock_text().0;
     let soft_color = if countdown.is_some() { theme.accent } else { theme.subtext };
     let day = countdown.unwrap_or_else(|| clock::day_text(date));
@@ -575,7 +624,7 @@ fn idle_fit_scaled(w: f32, tw: f32, dw: f32, mark: f32, gap: f32, pad: f32) -> (
 fn make_panel(id: PanelId, tx: &EventSender) -> Box<dyn Panel> {
     match id {
         PanelId::Music => Box::new(MusicPanel::new(tx.clone())),
-        PanelId::Ai => Box::new(crate::ai::panel::AiPanel::default()),
+        PanelId::Ai => Box::new(crate::ai::panel::AiPanel::new(tx)),
         PanelId::Calendar => Box::new(crate::calendar::panel::CalendarPanel::new(tx)),
         PanelId::Todo => Box::new(crate::todo::panel::TodoPanel::new()),
         PanelId::Notes => Box::new(crate::notes::panel::NotesPanel::new()),
@@ -693,7 +742,10 @@ impl App {
         let panels = arrange_panels(&panel_ids(&cfg), Vec::new(), &tx);
         config::watch::spawn(config::data_dir(), tx.clone());
         crate::render::lost::tell(hwnd);
+        crate::motion::power(&cfg.general);
         let mut app = App {
+            applied_theme: cfg.active_theme().clone(),
+            thermal: Default::default(),
             started: std::time::Instant::now(),
             gpu_lost: false,
             cfg: ConfigHolder { current: cfg },
@@ -736,6 +788,7 @@ impl App {
             bar_drag: None,
             bar_shown: None,
             bar_woke: 0,
+            card_timer: false,
             dragging: None,
             recheck_looks: 0,
             tab_drag: None,
@@ -957,6 +1010,10 @@ impl App {
         }
     }
 
+    fn usage_note(&mut self, glyph: char, title: &str, detail: &str) {
+        self.push_popup(PopupKind::Usage { glyph, title: title.into(), detail: detail.into() });
+    }
+
     fn note(&mut self, glyph: char, title: &str, detail: &str) {
         self.push_popup(PopupKind::Note { glyph, title: title.into(), detail: detail.into() });
     }
@@ -1052,6 +1109,13 @@ impl App {
         }
         if !allows_island_action(self.paused, self.presence) || self.size == SizeClass::Expanded {
             if k.can_wait() {
+                if let PopupKind::Usage { title, .. } = &k {
+                    // Only keep the latest level for each service while hidden.
+                    self.waiting.retain(|old| !matches!(old, PopupKind::Usage { title: prev, .. } if prev == title));
+                    if self.waiting.iter().filter(|v| matches!(v, PopupKind::Usage { .. })).count() >= 12 {
+                        return;
+                    }
+                }
                 self.waiting.push(k);
             }
             return;
@@ -1160,7 +1224,13 @@ impl App {
             closed_lyrics && music.pin_closed_lyrics,
             island.music_line,
         );
-        rest_size_for(self.presence, live.is_some(), island.idle, island.music_line, island.music_title || closed_lyrics, pin_lyrics)
+        let rest=rest_size_for(self.presence, live.is_some(), island.idle, island.music_line, island.music_title || closed_lyrics, pin_lyrics);
+        if rest == SizeClass::Idle && self.panels.iter().all(|p| p.countdown().is_none())
+            && idle_indicator(&self.panels).as_ref().and_then(multi_pin).is_some() {
+            SizeClass::Collapsed
+        } else {
+            rest
+        }
     }
 
     /// Whether music started or ended while closed, for another size, or to
@@ -1219,7 +1289,8 @@ impl App {
             self.come_to_front();
         }
         let offset = Vector2 { x: (target.left - frame.left) as f32, y: (target.top - frame.top) as f32 };
-        let animate = animate && !moved;
+        let animate = animate && !moved && crate::motion::enabled();
+        self.visual.set_pace(if crate::motion::advanced() { 1.30 } else { 1.0 });
         self.visual.set_shape(tsize, offset, radius, hang, shoulder, animate)?;
         if animate {
             self.shape_animations += 1;
@@ -1317,7 +1388,7 @@ impl App {
     fn fade_out_content(&self) {
         let _ = self.visual.fade_content(0.0, FADE_OUT_MS, 0);
         unsafe {
-            SetTimer(Some(self.hwnd()), TIMER_REVEAL, REVEAL_MS, None);
+            SetTimer(Some(self.hwnd()), TIMER_REVEAL, if crate::motion::enabled() {REVEAL_MS} else {1}, None);
         }
     }
 
@@ -1418,7 +1489,11 @@ impl App {
                 // A popup on its way out has nothing left to show.
                 SizeClass::Level | SizeClass::Popup => {}
                 SizeClass::Collapsed | SizeClass::Music => {
-                    let indicators: Vec<_> = panels.iter().filter_map(|p| p.strip_indicator()).collect();
+                    if let Some(ind) = idle_indicator(panels) && let Some(labels) = multi_pin(&ind) {
+                        pin_strip(p, full, &theme, labels);
+                        return;
+                    }
+                    let indicators: Vec<_> = panels.iter().filter_map(|p| p.strip_indicator()).filter(|i| multi_pin(i).is_none()).collect();
                     let widths: Vec<f32> = indicators.iter().map(|i| indicator_width(p, i, 16.0).max(16.0)).collect();
                     let mut x = full.x + full.w - 14.0 - widths.iter().sum::<f32>();
                     for (ind, w) in indicators.iter().zip(widths) {
@@ -1431,7 +1506,7 @@ impl App {
         if let Err(e) = res {
             log::debug(&format!("redraw failed: {e}"));
         }
-        let seen = crate::ui::scroll::take();
+        let seen = crate::ui::scroll::take().map(|info| info.with_bar(self.cfg.current.general.show_scrollbar));
         self.hits = hits;
         let island = island_region(self.target_rect, self.window_rect);
         let cursor = cursor.map(|c| crate::ui::ime::in_window(c, self.monitor.scale, (island.left, island.top)));
@@ -1473,7 +1548,7 @@ impl App {
         let px = thumb.map(|t| if crate::i18n::rtl() { mirror_x(t, width) } else { t }).map(|t| RectF { x: t.x * s, y: t.y * s, w: t.w * s, h: t.h * s });
         let text = self.cfg.current.active_theme().text;
         let col = crate::config::Rgba(text.0, text.1, text.2, 0x8C);
-        if let Err(e) = self.visual.set_scrollbar(px, crate::ui::scroll::THICK / 2.0 * s, col, wake, crate::ui::hover::animations_on()) {
+        if let Err(e) = self.visual.set_scrollbar(px, crate::ui::scroll::THICK / 2.0 * s, col, wake, crate::motion::enabled()) {
             log::debug(&format!("scrollbar failed: {e}"));
         }
     }
@@ -1548,6 +1623,12 @@ impl App {
         if self.size != SizeClass::Expanded {
             self.hover.set_pointer(None);
         }
+        let card = (self.size == SizeClass::Expanded && self.panels[self.active].id() == PanelId::Ai)
+            .then(|| self.hover.card()).flatten();
+        if crate::motion::target(card, self.hover.pointer()) && self.size == SizeClass::Expanded && !self.card_timer {
+            // Coalesce pointer updates without postponing the next frame.
+            self.card_timer = unsafe { SetTimer(Some(self.hwnd()), TIMER_CARD, 16, None) } != 0;
+        }
         let (cw, ch) = island_size_dip(&self.cfg.current.island, self.size);
         self.hover.set_area(RectF { x: 0.0, y: 0.0, w: cw, h: ch });
         if !self.hover.sync(&self.hits) {
@@ -1560,7 +1641,7 @@ impl App {
             (RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s }, radius * s)
         });
         let (r, radius) = lit.unzip();
-        if let Err(e) = self.visual.set_hover(r, radius.unwrap_or(0.0), crate::config::Rgba(text.0, text.1, text.2, HOVER_ALPHA), crate::ui::hover::animations_on()) {
+        if let Err(e) = self.visual.set_hover(r, radius.unwrap_or(0.0), crate::config::Rgba(text.0, text.1, text.2, HOVER_ALPHA), crate::motion::enabled()) {
             log::debug(&format!("hover failed: {e}"));
         }
     }
@@ -1648,6 +1729,14 @@ impl App {
     }
 
     fn open_from_closed(&mut self) {
+        if matches!(self.size,SizeClass::Idle | SizeClass::Collapsed)
+            && self.panels.iter().all(|p| p.countdown().is_none() && p.live().is_none())
+            && self.panels.iter().filter(|p| p.id() != PanelId::Ai).all(|p| p.strip_indicator().is_none())
+            && let Some(i) = self.panels.iter().position(|p| p.id() == PanelId::Ai && p.strip_indicator().is_some())
+        {
+            self.active = i;
+            self.panels[i].open_pin();
+        }
         let resume = self.panels[self.active].resume_on_hover();
         if resume {
             self.stood_in = false;
@@ -1683,6 +1772,9 @@ impl App {
         self.with_active(|p, ctx| p.on_open(ctx));
         self.redraw();
         self.look_at_wallpaper(false);
+        if crate::motion::enabled() && self.cfg.current.active_theme().finish == config::studio::Finish::Aurora {
+            let _ = self.visual.animate_aurora();
+        }
         let _ = self.visual.fade_content(1.0, FADE_IN_MS, FADE_IN_DELAY_MS);
     }
 
@@ -1830,7 +1922,11 @@ impl App {
         self.glide = Default::default();
         self.stop_glide();
         // Before `on_open`: Search redraws from there.
-        self.slide_tab_dot = !matches!(self.tab_drag, Some((_, _, true))) && crate::ui::hover::animations_on();
+        self.slide_tab_dot = !matches!(self.tab_drag, Some((_, _, true))) && crate::motion::enabled();
+        if self.slide_tab_dot && self.size == SizeClass::Expanded {
+            let sign = if (idx > self.active) != crate::i18n::rtl() { 1.0 } else { -1.0 };
+            let _ = self.visual.enter_tab(self.monitor.scale * sign);
+        }
         self.active = idx;
         self.with_active(|p, ctx| p.on_open(ctx));
         self.redraw();
@@ -2010,6 +2106,12 @@ impl App {
                 self.on_identity(how);
                 self.route_to_panels(&e);
             }
+            AppEvent::QuotaAlert(title, detail) => self.usage_note('\u{E718}', &title, &detail),
+            AppEvent::Temperatures(epoch, readings) => {
+                if let Some(detail) = self.thermal.accept(epoch,readings) {
+                    self.usage_note('\u{E9CA}',tr("Temperature alerts"),&detail);
+                }
+            }
             AppEvent::ShowRequested => self.set_paused(false),
             AppEvent::ConfigError(e) => {
                 log::debug(&format!("config.toml: {e}"));
@@ -2083,7 +2185,6 @@ impl App {
             Ok(true) => {
                 self.apply_config();
                 self.apply_autostart();
-                self.look_at_wallpaper(false);
             }
             Err(e) => self.on_event(AppEvent::ConfigError(e)),
         }
@@ -2149,8 +2250,14 @@ impl App {
     }
 
     fn set_island_theme(&mut self) {
-        if let Err(e) = self.visual.set_theme(&self.island_theme()) {
+        let theme = self.island_theme();
+        if let Err(e) = self.visual.set_theme(&theme) {
             log::debug(&format!("theme failed: {e}"));
+        } else if self.applied_theme != theme {
+            if crate::motion::enabled() {
+                let _ = self.visual.fade_theme(&self.applied_theme);
+            }
+            self.applied_theme = theme;
         }
     }
 
@@ -2171,7 +2278,9 @@ impl App {
             // Changed in the file: an open Settings window follows too.
             crate::settings::window::reread();
         }
+        crate::motion::power(&self.cfg.current.general);
         self.set_island_theme();
+        self.look_at_wallpaper(false);
         crate::calendar::feeds::set_notes(self.cfg.current.calendar.notes);
         crate::music::session::set_player(&self.cfg.current.music.player);
         crate::screentime::watch::set_keep(self.cfg.current.screentime.keep.days());
@@ -2226,10 +2335,40 @@ impl App {
         }
         let follow = self.cfg.current.general.follow == FollowMode::Follow;
         self.set_polling(polls(show, self.paused, self.presence, follow, self.monitor_count));
+        self.sync_power();
         for p in self.panels.iter_mut() {
             p.on_visibility(show);
         }
         self.update_tick();
+    }
+
+    fn update_schedule(&mut self) {
+        if self.cfg.current.scheduled_theme_changed() && self.reread_config() {
+            self.apply_config();
+            crate::settings::window::reread();
+        }
+    }
+
+    fn sync_power(&mut self) {
+        let _ = self.visual.set_bars(None);
+        self.update_bars();
+        unsafe {
+            if self.polling {
+                SetTimer(Some(self.hwnd()), TIMER_POLL, if crate::motion::saving(){200}else{POLL_MS}, None);
+            }
+            if self.cfg.current.schedule_enabled() {
+                SetTimer(Some(self.hwnd()),TIMER_THEME,clock::delay_now(),None);
+            } else {
+                let _=KillTimer(Some(self.hwnd()),TIMER_THEME);
+            }
+            let enabled = self.cfg.current.general.temperature_alerts && !self.paused;
+            if self.thermal.enable(enabled) { self.thermal.sample(&self.tx); }
+            if enabled {
+                SetTimer(Some(self.hwnd()),TIMER_TEMP, if crate::motion::saving(){90_000}else{30_000},None);
+            } else {
+                let _=KillTimer(Some(self.hwnd()),TIMER_TEMP);
+            }
+        }
     }
 
     fn set_polling(&mut self, on: bool) {
@@ -2266,7 +2405,7 @@ impl App {
     /// Foreground hooks run only when something depends on them.
     fn update_foreground_watch(&self) {
         let i = &self.cfg.current.island;
-        if i.hide_in_fullscreen || i.fullscreen_clock || i.dodge != Dodge::Off || taskbar::enabled() {
+        if self.cfg.current.general.game_mode || i.hide_in_fullscreen || i.fullscreen_clock || i.dodge != Dodge::Off || taskbar::enabled() {
             foreground::start(self.hwnd());
         } else {
             foreground::stop();
@@ -2277,11 +2416,16 @@ impl App {
         let cfg = &self.cfg.current.island;
         let screen = self.monitor.rect;
         let (fullscreen, maximized) = foreground::screen_state(&foreground::app_windows(screen), screen);
+        crate::motion::foreground(&self.cfg.current.general, fullscreen);
         presence(fullscreen, maximized, cfg)
     }
 
     fn on_foreground(&mut self) {
+        let saving = crate::motion::saving();
         let new = self.compute_presence();
+        if saving != crate::motion::saving() {
+            self.sync_power();
+        }
         if new == self.presence {
             return;
         }
@@ -2581,6 +2725,8 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_SETTINGCHANGE => {
+                crate::motion::power(&self.cfg.current.general);
+                self.sync_power();
                 // Transparency effects switched on/off: glass or dense tint.
                 self.set_island_theme();
                 // The colours changed (the accent too): look again in a moment.
@@ -2731,6 +2877,24 @@ impl App {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_CONFIG);
                 }
                 self.reload_config();
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_THEME => {
+                self.update_schedule();
+                unsafe { if self.cfg.current.schedule_enabled() {SetTimer(Some(self.hwnd()), TIMER_THEME, clock::delay_now(), None);} }
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_TEMP => {
+                self.thermal.sample(&self.tx);
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_CARD => {
+                let open = self.size == SizeClass::Expanded;
+                if !open || !crate::motion::animating() {
+                    self.card_timer = false;
+                    unsafe { let _ = KillTimer(Some(self.hwnd()), TIMER_CARD); }
+                }
+                if open { self.redraw(); }
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_IDLE => {
@@ -2906,7 +3070,7 @@ impl App {
                     return Some(LRESULT(0));
                 }
                 self.panels[self.active].on_hover(x, y);
-                if let Some(info) = self.scroll.filter(|i| i.over(x, y)).filter(|_| self.panels[self.active].smooth_wheel() && crate::ui::hover::animations_on()) {
+                if let Some(info) = self.scroll.filter(|i| i.over(x, y)).filter(|_| self.panels[self.active].smooth_wheel() && crate::motion::enabled()) {
                     // The tab glides to where the turn takes it; a turn in the
                     // middle of a glide carries on from the speed it has.
                     if !self.glide.moving() {
@@ -2992,7 +3156,7 @@ impl App {
                     self.hover.set_pointer(Some((x, y)));
                     self.apply_hover();
                     // The pointer over a scrolling tab shows its bar.
-                    if self.scroll.is_some_and(|i| i.over(x, y)) && Self::now_ms().saturating_sub(self.bar_woke) > BAR_WAKE_MS {
+                    if self.scroll.is_some_and(|i| i.bar && i.over(x, y)) && Self::now_ms().saturating_sub(self.bar_woke) > BAR_WAKE_MS {
                         self.sync_scrollbar(self.scroll, true);
                     }
                 }
@@ -3033,6 +3197,12 @@ impl App {
                 None
             }
             WM_POWERBROADCAST => {
+                // Power status changed or resumed. Ignore brightness-only broadcasts.
+                if matches!(wparam.0, 0x0a | 0x12 | 0x07) {
+                    crate::motion::power(&self.cfg.current.general);
+                    self.sync_power();
+                    self.update_schedule();
+                }
                 if let Some(b) = sources::brightness_from_broadcast(wparam, lparam) {
                     if self.brightness_primed {
                         self.on_event(AppEvent::Brightness(b));

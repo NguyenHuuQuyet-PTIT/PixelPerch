@@ -26,8 +26,8 @@ const TINT_ALPHA: u8 = 0xB8;
 /// The picture looked at last, and when it was written.
 static SEEN: Mutex<Option<(String, Option<SystemTime>)>> = Mutex::new(None);
 
-/// The hue (degrees) there is most of, and how saturated it is there.
-fn main_hue(bgra: &[u8]) -> Option<(f32, f32)> {
+/// Dominant and secondary hues with their saturation, from one histogram.
+fn hues(bgra: &[u8]) -> Option<[(f32, f32); 2]> {
     let mut boxes = [(0f32, 0f32, 0f32, 0f32); BOXES];
     let mut n = 0f32;
     for px in bgra.chunks_exact(4) {
@@ -46,8 +46,13 @@ fn main_hue(bgra: &[u8]) -> Option<(f32, f32)> {
     let around = |i: usize| {
         [BOXES - 1, 0, 1].iter().map(|d| boxes[(i + d) % BOXES]).fold((0.0, 0.0, 0.0, 0.0), |a, b| (a.0 + b.0, a.1 + b.1, a.2 + b.2, a.3 + b.3))
     };
-    let best = (0..BOXES).map(around).max_by(|a, b| a.0.total_cmp(&b.0))?;
-    Some((best.1.atan2(best.2).to_degrees().rem_euclid(360.0), best.3 / best.0))
+    let ranked = |i| (i, around(i));
+    let (first, best) = (0..BOXES).map(ranked).max_by(|a, b| a.1.0.total_cmp(&b.1.0))?;
+    // Exclude overlapping groups. Ignore small specks of a different colour.
+    let second = (0..BOXES).filter(|i| (3..=BOXES - 3).contains(&i.abs_diff(first)))
+        .map(around).max_by(|a, b| a.0.total_cmp(&b.0))
+        .filter(|b| b.0 >= total / 8.0).unwrap_or(best);
+    Some([best, second].map(|b| (b.1.atan2(b.2).to_degrees().rem_euclid(360.0), b.3 / b.0)))
 }
 
 fn rgb(h: f32, s: f32, v: f32, a: u8) -> Rgba {
@@ -63,13 +68,17 @@ fn lightness(c: Rgba) -> f32 {
 /// A dark island in the picture's own colour.
 fn theme_of(bgra: &[u8]) -> Theme {
     let glass = |tint, accent| Theme { backdrop: Backdrop::Glass, tint, accent, ..Theme::default() };
-    let Some((hue, s)) = main_hue(bgra) else {
+    let Some([(hue, s), (end_hue, sat)]) = hues(bgra) else {
         return glass(Rgba(0x1E, 0x1E, 0x21, TINT_ALPHA), Rgba(0xE4, 0xE4, 0xEA, 0xFF));
     };
     // Paler until it is light enough (pure blue is dark at its brightest).
     let pale = |i: i32| rgb(hue, (s.clamp(0.45, 0.75) - 0.05 * i as f32).max(0.0), 1.0, 0xFF);
     let accent = (0..).map(pale).find(|c| lightness(*c) >= ACCENT_LIGHT).unwrap_or(Rgba(0xFF, 0xFF, 0xFF, 0xFF));
-    glass(rgb(hue, s.clamp(0.3, 0.6), 0.17, TINT_ALPHA), accent)
+    // Take the other edge from the same tiny sample. A two-tone desktop
+    // keeps its secondary hue, while a single hue has just a soft falloff.
+    let tint = rgb(hue, s.clamp(0.3, 0.6), 0.17, TINT_ALPHA);
+    let end = rgb(end_hue, sat.clamp(0.3, 0.65), 0.23, 255);
+    Theme { tint_end: Some(end), ..glass(tint, accent) }
 }
 
 /// Looks at the desktop's picture in the background; tells when its colours
@@ -106,6 +115,8 @@ mod tests {
         let px = [fill(200, 110, 30, 30), fill(20, 90, 200, 70)].concat();
         let t = theme_of(&px);
         assert!(t.tint.2 > t.tint.0 && t.accent.2 > t.accent.0, "{t:?}");
+        let second = t.tint_end.unwrap();
+        assert!(second.0 > second.2 && lightness(second) < 60., "{t:?}");
         // Dark enough for white words, with an accent dark words read on.
         assert!(lightness(t.tint) < 60.0 && lightness(t.accent) >= ACCENT_LIGHT);
     }

@@ -1,6 +1,6 @@
 # PixelPerch · AI quota
 
-Optional Manifest V3 companion **1.7.2** for [PixelPerch AI](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest) **1.11.4** on Windows. Supports
+Optional Manifest V3 companion **1.8.0** for [PixelPerch AI](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest) **1.12.0** on Windows. Supports
 ChatGPT / Codex, Claude, Antigravity and Gemini Apps.
 The interface follows the browser language (Vietnamese or English).
 [Hướng dẫn có ảnh](../../docs/AI-QUOTA.vi.md)
@@ -25,8 +25,10 @@ The interface follows the browser language (Vietnamese or English).
    usage panel visible in this new tab. The extension checks only this
    tab for this request, while active, for up to 90 seconds. You control
    the tab. The extension never clicks, navigates or closes it.
-5. Open AI quota or pin a period for automatic readings. Choose **Refresh**
-   on a service for a single-site check. A connected status means the
+5. Open AI quota or pin a period for automatic readings. Opening the
+   extension popup also checks enabled services that are due, once.
+   There is no need to press **Refresh now** each time. Choose **Refresh**
+   on one service in the app for a single-site check. A connected status means the
    extension is listening. The service still needs to display a supported
    percentage and period. Reset times appear when clearly identified.
 
@@ -47,14 +49,29 @@ profile at a time. Disable all sites before switching destinations.
 
 ## What runs in the background
 
-Automatic checks use at most one temporary inactive tab per profile at a
-time. Taking over that tab stops its read and leaves it open. Enabling a
-site, refreshing or checking a dashboard or pin may load the provider's
+The extension uses **one temporary inactive tab per batch**. It visits
+each enabled service that is due in turn and closes its tab when finished.
+The tab can appear in the tab strip. The extension retries a temporarily
+blocked close. Activating, selecting, moving, grouping or pinning that tab
+stops the batch and leaves it with you. Existing tabs are never reused.
+Explicitly opening a service link or choosing **Sync in browser** opens a
+visible tab under your control.
+
+After a successful read the normal cooldown is five minutes per service.
+Manual refresh has a 30-second minimum. A reported reset can trigger an
+earlier check. A temporary browser or connection failure can retry on a
+new request after a minute. A sign-in redirect normally waits 15 minutes.
+If Claude redirects Usage to its upgrade page, **Check plan** replaces
+repeated automatic visits. Try **Refresh now** after checking your account
+or navigate to Claude's Usage page in that profile.
+
+Enabling a site, opening the popup, refreshing or checking a dashboard or pin may load the provider's
 site with your browser session. Visits use the network and may appear in
 history. Only structured limits or a status code go back to PixelPerch on
 this PC. The extension neither extracts credentials nor sends prompts.
 With the panel closed and nothing pinned, no new scheduled reads are
-requested. The extension can still retry on an active navigation to an
+requested. Leaving the popup open only updates its local status display.
+The extension can still retry on an active navigation to an
 enabled service's home or usage view. It keeps no URLs and does not read
 the landing tab. Work already started can finish. The native host waits locally
 for signals while the extension is connected. Reconnection attempts do

@@ -39,7 +39,6 @@ Auto-hide	Masquage auto
 Background	Arrière-plan
 Battery opens	La batterie ouvre
 Behaviour	Comportement
-Black	Noir
 Bluetooth	Bluetooth
 Bluetooth and devices	Bluetooth et appareils
 Bluetooth devices	Appareils Bluetooth
@@ -613,7 +612,6 @@ Voice access	Accès vocal
 Volume	Volume
 Volume mixer	Mélangeur de volume
 Wait for this one first	Attendez d'abord la fin de celui-ci
-Wallpaper	Fond d'écran
 Wallpapers	Fonds d'écran
 Weather	Météo
 What drops down from the island	Ce qui descend de l'îlot
@@ -1014,3 +1012,57 @@ Check browser	Vérifier le navigateur
 Enable in extension	Activer dans l’extension
 Last read {}	Lu à {}
 Open the browser profile with this service enabled in the extension.	Ouvrez le profil du navigateur où ce service est activé dans l’extension.
+30 d	30 j
+Accent	Accent
+Adaptive	Adaptatif
+Advanced	Avancé
+Assign to day	Pour le jour
+Assign to night	Pour la nuit
+Battery	Batterie
+Battery saver	Économiseur de batterie
+CPU 90 °C, GPU 85 °C, battery 45 °C where available	CPU 90 °C, GPU 85 °C, batterie 45 °C si disponible
+Check plan	Vérifier le forfait
+Choose a colour or file in Windows	Choisissez une couleur ou un fichier dans Windows
+Claude redirected to plans. Check Usage or try Refresh.	Claude affiche les forfaits. Consultez votre utilisation ou actualisez.
+Clear history	Effacer l’historique
+Confirm clear	Confirmer l’effacement
+Could not save theme	Échec de l’enregistrement du thème
+Daily peak used	Pic quotidien
+Day and night	Jour et nuit
+Daytime	Jour
+End colour	Fin
+Export theme	Exporter le thème
+Follows the Windows animation setting	Suit le réglage des animations de Windows
+Game mode	Mode jeu
+History	Historique
+Import theme	Importer le thème
+Invalid theme	Thème non valide
+Island motion	Animation de l’îlot
+Liquid Glass	Verre fluide
+Low quota	Quota faible
+Main text	Texte
+Middle	Milieu
+New copy	Nouvelle copie
+Nighttime	Nuit
+No history for this source yet	Pas encore d’historique pour cette source
+No temperature sensor	Aucun capteur de température
+OLED Black	Noir OLED
+Quota reset	Quota réinitialisé
+Reduce animation and background work in fullscreen	Réduire les animations et les tâches de fond en plein écran
+Reduce motion and refresh less often on battery	Sur batterie, réduire les animations et espacer les mises à jour
+Secondary	Secondaire
+Select a colour to edit a personal copy	Choisissez une couleur pour modifier votre copie
+Select a theme, then assign it to a time of day	Choisissez un thème pour le jour ou la nuit
+Show scroll bars	Afficher les barres de défilement
+Smooth	Fluide
+Start colour	Début
+Static	Statique
+Temperature alerts	Alertes de température
+The theme changed. Try again.	Le thème a changé. Réessayez.
+Theme Studio	Atelier de thèmes
+Theme exported	Thème exporté
+Theme imported	Thème importé
+Theme saved	Thème enregistré
+Unpin	Détacher
+Unpin all	Tout détacher
+Wheel and touch scrolling always work	Le défilement à la molette et au doigt reste actif

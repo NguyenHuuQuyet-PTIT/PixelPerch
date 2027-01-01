@@ -35,7 +35,9 @@ The extension opens at most one temporary background tab per profile in a
 normal browser window. It may select Settings or Usage there. The provider
 receives a normal signed-in page visit and the browser may record it in
 history. Taking over a temporary tab leaves it open. Automatic visits occur
-when enabling a site or when the open panel or a pin requests fresh data.
+when enabling a site, opening the extension popup with due sites, or
+when the open panel or a pin requests fresh data. Scheduled checks share
+one temporary tab per batch and try to close it when finished.
 Even with the panel closed, an active tab finishing a navigation to a
 supported home or usage page may trigger a retry for a missing, failed,
 expired or old reading. This works only for enabled services with site
@@ -75,6 +77,13 @@ remain until replaced or deleted. Disconnecting does not erase the files.
 **Review a page manually** checks the active tab on request. **Copy** can
 put the report in system clipboard history or clipboard sync. Only **Paste**
 reads the clipboard for this feature.
+
+The local data file quota-dashboard.json holds saved pins, period labels,
+alert state, last values, reset times and up to 30 local days of observed
+usage peaks per provider, source and period. Records are pruned on use.
+They are not separated by account within a source. You can clear a source
+from its history view. Optional temperature readings are processed locally.
+Exported .pptheme files contain design values without usage data.
 
 See the [connection and removal guide](docs/AI-QUOTA.vi.md).
 

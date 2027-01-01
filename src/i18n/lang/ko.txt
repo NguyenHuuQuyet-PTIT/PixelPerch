@@ -39,7 +39,6 @@ Auto-hide	자동 숨기기
 Background	배경
 Battery opens	배터리 클릭 시
 Behaviour	동작
-Black	검정
 Bluetooth	Bluetooth
 Bluetooth and devices	Bluetooth 및 장치
 Bluetooth devices	Bluetooth 장치
@@ -613,7 +612,6 @@ Voice access	음성 액세스
 Volume	볼륨
 Volume mixer	볼륨 믹서
 Wait for this one first	먼저 이 작업이 끝날 때까지 기다리세요
-Wallpaper	배경 화면
 Wallpapers	배경 화면
 Weather	날씨
 What drops down from the island	아일랜드에서 내려오는 항목
@@ -1014,3 +1012,57 @@ Check browser	브라우저 확인
 Enable in extension	확장 프로그램에서 활성화
 Last read {}	마지막 확인 {}
 Open the browser profile with this service enabled in the extension.	확장 프로그램에서 이 서비스를 활성화한 브라우저 프로필을 여세요.
+30 d	30일
+Accent	강조 색
+Adaptive	자동 맞춤
+Advanced	고급
+Assign to day	낮 테마로 지정
+Assign to night	밤 테마로 지정
+Battery	배터리
+Battery saver	배터리 절약
+CPU 90 °C, GPU 85 °C, battery 45 °C where available	측정 가능한 경우 CPU 90 °C, GPU 85 °C, 배터리 45 °C
+Check plan	요금제 확인
+Choose a colour or file in Windows	Windows에서 색 또는 파일 선택
+Claude redirected to plans. Check Usage or try Refresh.	Claude 요금제 페이지로 이동했습니다. 사용량을 확인하거나 새로 고침을 눌러 보세요.
+Clear history	기록 지우기
+Confirm clear	삭제 확인
+Could not save theme	테마를 저장할 수 없습니다
+Daily peak used	일일 최대 사용률
+Day and night	낮과 밤
+Daytime	낮
+End colour	끝 색
+Export theme	테마 내보내기
+Follows the Windows animation setting	Windows 애니메이션 설정을 따릅니다
+Game mode	게임 모드
+History	기록
+Import theme	테마 가져오기
+Invalid theme	유효하지 않은 테마
+Island motion	아일랜드 애니메이션
+Liquid Glass	리퀴드 글라스
+Low quota	남은 한도 부족
+Main text	기본 텍스트
+Middle	중간 색
+New copy	새 복사본
+Nighttime	밤
+No history for this source yet	이 소스의 기록이 아직 없습니다
+No temperature sensor	온도 센서 없음
+OLED Black	OLED 블랙
+Quota reset	한도가 초기화됨
+Reduce animation and background work in fullscreen	전체 화면에서 애니메이션과 백그라운드 작업을 줄입니다
+Reduce motion and refresh less often on battery	배터리 사용 시 애니메이션과 새로 고침 빈도를 줄입니다
+Secondary	보조 색
+Select a colour to edit a personal copy	색을 선택하여 개인 복사본을 편집하세요
+Select a theme, then assign it to a time of day	테마를 선택한 후 시간대에 지정하세요
+Show scroll bars	스크롤 막대 표시
+Smooth	부드럽게
+Start colour	시작 색
+Static	정적
+Temperature alerts	온도 경고
+The theme changed. Try again.	테마가 변경되었습니다. 다시 시도하세요.
+Theme Studio	테마 스튜디오
+Theme exported	테마를 내보냈습니다
+Theme imported	테마를 가져왔습니다
+Theme saved	테마를 저장했습니다
+Unpin	고정 해제
+Unpin all	모두 고정 해제
+Wheel and touch scrolling always work	마우스 휠과 터치로 항상 스크롤할 수 있습니다

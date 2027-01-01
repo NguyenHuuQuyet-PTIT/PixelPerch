@@ -29,7 +29,7 @@ test('worker respects opt-in, port lifetime, profile destination, cooldown and s
   t.after(() => { if (old === undefined) delete globalThis.chrome; else globalThis.chrome = old; });
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1900000000000 });
   const data = { enabled: ['retired'], 'status-retired': { at: 123, state: 'login' }, unrelated: true };
-  const visits = [], reports = [], ports = [];
+  const visits = [], reports = [], ports = [], created = [];
   const tabs = new Map();
   let peak = 0, fail = false;
   const access = new Set(ids.map(id => new URL(sites[id].urls[0]).origin + '/*'));
@@ -67,13 +67,22 @@ test('worker respects opt-in, port lifetime, profile destination, cooldown and s
     },
     windows: { getLastFocused: async () => ({ id: 7 }) },
     tabs: {
-      onActivated: signal(), onUpdated: signal(), onDetached: signal(),
+      onActivated: signal(), onUpdated: signal(), onDetached: signal(), onMoved: signal(), onRemoved: signal(),
       create: async request => {
         visits.push(request.url);
+        created.push(request.url);
         if (fail) throw Error('page content must never escape');
         const tab = { ...request, id: visits.length, status: 'complete' };
         tabs.set(tab.id, tab);
         peak = Math.max(peak, tabs.size);
+        return tab;
+      },
+      update: async (id, request) => {
+        const tab = tabs.get(id);
+        assert.equal(tab.active, false);
+        assert.deepEqual(Object.keys(request), ['url']);
+        visits.push(request.url);
+        Object.assign(tab, request);
         return tab;
       },
       get: async id => tabs.get(id), remove: async id => tabs.delete(id),
@@ -101,6 +110,7 @@ test('worker respects opt-in, port lifetime, profile destination, cooldown and s
   for (let i = 0; i < 8; i++) await advance();
   assert.deepEqual(ports[0].setup, { watch: ids, target: 'web', interactive: true });
   assert.equal(peak, 1);
+  assert.equal(created.length, 1, 'the four provider checks share one disposable tab');
   assert.equal(tabs.size, 0);
   assert.deepEqual(reports.map(v => v.provider).sort(), [...ids].sort());
   assert.ok(reports.every(v => v.target === undefined && v.limits.length === 1));
@@ -257,4 +267,155 @@ test('worker respects opt-in, port lifetime, profile destination, cooldown and s
   assert.equal(ports[1].ended, true);
   assert.deepEqual(data.enabled, []);
   assert.equal(data['status-gemini'], undefined);
+
+  // Reopening the popup reads only enabled, due sites. Rendering its status
+  // never starts a new check, even when the last reading is very old.
+  for (const id of ids) access.add(new URL(sites[id].urls[0]).origin + '/*');
+  api.scripting.executeScript = async ({ args }) => [{ result: {
+    provider: args[0].provider, limits: [{ minutes: 300, label: '', left: 60 }],
+  } }];
+  await rpc('enable', { ids });
+  for (let i = 0; i < 8; i++) await advance();
+  const opened = created.length;
+  await rpc('open');
+  await advance();
+  assert.equal(created.length, opened);
+  await advance(301000);
+  await rpc('status');
+  await advance();
+  assert.equal(created.length, opened, 'no timer or rendering visits');
+  const beforePopup = visits.length;
+  await rpc('open');
+  await rpc('open');
+  for (let i = 0; i < 8; i++) await advance();
+  assert.equal(created.length, opened + 1);
+  assert.equal(visits.length, beforePopup + 4);
+  assert.equal(tabs.size, 1, 'only the user-owned Sync tab remains');
+  // A forced handoff during one refresh must not litter the tab strip with
+  // three follow-up tabs. The takeover must not navigate the user tab either.
+  await advance(301000);
+  await rpc('refresh', { ids });
+  await advance(1);
+  const claimed = tabs.get(visits.length);
+  api.tabs.onActivated.emit({ tabId: claimed.id });
+  const countOnTakeover = visits.length;
+  for (let i = 0; i < 8; i++) await advance();
+  assert.equal(visits.length, countOnTakeover);
+  assert.equal(tabs.get(claimed.id).url, sites.codex.urls[0]);
+  assert.deepEqual((await rpc('status')).pending, []);
+  ports.at(-1).onMessage.emit({ provider: 'gemini', force: false });
+  await advance();
+  assert.equal(visits.length, countOnTakeover, 'a rapid desktop tick cannot recreate a tab');
+  await advance(61000);
+  ports.at(-1).onMessage.emit({ provider: 'gemini', force: false });
+  await advance();
+  await advance();
+  assert.equal(visits.length, countOnTakeover + 1, 'a later request resumes automatically');
+  assert.equal(tabs.size, 2, 'only the guided and taken over tabs remain');
+  await rpc('disable', { ids });
+  // A plan redirect isn't an ordinary transient failure. Send only a fixed
+  // code, retry a legacy host once, then wait for a meaningful user event.
+  const create = api.tabs.create;
+  api.tabs.create = async request => {
+    const tab = await create(request);
+    tab.url = 'https://claude.ai/upgrade?unrelated=never-shared';
+    return tab;
+  };
+  api.runtime.sendNativeMessage = async (name, message) => {
+    await send(name, message);
+    return { ok: message.issue !== 'plan' };
+  };
+  await rpc('enable', { ids: ['claude'] });
+  await advance();
+  await advance();
+  assert.equal(data['status-claude'].state, 'plan');
+  assert.deepEqual(reports.slice(-2), [
+    { provider: 'claude', target: 'profile', issue: 'plan' },
+    { provider: 'claude', target: 'profile', issue: 'unreadable' },
+  ]);
+  assert.ok(!JSON.stringify(data).includes('never-shared'));
+  const afterUpgrade = visits.length;
+  await advance(1800000);
+  ports.at(-1).onMessage.emit({ provider: 'claude', force: false });
+  await rpc('open');
+  home('https://claude.ai/new');
+  await advance();
+  assert.equal(visits.length, afterUpgrade);
+  api.tabs.create = create;
+  api.runtime.sendNativeMessage = send;
+  home(sites.claude.urls[0]);
+  await advance();
+  await advance();
+  assert.equal(data['status-claude'].state, 'ok');
+  assert.equal(visits.length, afterUpgrade + 1);
+  // A lost native acknowledgement must not block automatic retries forever.
+  // Exercise a silent check and the explicit, user-owned sign-in flow.
+  for (const guided of [false, true]) {
+    await advance(301000);
+    api.tabs.create = async request => Object.assign(await create(request), { url: 'https://claude.ai/upgrade' });
+    api.runtime.sendNativeMessage = async () => { throw Error('Host unavailable'); };
+    ports.at(-1).onMessage.emit({ provider: 'claude', show: guided });
+    await advance();
+    await advance();
+    assert.equal(data['status-claude'].state, 'offline');
+    const count = visits.length;
+    api.tabs.create = create;
+    api.runtime.sendNativeMessage = send;
+    await advance(61000);
+    ports.at(-1).onMessage.emit({ provider: 'claude', force: false });
+    await advance();
+    await advance();
+    assert.equal(data['status-claude'].state, 'ok');
+    assert.equal(visits.length, count + 1);
+  }
+  await rpc('disable', { ids });
+});
+
+test('popup opens request due readings once, repainting and timers only request local status', async t => {
+  const originals = { chrome: globalThis.chrome, document: globalThis.document };
+  t.after(() => {
+    for (const [name, value] of Object.entries(originals)) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  });
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1900000000000 });
+  const elements = new Map(), listeners = {}, calls = [];
+  const create = () => ({
+    style: { setProperty() {} }, dataset: {}, setAttribute() {}, children: [],
+    addEventListener() {}, append(...items) { this.children.push(...items); },
+  });
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, create());
+    return elements.get(id);
+  };
+  globalThis.document = {
+    documentElement: {}, hidden: false, getElementById: element, createElement: create, querySelector: element,
+    addEventListener: (name, cb) => { listeners[name] = cb; },
+  };
+  globalThis.chrome = {
+    i18n: { getUILanguage: () => 'vi' },
+    storage: { local: { get: async () => ({ enabled: ids, 'status-claude': { state: 'plan', at: 1900000000 } }) } },
+    runtime: { sendMessage: async ({ action }) => {
+      calls.push(action);
+      return action === 'status' ? { connected: true, active: ids, pending: [] } : true;
+    } },
+  };
+  await import('./popup.mjs');
+  const step = async () => {
+    t.mock.timers.tick(16000);
+    await new Promise(resolve => setImmediate(resolve));
+  };
+  await step();
+  assert.equal(element('providers').children[1].children[1].textContent, 'Kiểm tra gói');
+  await step();
+  await step();
+  assert.equal(calls.filter(c => c === 'open').length, 1);
+  assert.ok(calls.filter(c => c === 'status').length >= 2);
+  assert.ok(calls.every(c => ['open', 'status'].includes(c)));
+  document.hidden = true;
+  listeners.visibilitychange();
+  const prior = calls.length;
+  await step();
+  assert.equal(calls.length, prior);
 });

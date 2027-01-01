@@ -39,7 +39,6 @@ Auto-hide	Автоскрытие
 Background	Фон
 Battery opens	Щелчок по батарее открывает
 Behaviour	Поведение
-Black	Черная
 Bluetooth	Bluetooth
 Bluetooth and devices	Bluetooth и устройства
 Bluetooth devices	Устройства Bluetooth
@@ -613,7 +612,6 @@ Voice access	Голосовой доступ
 Volume	Громкость
 Volume mixer	Микшер громкости
 Wait for this one first	Сначала дождитесь завершения этого
-Wallpaper	Обои
 Wallpapers	Обои
 Weather	Погода
 What drops down from the island	Что выпадает из острова
@@ -1014,3 +1012,57 @@ Check browser	Проверьте браузер
 Enable in extension	Включить в расширении
 Last read {}	Проверено в {}
 Open the browser profile with this service enabled in the extension.	Откройте профиль браузера, в котором этот сервис включён в расширении.
+30 d	30 дн.
+Accent	Акцент
+Adaptive	Адаптивная
+Advanced	Расширенная
+Assign to day	Выбрать для дня
+Assign to night	Выбрать для ночи
+Battery	Батарея
+Battery saver	Экономия заряда
+CPU 90 °C, GPU 85 °C, battery 45 °C where available	При наличии датчиков CPU 90 °C, GPU 85 °C, батарея 45 °C
+Check plan	Проверить тариф
+Choose a colour or file in Windows	Выберите цвет или файл в Windows
+Claude redirected to plans. Check Usage or try Refresh.	Claude открыл страницу тарифов. Проверьте расход или нажмите «Обновить».
+Clear history	Очистить историю
+Confirm clear	Подтвердить очистку
+Could not save theme	Не удалось сохранить тему
+Daily peak used	Пик расхода за день
+Day and night	День и ночь
+Daytime	Днём
+End colour	Конечный цвет
+Export theme	Экспорт темы
+Follows the Windows animation setting	По настройке анимации Windows
+Game mode	Игровой режим
+History	История
+Import theme	Импорт темы
+Invalid theme	Недопустимая тема
+Island motion	Анимация острова
+Liquid Glass	Жидкое стекло
+Low quota	Лимит почти исчерпан
+Main text	Основной текст
+Middle	Середина
+New copy	Новая копия
+Nighttime	Ночью
+No history for this source yet	У этого источника пока нет истории
+No temperature sensor	Нет датчика температуры
+OLED Black	Чёрный OLED
+Quota reset	Лимит обновлён
+Reduce animation and background work in fullscreen	Меньше анимации и фоновых задач в полноэкранном режиме
+Reduce motion and refresh less often on battery	Меньше анимации и реже обновлять данные при работе от батареи
+Secondary	Дополнительный
+Select a colour to edit a personal copy	Выберите цвет для изменения личной копии
+Select a theme, then assign it to a time of day	Выберите тему и назначьте ей время суток
+Show scroll bars	Показывать полосы прокрутки
+Smooth	Плавная
+Start colour	Начальный цвет
+Static	Без анимации
+Temperature alerts	Оповещения о температуре
+The theme changed. Try again.	Тема изменилась. Повторите попытку.
+Theme Studio	Студия тем
+Theme exported	Тема экспортирована
+Theme imported	Тема импортирована
+Theme saved	Тема сохранена
+Unpin	Открепить
+Unpin all	Открепить все
+Wheel and touch scrolling always work	Прокрутка колёсиком и касанием всегда доступна

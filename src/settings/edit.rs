@@ -133,6 +133,11 @@ pub fn save_key(table: &str, key: &str, value: &str) -> Result<crate::config::Co
 
 /// Sets several keys of one table at once.
 pub fn save_keys(table: &str, keys: &[(&str, &str)]) -> Result<crate::config::Config, SaveError> {
+    save_entries(&keys.iter().map(|&(k, v)| (table, k, v)).collect::<Vec<_>>())
+}
+
+/// The theme and any palette or schedule changes must arrive together.
+pub(super) fn save_entries(keys: &[(&str, &str, &str)]) -> Result<crate::config::Config, SaveError> {
     let path = crate::config::config_path();
     let old = match std::fs::read_to_string(&path) {
         Ok(t) => t,
@@ -140,8 +145,8 @@ pub fn save_keys(table: &str, keys: &[(&str, &str)]) -> Result<crate::config::Co
         // Locked or damaged: writing now would lose every other setting.
         Err(e) => return Err(SaveError::Disk(format!("can't read the settings: {e}"))),
     };
-    let new = keys.iter().fold(old, |text, (key, value)| set_value(&text, table, key, value));
-    let cfg = crate::config::parse(&new).map_err(|e| SaveError::Refused(format!("refused {table} {keys:?}: {e}")))?;
+    let new = keys.iter().fold(old, |text, (table, key, value)| set_value(&text, table, key, value));
+    let cfg = crate::config::parse(&new).map_err(|e| SaveError::Refused(format!("refused invalid settings: {e}")))?;
     let tmp = path.with_extension("toml.tmp");
     std::fs::write(&tmp, &new).and_then(|_| std::fs::rename(&tmp, &path)).map_err(|e| SaveError::Disk(format!("save failed: {e}")))?;
     Ok(cfg)

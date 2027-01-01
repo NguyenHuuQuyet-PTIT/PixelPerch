@@ -39,7 +39,6 @@ Auto-hide	自动隐藏
 Background	背景
 Battery opens	单击电池时打开
 Behaviour	行为
-Black	黑色
 Bluetooth	蓝牙
 Bluetooth and devices	蓝牙和其他设备
 Bluetooth devices	蓝牙设备
@@ -613,7 +612,6 @@ Voice access	语音访问
 Volume	音量
 Volume mixer	音量合成器
 Wait for this one first	请先等待当前任务完成
-Wallpaper	壁纸
 Wallpapers	壁纸
 Weather	天气
 What drops down from the island	从灵动岛下拉显示的内容
@@ -1014,3 +1012,57 @@ Check browser	检查浏览器
 Enable in extension	在扩展中启用
 Last read {}	上次读取 {}
 Open the browser profile with this service enabled in the extension.	请打开已在扩展中启用此服务的浏览器个人资料。
+30 d	30 天
+Accent	强调色
+Adaptive	自适应
+Advanced	增强
+Assign to day	设为日间主题
+Assign to night	设为夜间主题
+Battery	电池
+Battery saver	节电模式
+CPU 90 °C, GPU 85 °C, battery 45 °C where available	支持测温时，CPU 90 °C、GPU 85 °C、电池 45 °C
+Check plan	检查套餐
+Choose a colour or file in Windows	在 Windows 中选择颜色或文件
+Claude redirected to plans. Check Usage or try Refresh.	Claude 跳转到了套餐页面。请查看用量或尝试刷新。
+Clear history	清除历史
+Confirm clear	确认清除
+Could not save theme	无法保存主题
+Daily peak used	每日最高使用率
+Day and night	日夜切换
+Daytime	日间
+End colour	结束色
+Export theme	导出主题
+Follows the Windows animation setting	跟随 Windows 动画设置
+Game mode	游戏模式
+History	历史
+Import theme	导入主题
+Invalid theme	主题无效
+Island motion	灵动岛动效
+Liquid Glass	液态玻璃
+Low quota	剩余额度不足
+Main text	主要文字
+Middle	中间色
+New copy	新建副本
+Nighttime	夜间
+No history for this source yet	此来源暂无历史记录
+No temperature sensor	未检测到温度传感器
+OLED Black	OLED 纯黑
+Quota reset	额度已重置
+Reduce animation and background work in fullscreen	全屏时减少动画和后台活动
+Reduce motion and refresh less often on battery	使用电池时减少动效并降低刷新频率
+Secondary	辅助色
+Select a colour to edit a personal copy	选择颜色以编辑个人副本
+Select a theme, then assign it to a time of day	选择主题并指定使用时段
+Show scroll bars	显示滚动条
+Smooth	流畅
+Start colour	起始色
+Static	静态
+Temperature alerts	温度警报
+The theme changed. Try again.	主题已变更，请重试。
+Theme Studio	主题工作室
+Theme exported	主题已导出
+Theme imported	主题已导入
+Theme saved	主题已保存
+Unpin	取消固定
+Unpin all	全部取消固定
+Wheel and touch scrolling always work	始终支持滚轮和触摸滚动

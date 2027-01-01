@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { readUsage, usagePage } from './read.mjs';
-import { collect, due, host, ids, openPanel, originFor, retireServices, showUsage, sites } from './sync.mjs';
+import { backgroundTab, collect, due, host, ids, openPanel, originFor, retireServices, showUsage, sites } from './sync.mjs';
 
 const tick = async () => {};
 function listener() {
@@ -14,7 +14,7 @@ function listener() {
   };
 }
 function fixture(provider, opts = {}) {
-  const sent = [], removed = [], created = [], calls = [];
+  const sent = [], removed = [], created = [], calls = [], navigated = [];
   const data = { provider, limits: [{ minutes: 10080, left: 71, reset: 1900000000, label: '' }] };
   const tab = { id: 81, windowId: 7, active: false, incognito: false, status: 'complete' };
   let access = true;
@@ -22,12 +22,19 @@ function fixture(provider, opts = {}) {
     permissions: { contains: async ({ origins }) => access && origins.length === 1 && origins[0] === originFor(provider) },
     windows: { getLastFocused: async () => ({ id: 7, incognito: Boolean(opts.private) }) },
     tabs: {
-      onActivated: listener(), onDetached: listener(), onUpdated: listener(),
+      onActivated: listener(), onDetached: listener(), onUpdated: listener(), onRemoved: listener(),
+      onMoved: listener(), onHighlighted: listener(),
       create: async request => {
         assert.equal(request.active, false);
         assert.equal(request.windowId, 7);
         created.push(request.url);
         tab.url = opts.url || request.url;
+        return tab;
+      },
+      update: async (id, { url }) => {
+        assert.equal(id, tab.id);
+        navigated.push(url);
+        tab.url = opts.url || url;
         return tab;
       },
       get: async n => { assert.equal(n, tab.id); return tab; },
@@ -45,7 +52,7 @@ function fixture(provider, opts = {}) {
         if (opts.revoke) access = false;
         if (opts.claim) api.tabs.onActivated.emit({ tabId: tab.id });
         if (opts.change) tab.url = opts.change;
-        if (opts.empty || opts.first && created.length === 1) return [{ result: null }];
+        if (opts.empty || opts.first && !navigated.length) return [{ result: null }];
         return [{ result: opts.mismatch ? { ...data, provider: 'unknown' } : data }];
       },
     },
@@ -55,7 +62,7 @@ function fixture(provider, opts = {}) {
       return { ok: !opts.fail };
     } },
   };
-  return { api, tab, data, sent, removed, created, calls, revoke: () => { access = false; } };
+  return { api, tab, data, sent, removed, created, navigated, calls, revoke: () => { access = false; } };
 }
 
 test('desktop Sync opens a fixed page in the correct profile, never clicks or closes it', async () => {
@@ -133,7 +140,7 @@ test('revoking access before or after injection prevents sending the result', as
 });
 
 test('an activated, pinned, moved or user-claimed tab stays open and no values escape', async () => {
-  for (const action of ['activate', 'switchBack', 'pin', 'move', 'claim', 'group', 'split']) {
+  for (const action of ['activate', 'switchBack', 'pin', 'move', 'claim', 'group', 'split', 'reorder', 'highlight', 'close', 'audio']) {
     const f = fixture('claude', { claim: action === 'claim' });
     const r = await collect(f.api, 'claude', () => true, async () => {
       if (action === 'activate') f.tab.active = true;
@@ -142,6 +149,10 @@ test('an activated, pinned, moved or user-claimed tab stays open and no values e
       if (action === 'group') f.tab.groupId = 3;
       if (action === 'split') f.tab.splitViewId = 0;
       if (action === 'pin') f.api.tabs.onUpdated.emit(81, { pinned: true });
+      if (action === 'reorder') f.api.tabs.onMoved.emit(81, { fromIndex: 5, toIndex: 2 });
+      if (action === 'highlight') f.tab.highlighted = true;
+      if (action === 'close') f.api.tabs.onRemoved.emit(81);
+      if (action === 'audio') f.tab.audible = true;
     });
     assert.equal(r.state, 'paused');
     assert.deepEqual(f.sent, []);
@@ -166,7 +177,8 @@ test('failed or changing views never become fresh zeroes or unbounded sends', as
     assert.equal((await collect(f.api, 'codex', () => true, tick)).state, 'unreadable');
     assert.deepEqual(f.sent, []);
     assert.ok(f.calls.length <= 72);
-    assert.deepEqual(f.removed, [81, 81]);
+    assert.deepEqual(f.removed, [81]);
+    assert.deepEqual(f.navigated, [sites.codex.urls[1]]);
   }
   const f = fixture('codex', { fail: true });
   assert.equal((await collect(f.api, 'codex', () => true, tick)).state, 'offline');
@@ -189,12 +201,147 @@ test('remember the working route for that provider, never store or reuse an arbi
 test('try Codex cloud if Settings Usage is absent and never add both views', async () => {
   const f = fixture('codex', { first: true });
   assert.equal((await collect(f.api, 'codex', () => true, tick)).state, 'ok');
-  assert.deepEqual(f.created, sites.codex.urls);
+  assert.deepEqual(f.created, [sites.codex.urls[0]]);
+  assert.deepEqual(f.navigated, [sites.codex.urls[1]]);
   assert.equal(f.sent.length, 1);
-  assert.equal(f.removed.length, 2);
+  assert.deepEqual(f.removed, [81]);
   assert.ok(f.calls.every(v => v === readUsage));
   assert.equal(usagePage('https://chatgpt.com/codex/cloud/settings/analytics'), null);
   assert.equal(usagePage('https://chatgpt.com/codex/cloud/settings/analytics#usage').provider, 'codex');
+});
+
+test('retry a transient tab strip removal failure, checking user ownership before each attempt', async () => {
+  for (const claim of [false, true]) {
+    const f = fixture('gemini');
+    let attempts = 0;
+    f.api.tabs.remove = async id => {
+      if (++attempts === 1) {
+        if (claim) f.api.tabs.onActivated.emit({ tabId: id });
+        throw Error('Tabs cannot be edited right now');
+      }
+      f.removed.push(id);
+    };
+    assert.equal((await collect(f.api, 'gemini', () => true, tick)).state, 'ok');
+    assert.deepEqual(f.removed, claim ? [] : [81]);
+    for (const event of ['onActivated', 'onDetached', 'onUpdated', 'onMoved', 'onRemoved', 'onHighlighted']) {
+      assert.equal(f.api.tabs[event].count(), 0);
+    }
+  }
+});
+
+test('a long tab drag postpones cleanup without losing a later user takeover', async () => {
+  for (const claim of [false, true]) {
+    const f = fixture('gemini');
+    let elapsed = 0;
+    const batch = backgroundTab(f.api, async ms => {
+      elapsed += ms;
+      if (claim && elapsed > 5000) f.api.tabs.onActivated.emit({ tabId: f.tab.id });
+    });
+    f.api.tabs.remove = async id => {
+      if (elapsed < 10000) throw Error('Tab strip busy');
+      f.removed.push(id);
+    };
+    await batch.navigate(sites.gemini.urls[0], () => true);
+    await batch.close();
+    assert.ok(elapsed > 5000 && elapsed < 30000);
+    assert.deepEqual(f.removed, claim ? [] : [81]);
+    assert.equal(f.api.tabs.onActivated.count(), 0);
+  }
+});
+
+test('a plan redirect and an unavailable window do not become a five minute generic failure', async () => {
+  const f = fixture('claude', { url: 'https://claude.ai/upgrade' });
+  assert.deepEqual(await collect(f.api, 'claude', () => true, tick), { state: 'plan' });
+  assert.deepEqual(f.calls, []);
+  assert.deepEqual(f.removed, [81]);
+  assert.equal(due({ state: 'plan', at: 0 }, false, 60000), false);
+  assert.equal(due({ state: 'plan', at: 0 }, true, 31), true);
+  const g = fixture('claude');
+  g.api.windows.getLastFocused = async () => { throw Error('No current window'); };
+  assert.equal((await collect(g.api, 'claude', () => true, tick)).state, 'paused');
+  assert.deepEqual(g.created, []);
+  for (const state of ['paused', 'error', 'offline']) {
+    assert.equal(due({ state, at: 0 }, false, 59), false);
+    assert.equal(due({ state, at: 0 }, false, 60), true);
+  }
+});
+
+test('a guided Claude upgrade redirect returns immediately without scripting or closing the visible tab', async () => {
+  const f = fixture('claude');
+  f.api.tabs.create = async request => Object.assign(f.tab, request, { url: 'https://claude.ai/upgrade?via=usage' });
+  assert.deepEqual(await showUsage(f.api, 'claude', () => true, 'web', tick), { state: 'plan' });
+  assert.deepEqual(f.calls, []);
+  assert.deepEqual(f.removed, []);
+});
+
+test('null split or group IDs are not evidence that the user claimed a tab', async () => {
+  const f = fixture('gemini');
+  Object.assign(f.tab, { splitViewId: null, groupId: null });
+  assert.equal((await collect(f.api, 'gemini', () => true, tick)).state, 'ok');
+  assert.deepEqual(f.removed, [81]);
+});
+
+test('a stalled native host cannot keep the temporary tab open indefinitely', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture('codex');
+  f.api.runtime.sendNativeMessage = () => new Promise(() => {});
+  const read = collect(f.api, 'codex', () => true, tick);
+  await new Promise(resolve => setImmediate(resolve));
+  t.mock.timers.tick(8100);
+  assert.equal((await read).state, 'offline');
+  assert.deepEqual(f.removed, [81]);
+});
+
+test('never reuse after a user takeover, including during the native acknowledgement', async () => {
+  for (const event of ['onActivated', 'onRemoved', 'onDetached', 'onMoved']) {
+    const f = fixture('claude');
+    const tab = backgroundTab(f.api, tick);
+    const run = () => collect(f.api, 'claude', () => true, tick, 'web', 0, tab);
+    f.api.runtime.sendNativeMessage = async () => {
+      f.api.tabs[event].emit(event === 'onActivated' ? { tabId: 81 } : 81);
+      return { ok: true };
+    };
+    await run();
+    assert.equal((await run()).state, 'paused');
+    await tab.close();
+    assert.equal(f.created.length, 1);
+    assert.deepEqual(f.navigated, []);
+    assert.deepEqual(f.removed, []);
+  }
+});
+
+test('activation during tab creation and quick select then deselect both cancel reuse and cleanup', async () => {
+  for (const duringOpen of [true, false]) {
+    const f = fixture('claude');
+    const create = f.api.tabs.create;
+    f.api.tabs.create = async opts => {
+      const tab = await create(opts);
+      if (duringOpen) f.api.tabs.onActivated.emit({ tabId: tab.id });
+      return tab;
+    };
+    const pause = async () => {
+      if (!duringOpen) {
+        f.api.tabs.onHighlighted.emit({ tabIds: [80, f.tab.id] });
+        f.api.tabs.onHighlighted.emit({ tabIds: [80] });
+      }
+    };
+    assert.equal((await collect(f.api, 'claude', () => true, pause)).state, 'paused');
+    assert.deepEqual(f.calls, []);
+    assert.deepEqual(f.sent, []);
+    assert.deepEqual(f.removed, []);
+  }
+});
+
+test('the disposable tab cannot navigate to addresses outside the fixed usage list', async () => {
+  const f = fixture('claude');
+  const tab = backgroundTab(f.api, tick);
+  for (const url of ['https://claude.ai/chat/123', 'https://claude.ai/settings/usage?x=private',
+    'https://claude.ai.evil.example/settings/usage', 'http://claude.ai/settings/usage']) {
+    assert.equal(await tab.navigate(url, () => true), false);
+  }
+  await tab.close();
+  assert.deepEqual(f.created, []);
+  assert.deepEqual(f.removed, []);
 });
 
 test('the five-minute budget, manual cooldown, sign-in backoff and reset are independent', () => {
@@ -208,6 +355,7 @@ test('the five-minute budget, manual cooldown, sign-in backoff and reset are ind
   assert.equal(due({ ...ok, state: 'login' }, false, 1399), false);
   assert.equal(due({ ...ok, state: 'login' }, false, 1400), true);
   assert.equal(due(ok, false, 490), true);
+  assert.equal(due({ state: 'paused' }, false, 490), true);
 });
 
 test('a known reset bypasses the 30-second floor only for a newly elapsed deadline', () => {

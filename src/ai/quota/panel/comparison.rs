@@ -50,8 +50,9 @@ impl Dashboard {
             let windows = [300, 10080].map(|minutes| snapshot.and_then(|s| period(s, minutes, at)));
             let pinned = windows.iter().flatten().any(|(_, w)| self.is_pinned(provider, w));
             let paint = color(provider, 100., ink.0 < 128);
-            card(p, row, paint, pinned);
             hit(hits, row, Choice::Details(provider));
+            let lifted = raised_card(p, row, paint, pinned);
+            let cy = cy + lifted.y - row.y;
             let logo = (h - 3.).clamp(12., 18.);
             brands.draw(p, brand(provider), rect(row.x + 16. - logo * 0.5, cy - logo * 0.5, logo, logo));
             let label = if self.linked(provider) {
@@ -88,10 +89,12 @@ impl Dashboard {
                     continue;
                 };
                 let hue = color(provider, limit.left, ink.0 < 128);
+                self.glow(p, rect(x, lifted.y, cell, h), provider, limit, hue);
+                let animated = self.animated(provider, limit);
                 let pin = rect(x + cell - 25., y, 24., h);
                 let bar = rect(x + 6., cy - 2.5, clock - 47., 5.);
                 if limit.label.is_empty() {
-                    meter(p, bar, hue, limit.left);
+                    meter(p, bar, hue, animated);
                 } else {
                     // Group names can differ across periods on Antigravity.
                     let caption = if h >= 23. { cy - 11. } else { y };
@@ -106,11 +109,11 @@ impl Dashboard {
                         Align::Center,
                     );
                     if h >= 23. {
-                        meter(p, RectF { y: cy + 4., h: 3.5, ..bar }, hue, limit.left);
+                        meter(p, RectF { y: cy + 4., h: 3.5, ..bar }, hue, animated);
                     }
                 }
                 let selected = self.is_pinned(provider, limit);
-                let percent = pct(limit.left);
+                let percent = pct(animated);
                 text(
                     p,
                     rect(x + clock - 40., y, 39., h),

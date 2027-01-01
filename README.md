@@ -15,6 +15,19 @@ Later dates include the day and month. A dash means the reading or reset
 time is unavailable. Only a reported zero is shown as **0%**. Pin either
 period, or open a service for its countdown and last update time.
 
+### New in 1.12.0
+
+Pin one period per service to see up to four limits at once on the closed
+island. Alerts cover 20%, 10%, 5% remaining and confirmed resets. History
+shows each day's highest observed usage over the past 7 or 30 days.
+A gap means there was no reading. The history stays on this PC.
+
+Open **Settings → Appearance** to edit a palette in Theme Studio, share a
+.pptheme file, star favourites or schedule a day and night theme.
+**General** includes motion, optional scroll bars, fullscreen and battery
+policies and optional temperature warnings. CPU, GPU or battery values are
+only available when a supported sensor reports them.
+
 ### Task Manager
 
 Search and sort while CPU, RAM, GPU, NPU, disk and network graphs continue
@@ -22,14 +35,14 @@ to update once per second. Each visit starts a new graph. A dash means a
 reading is unavailable. Small working sets use KB or bytes. Network speed
 combines incoming and outgoing bytes on active physical interfaces.
 
-### Connect a browser in PixelPerch AI 1.11.4
+### Connect a browser in PixelPerch AI 1.12.0
 
 1. Choose **Web → a service → Connect and open guide**. This registers the
    local connection and opens the guide and extension folder. If already
    registered, choose **Open setup guide**. If all three browsers are linked
    to the same recognized older portable copy, choose **Move link here**
    to switch to the new folder. Load the new extension from this folder.
-2. Load the bundled extension **1.7.2** in Chrome, Edge or Brave. If upgrading
+2. Load the bundled extension **1.8.0** in Chrome, Edge or Brave. If upgrading
    in place, reload the extension. Choose **Web** in its popup, allow only
    the services you want and keep that browser profile open.
 3. Choose **App** or **Web** to switch views. Both refresh automatically.
@@ -40,8 +53,9 @@ combines incoming and outgoing bytes on active physical interfaces.
    extension checks that tab while it is active. It never clicks or closes
    this tab. After setup, open AI quota or pin a limit for automatic checks.
 
-Each profile uses at most one temporary background tab at a time for automatic
-checks. A connected site may still lack a clear percentage in English or
+Opening the extension popup also checks for due readings. Automatic
+checks share a temporary inactive tab per batch and close it on completion
+unless you take control of it. A connected site may still lack a clear percentage in English or
 Vietnamese. Choose **Connection → Open usage** to check the site or
 **Connection → Import usage → Paste** to review a reading manually.
 
@@ -58,7 +72,7 @@ or a pin requests fresh data. An expired allowance disappears until confirmed.
 ![Quota dashboard with illustrative readings](docs/pictures/ai-quota.png)
 
 <details>
-<summary>110 themes and three quota layouts</summary>
+<summary>111 themes and three quota layouts</summary>
 
 Choose **Settings → Appearance → New** to preview 15 new three-colour gradients,
 eight light and seven dark. Try Rainbow, Meteor or Laser.

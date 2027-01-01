@@ -39,7 +39,6 @@ Auto-hide	自動隱藏
 Background	背景
 Battery opens	按一下電池時開啟
 Behaviour	行為
-Black	黑色
 Bluetooth	藍牙
 Bluetooth and devices	藍牙和其他裝置
 Bluetooth devices	藍牙裝置
@@ -613,7 +612,6 @@ Voice access	語音存取
 Volume	音量
 Volume mixer	音量混音器
 Wait for this one first	請先等待目前的工作完成
-Wallpaper	桌布
 Wallpapers	桌布
 Weather	天氣
 What drops down from the island	從靈動島下拉顯示的內容
@@ -1014,3 +1012,57 @@ Check browser	檢查瀏覽器
 Enable in extension	在擴充功能中啟用
 Last read {}	上次讀取 {}
 Open the browser profile with this service enabled in the extension.	請開啟已在擴充功能中啟用此服務的瀏覽器設定檔。
+30 d	30 天
+Accent	強調色
+Adaptive	自動調整
+Advanced	進階
+Assign to day	設為日間主題
+Assign to night	設為夜間主題
+Battery	電池
+Battery saver	省電模式
+CPU 90 °C, GPU 85 °C, battery 45 °C where available	支援測溫時，CPU 90 °C、GPU 85 °C、電池 45 °C
+Check plan	檢查方案
+Choose a colour or file in Windows	在 Windows 中選擇色彩或檔案
+Claude redirected to plans. Check Usage or try Refresh.	Claude 已重新導向方案頁面。請查看用量或嘗試重新整理。
+Clear history	清除記錄
+Confirm clear	確認清除
+Could not save theme	無法儲存主題
+Daily peak used	每日最高使用率
+Day and night	日夜切換
+Daytime	日間
+End colour	結束色彩
+Export theme	匯出主題
+Follows the Windows animation setting	跟隨 Windows 動畫設定
+Game mode	遊戲模式
+History	記錄
+Import theme	匯入主題
+Invalid theme	主題無效
+Island motion	靈動島動畫
+Liquid Glass	液態玻璃
+Low quota	剩餘額度不足
+Main text	主要文字
+Middle	中間色彩
+New copy	新增複本
+Nighttime	夜間
+No history for this source yet	此來源尚無記錄
+No temperature sensor	未偵測到溫度感應器
+OLED Black	OLED 純黑
+Quota reset	額度已重設
+Reduce animation and background work in fullscreen	全螢幕時減少動畫和背景工作
+Reduce motion and refresh less often on battery	使用電池時減少動畫並降低重新整理頻率
+Secondary	輔助色
+Select a colour to edit a personal copy	選擇色彩以編輯個人複本
+Select a theme, then assign it to a time of day	選擇主題並指定使用時段
+Show scroll bars	顯示捲軸
+Smooth	流暢
+Start colour	起始色彩
+Static	靜態
+Temperature alerts	溫度警示
+The theme changed. Try again.	主題已變更，請再試一次。
+Theme Studio	主題工作室
+Theme exported	已匯出主題
+Theme imported	已匯入主題
+Theme saved	已儲存主題
+Unpin	取消釘選
+Unpin all	全部取消釘選
+Wheel and touch scrolling always work	一律支援滾輪與觸控捲動

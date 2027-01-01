@@ -1,6 +1,7 @@
 //! The native port sleeps until PixelPerch asks for fresh limits. No ongoing
 //! site polling. A retry alarm reconnects after an app upgrade or a late setup.
-import { host, ids, allowed, collect, due, landing, showUsage, retireServices } from './sync.mjs';
+import { host, ids, allowed, backgroundTab, collect, deliver, due, landing, showUsage, retireServices } from './sync.mjs';
+import { usagePage } from './read.mjs';
 
 const retry = 'pixelperch-reconnect';
 const now = () => Math.floor(Date.now() / 1000);
@@ -11,6 +12,7 @@ const guided = new Map();
 const recent = new Map();
 const returning = new Map();
 const deferred = new Set();
+let batch, popupUntil = 0, interruptedUntil = 0;
 // Serialize upgrade cleanup with popup changes and initial connection.
 // It never creates a tab or requests access to a site.
 let changes = retireServices(chrome).catch(() => {});
@@ -22,6 +24,7 @@ async function updateBadge() {
 }
 
 function queue(id, force = false) {
+  if (!force && interruptedUntil > now()) return;
   if (connected && active.includes(id) && !guided.has(id) && running.get(id) !== generation && due(recent.get(id), force, now())) {
     jobs.set(id, Boolean(force || jobs.get(id)));
     pump();
@@ -50,24 +53,55 @@ function resumeLanding(id) {
   if (!running.has(id) && !guided.has(id) && deferred.delete(id)) afterLanding(id);
 }
 
-chrome.tabs.onUpdated.addListener((_tabId, change, tab) => {
-  if (!connected || !tab?.active || tab.incognito) return;
+chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
+  if (!connected || !tab?.active || tab.incognito || batch?.owns(tabId)) return;
   // A same-document route change can complete sign-in without a new
   // load event. Only consider the tab's final, already loaded address.
   if (change.status !== 'complete' && !(change.url && change.url === tab.url && tab.status === 'complete')) return;
   const id = landing(tab.url);
-  if (id) afterLanding(id);
+  if (id && (recent.get(id)?.state !== 'plan' || usagePage(tab.url)?.provider === id)) afterLanding(id);
 });
 
-function pump() {
-  // Bound the cost of loading heavyweight AI sites to one background tab per profile.
-  for (const [id, force] of jobs) {
-    if (running.size || !connected) return;
-    if (running.has(id)) continue;
-    jobs.delete(id);
-    running.set(id, generation);
-    doJob(id, force, generation).catch(() => {}).finally(() => { running.delete(id); resumeLanding(id); pump(); });
+async function pump() {
+  if (batch || !jobs.size || !connected) return;
+  const gen = generation;
+  batch = backgroundTab(chrome);
+  try {
+    while (jobs.size && connected && gen === generation) {
+      const [id, force] = jobs.entries().next().value;
+      jobs.delete(id);
+      running.set(id, gen);
+      try {
+        await doJob(id, force, gen);
+      } catch { /* Local storage or Native Messaging may no longer be available. */ }
+      finally { running.delete(id); }
+      if (batch.stopped && gen === generation) {
+        // Do not respond to one tab takeover by creating three more tabs.
+        // Let the next dashboard request retry after a short quiet period.
+        jobs.clear();
+        deferred.clear();
+        interruptedUntil = now() + 60;
+        break;
+      }
+      resumeLanding(id);
+    }
+  } finally {
+    await batch.close();
+    batch = undefined;
+    if (jobs.size && connected) void pump();
   }
+}
+
+// Only a fixed error code crosses the native channel. Older hosts decline
+// 'plan', so let those versions show their existing check-usage action.
+async function sendIssue(id, issue, current) {
+  const payload = { provider: id, target, issue };
+  if (!current() || !await allowed(chrome, id) || !current()) return;
+  let reply = await deliver(chrome, payload);
+  if (issue === 'plan' && reply?.ok === false && current() && await allowed(chrome, id) && current()) {
+    reply = await deliver(chrome, { ...payload, issue: 'unreadable' });
+  }
+  return reply?.ok;
 }
 
 async function doJob(id, force, gen) {
@@ -76,18 +110,16 @@ async function doJob(id, force, gen) {
   const previous = recent.get(id);
   if (!current() || !due(previous, force, now())) return;
   const started = now();
-  let outcome = await collect(chrome, id, current, undefined, target, previous?.route);
+  let outcome = await collect(chrome, id, current, undefined, target, previous?.route, batch);
   // A quota can expire while the snapshot is on its way to the native
   // host. The desktop request at the boundary is coalesced with this job.
   // Give it one fresh read, even if the first reply arrived after reset.
   if (current() && outcome.state === 'ok' && started < outcome.reset && outcome.reset <= now()) {
-    outcome = await collect(chrome, id, current, undefined, target, outcome.route);
+    outcome = await collect(chrome, id, current, undefined, target, outcome.route, batch);
   }
-  if (current() && ['login', 'unreadable', 'error'].includes(outcome.state) && await allowed(chrome, id) && current()) {
-    // Only a small, fixed error code crosses the native channel. Never send
-    // a redirect address, browser message, tab title or captured page text.
-    const reply = await chrome.runtime.sendNativeMessage(host, { provider: id, target, issue: outcome.state }).catch(() => null);
-    if (!reply?.ok) outcome.state = 'offline';
+  if (['login', 'unreadable', 'error', 'plan'].includes(outcome.state)) {
+    // Only suppress future plan checks once the app has received the status.
+    if (!await sendIssue(id, outcome.state, current)) outcome.state = 'offline';
   }
   if (current()) {
     const status = { at: now(), ...outcome };
@@ -105,6 +137,10 @@ async function guide(id, gen) {
     const outcome = await showUsage(chrome, id, current, target);
     if (!outcome || !current()) return;
     if (outcome.state === 'landed') { deferred.add(id); return; }
+    if (outcome.state === 'plan') {
+      if (!await sendIssue(id, outcome.state, current)) outcome.state = 'offline';
+      if (!current()) return;
+    }
     deferred.delete(id);
     const status = { at: now(), ...outcome };
     recent.set(id, status);
@@ -161,6 +197,8 @@ async function reconnect(initial = []) {
       void chrome.alarms.clear(retry);
       void updateBadge();
       for (const id of initial) queue(id, true);
+      if (popupUntil > now()) for (const id of active) queue(id);
+      popupUntil = 0;
     } else if (connected && active.includes(message?.provider)) {
       if (message.show === true) void guide(message.provider, generation).catch(() => {});
       else queue(message.provider, message.force === true);
@@ -192,6 +230,18 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.action === 'status') {
     reply({ connected, active, pending: [...new Set([...guided.keys(), ...running.keys(), ...jobs.keys()])], conflict });
     return;
+  }
+  if (msg?.action === 'open') {
+    // One due check per popup opening. Repainting the UI never checks sites.
+    change(async () => {
+      if (connected) {
+        for (const id of active) queue(id);
+      } else {
+        popupUntil = now() + 10;
+        if (!port) await reconnect();
+      }
+    }).then(() => reply(true), () => reply(false));
+    return true;
   }
   if (msg?.action === 'destination' && ['web', 'profile'].includes(msg.target)) {
     change(async () => {

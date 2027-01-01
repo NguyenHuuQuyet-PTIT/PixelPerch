@@ -39,7 +39,6 @@ Auto-hide	自動的に隠す
 Background	背景
 Battery opens	バッテリーのクリックで開く
 Behaviour	動作
-Black	ブラック
 Bluetooth	Bluetooth
 Bluetooth and devices	Bluetooth とデバイス
 Bluetooth devices	Bluetooth デバイス
@@ -613,7 +612,6 @@ Voice access	音声アクセス
 Volume	音量
 Volume mixer	音量ミキサー
 Wait for this one first	この処理が終わるまでお待ちください
-Wallpaper	壁紙
 Wallpapers	壁紙
 Weather	天気
 What drops down from the island	アイランドから表示するもの
@@ -1014,3 +1012,57 @@ Check browser	ブラウザを確認
 Enable in extension	拡張機能で有効にする
 Last read {}	前回の取得 {}
 Open the browser profile with this service enabled in the extension.	拡張機能でこのサービスを有効にしたブラウザのプロファイルを開いてください。
+30 d	30 日
+Accent	アクセント
+Adaptive	自動調整
+Advanced	高度な動き
+Assign to day	昼用に設定
+Assign to night	夜用に設定
+Battery	バッテリー
+Battery saver	バッテリー節約
+CPU 90 °C, GPU 85 °C, battery 45 °C where available	測定可能な場合は CPU 90 °C、GPU 85 °C、バッテリー 45 °C
+Check plan	プランを確認
+Choose a colour or file in Windows	Windows で色またはファイルを選択
+Claude redirected to plans. Check Usage or try Refresh.	Claude のプラン画面に移動しました。使用状況を確認するか、更新してください。
+Clear history	履歴を消去
+Confirm clear	消去する
+Could not save theme	テーマを保存できませんでした
+Daily peak used	1 日の最大使用率
+Day and night	昼と夜
+Daytime	昼
+End colour	終了色
+Export theme	テーマを書き出す
+Follows the Windows animation setting	Windows のアニメーション設定に従います
+Game mode	ゲーム モード
+History	履歴
+Import theme	テーマを読み込む
+Invalid theme	無効なテーマ
+Island motion	アイランドの動き
+Liquid Glass	リキッドガラス
+Low quota	利用枠が残りわずかです
+Main text	メインの文字
+Middle	中間色
+New copy	新しいコピー
+Nighttime	夜
+No history for this source yet	このソースの履歴はまだありません
+No temperature sensor	温度センサーがありません
+OLED Black	OLED ブラック
+Quota reset	利用枠がリセットされました
+Reduce animation and background work in fullscreen	全画面時にアニメーションとバックグラウンド処理を減らします
+Reduce motion and refresh less often on battery	バッテリー駆動時に動きと更新頻度を抑えます
+Secondary	補助色
+Select a colour to edit a personal copy	色を選んで自分用のコピーを編集します
+Select a theme, then assign it to a time of day	テーマを選んで適用する時間帯を指定します
+Show scroll bars	スクロールバーを表示
+Smooth	なめらか
+Start colour	開始色
+Static	静止
+Temperature alerts	温度アラート
+The theme changed. Try again.	テーマが変更されました。もう一度お試しください。
+Theme Studio	テーマ スタジオ
+Theme exported	テーマを書き出しました
+Theme imported	テーマを読み込みました
+Theme saved	テーマを保存しました
+Unpin	ピン留めを外す
+Unpin all	すべてのピン留めを外す
+Wheel and touch scrolling always work	ホイールとタッチでのスクロールは常に使えます

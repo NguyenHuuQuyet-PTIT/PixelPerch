@@ -126,6 +126,14 @@ impl Default for AiPanel {
     }
 }
 
+impl AiPanel {
+    pub fn new(tx: &crate::events::EventSender) -> Self {
+        let mut panel = Self::default();
+        panel.quota.restore(tx);
+        panel
+    }
+}
+
 /// Tile number `i` of `n`: up to seven a row, fewer share the width.
 fn tile(i: usize, n: usize, area: RectF) -> RectF {
     let cols = n.clamp(1, COLUMNS);
@@ -302,6 +310,10 @@ impl Panel for AiPanel {
         PanelId::Ai
     }
 
+    fn open_pin(&mut self) {
+        self.quota.open_pin();
+    }
+
     fn on_open(&mut self, ctx: &mut Ctx) {
         self.quota.configure(&ctx.cfg.ai);
         self.quota.open(ctx.tx);
@@ -364,7 +376,7 @@ impl Panel for AiPanel {
             }
             self.floating = Some(key);
             self.last_step = Some(Instant::now());
-            self.animating = crate::ui::hover::animations_on();
+            self.animating = crate::motion::enabled();
         }
         self.update_drag_order(area);
     }
@@ -380,7 +392,7 @@ impl Panel for AiPanel {
             }
             return false;
         }
-        let animate = crate::ui::hover::animations_on();
+        let animate = crate::motion::enabled();
         self.floating = Some(drag.key);
         if animate {
             self.last_step.get_or_insert_with(Instant::now);
@@ -418,7 +430,7 @@ impl Panel for AiPanel {
         }
         self.area = Some(area);
 
-        let animate = crate::ui::hover::animations_on();
+        let animate = crate::motion::enabled();
         let now = Instant::now();
         let dt = self.last_step.map_or(0.0, |prev| now.duration_since(prev).as_secs_f32());
         self.step_motion(area, dt, animate);

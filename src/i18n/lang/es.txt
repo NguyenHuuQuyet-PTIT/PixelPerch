@@ -39,7 +39,6 @@ Auto-hide	Ocultar automáticamente
 Background	Fondo
 Battery opens	La batería abre
 Behaviour	Comportamiento
-Black	Negro
 Bluetooth	Bluetooth
 Bluetooth and devices	Bluetooth y dispositivos
 Bluetooth devices	Dispositivos Bluetooth
@@ -613,7 +612,6 @@ Voice access	Acceso por voz
 Volume	Volumen
 Volume mixer	Mezclador de volumen
 Wait for this one first	Espera a que termine este
-Wallpaper	Fondo de pantalla
 Wallpapers	Fondos de pantalla
 Weather	Tiempo
 What drops down from the island	Lo que baja desde la isla
@@ -1014,3 +1012,57 @@ Check browser	Revisa el navegador
 Enable in extension	Activa en la extensión
 Last read {}	Leído a las {}
 Open the browser profile with this service enabled in the extension.	Abre el perfil del navegador en el que has activado este servicio en la extensión.
+30 d	30 d
+Accent	Acento
+Adaptive	Adaptable
+Advanced	Avanzado
+Assign to day	Usar de día
+Assign to night	Usar de noche
+Battery	Batería
+Battery saver	Ahorro de batería
+CPU 90 °C, GPU 85 °C, battery 45 °C where available	CPU 90 °C, GPU 85 °C, batería 45 °C si hay sensores
+Check plan	Ver plan
+Choose a colour or file in Windows	Elige un color o archivo en Windows
+Claude redirected to plans. Check Usage or try Refresh.	Claude abrió los planes. Consulta el uso o pulsa Actualizar.
+Clear history	Borrar historial
+Confirm clear	Confirmar borrado
+Could not save theme	No se pudo guardar el tema
+Daily peak used	Máximo diario
+Day and night	Día y noche
+Daytime	Día
+End colour	Final
+Export theme	Exportar tema
+Follows the Windows animation setting	Usa la configuración de animaciones de Windows
+Game mode	Modo de juego
+History	Historial
+Import theme	Importar tema
+Invalid theme	Tema no válido
+Island motion	Animación de la isla
+Liquid Glass	Cristal líquido
+Low quota	Cuota baja
+Main text	T. principal
+Middle	Centro
+New copy	Nueva copia
+Nighttime	Noche
+No history for this source yet	Esta fuente aún no tiene historial
+No temperature sensor	No hay sensor de temperatura
+OLED Black	Negro OLED
+Quota reset	Cuota restablecida
+Reduce animation and background work in fullscreen	Reducir animaciones y actividad en segundo plano a pantalla completa
+Reduce motion and refresh less often on battery	Con batería, reducir animaciones y actualizar con menos frecuencia
+Secondary	Secundario
+Select a colour to edit a personal copy	Elige un color para editar tu copia
+Select a theme, then assign it to a time of day	Elige un tema y asígnalo al día o a la noche
+Show scroll bars	Mostrar barras de desplazamiento
+Smooth	Suave
+Start colour	Inicio
+Static	Estático
+Temperature alerts	Alertas de temperatura
+The theme changed. Try again.	El tema ha cambiado. Inténtalo de nuevo.
+Theme Studio	Estudio de temas
+Theme exported	Tema exportado
+Theme imported	Tema importado
+Theme saved	Tema guardado
+Unpin	Desanclar
+Unpin all	Desanclar todo
+Wheel and touch scrolling always work	Siempre puedes desplazarte con la rueda o el dedo

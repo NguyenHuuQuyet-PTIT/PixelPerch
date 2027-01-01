@@ -1,4 +1,5 @@
-//! Background reads use only fresh, inactive tabs created for that request.
+//! Background reads share a single disposable tab for each batch. Only the
+//! extension's own untouched, inactive tab may be navigated or closed.
 //! No session export, account endpoints, model requests or arbitrary URLs.
 import { readUsage, usagePage } from './read.mjs';
 
@@ -62,7 +63,7 @@ export function landing(address) {
 // Throttle the full page loads, even across worker restarts. Never advance a
 // reading's time on a cache hit. The desktop hides expired readings separately.
 export function due(previous, force, now) {
-  if (!previous || previous.at > now) return true;
+  if (!Number.isSafeInteger(previous?.at) || previous.at > now) return true;
   const elapsed = now - previous.at;
   // Permit a request at the boundary even for a just-saved reading.
   // A reply that repeats the same elapsed deadline cannot reopen this gate.
@@ -70,6 +71,10 @@ export function due(previous, force, now) {
       previous.at < previous.reset && previous.reset <= now) return true;
   if (elapsed < 30) return false;
   if (force) return true;
+  // An upgrade wall will not produce a limit by refreshing it repeatedly.
+  // Retry on a manual request or a return to the actual usage page instead.
+  if (previous.state === 'plan') return false;
+  if (['error', 'offline', 'paused'].includes(previous.state)) return elapsed >= 60;
   if (previous.state === 'login') return elapsed >= 900;
   return elapsed >= 300;
 }
@@ -80,6 +85,10 @@ function loginPage(address) {
     /^\/(?:auth|login|log-in|signin|sign-in|accounts)(?:\/|$)/.test(new URL(address).pathname);
 }
 
+function upgradePage(provider, address) {
+  return provider === 'claude' && /^https:\/\/claude\.ai\/upgrade(?:[/?#]|$)/.test(address);
+}
+
 // A few sites open Usage as a settings dialog. Only click exact navigation
 // labels, at most once each, in an extension-created tab checked as inactive
 // by tabs.get immediately before injection. Page visibility is not a reliable
@@ -87,7 +96,7 @@ function loginPage(address) {
 // Do not inspect chat messages, cross an origin, touch an editor, submit a form
 // or click any account, sign-in, payment or permission control.
 export function openPanel({ origin, pathname, provider }, completed, until) {
-  if (location.origin !== origin || location.pathname !== pathname || location.username || location.password ||
+  if (document.hasFocus?.() || location.origin !== origin || location.pathname !== pathname || location.username || location.password ||
       Date.now() > until || !['antigravity', 'gemini'].includes(provider)) return null;
   const labels = {
     usage: /^(?:view usage|usage|usage limits|models & usage|model quotas|hạn mức sử dụng|mức sử dụng|giới hạn sử dụng|xem mức sử dụng|mức dùng)$/i,
@@ -132,8 +141,86 @@ export function openPanel({ origin, pathname, provider }, completed, until) {
 }
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-const untouched = (tab, win) => tab && !tab.active && !tab.pinned && !tab.incognito && tab.windowId === win &&
-  !(tab.splitViewId >= 0) && !(tab.groupId >= 0);
+// Never leave an owned tab waiting indefinitely for the local app to reply.
+export async function deliver(api, payload) {
+  let timer;
+  try {
+    return await Promise.race([
+      api.runtime.sendNativeMessage(host, payload),
+      new Promise(resolve => { timer = setTimeout(() => resolve(null), 8000); }),
+    ]);
+  } catch { return null; }
+  finally { clearTimeout(timer); }
+}
+const assigned = id => Number.isInteger(id) && id >= 0;
+const shared = tab => assigned(tab.splitViewId) || assigned(tab.groupId);
+const untouched = (tab, win) => tab && tab.active === false && !tab.highlighted && !tab.pinned &&
+  !tab.incognito && !tab.audible && tab.windowId === win && !shared(tab);
+
+// Keep the exact tab ID only in this worker. Never rediscover it by URL:
+// a matching pre-existing tab belongs to the user. Even if someone returns
+// the tab to its original position or selection, ownership stays with them.
+export function backgroundTab(api, pause = delay) {
+  let id, win, stopped = false;
+  const early = new Set();
+  const mark = tabId => {
+    if (id == null) early.add(tabId);
+    else if (tabId === id) stopped = true;
+  };
+  const listeners = [
+    [api.tabs.onActivated, change => mark(change.tabId)],
+    [api.tabs.onDetached, mark], [api.tabs.onMoved, mark], [api.tabs.onRemoved, mark],
+    [api.tabs.onHighlighted, change => change.tabIds.forEach(mark)],
+    [api.tabs.onUpdated, (tabId, change) => {
+      if (change.pinned || change.audible || shared(change)) mark(tabId);
+    }],
+  ];
+  const inspect = async () => {
+    if (stopped || !assigned(id)) return;
+    const tab = await api.tabs.get(id);
+    if (!untouched(tab, win)) stopped = true;
+    if (!stopped) return tab;
+  };
+  async function navigate(url, current) {
+    if (stopped || !ids.some(service => sites[service].urls.includes(url))) return false;
+    if (assigned(id)) {
+      if (!await inspect() || !await current() || stopped) return false;
+      // Changing the URL of this inactive tab keeps the tab strip still.
+      // No active/focus option: never deselect a tab on the user's behalf.
+      const tab = await api.tabs.update(id, { url });
+      if (tab && !untouched(tab, win)) stopped = true;
+    } else {
+      const window = await api.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
+      if (!window || window.incognito || !assigned(window.id) || !await current()) return false;
+      win = window.id;
+      for (const [event, fn] of listeners) event?.addListener(fn);
+      const tab = await api.tabs.create({ windowId: win, url, active: false });
+      id = tab.id;
+      stopped = !assigned(id) || early.has(id) || !untouched(tab, win);
+      early.clear();
+    }
+    return !stopped;
+  }
+  async function close() {
+    try {
+      // Chrome can reject a removal during a tab drag. Retry briefly, guarding
+      // every attempt against activation, grouping, moving and pinning.
+      for (const wait of [0, 150, 450, 1000, 2500, 4000, 8000]) {
+        if (stopped || !assigned(id)) break;
+        if (wait) await pause(wait);
+        try {
+          if (!await inspect() || stopped) break;
+          await api.tabs.remove(id);
+          break;
+        } catch { /* A busy tab strip, a closed tab or a closing window. */ }
+      }
+    } finally {
+      for (const [event, fn] of listeners) event?.removeListener(fn);
+      stopped = true;
+    }
+  }
+  return { navigate, inspect, close, owns: tabId => id === tabId, get stopped() { return stopped; } };
+}
 async function execute(api, id, func, args, timeout) {
   let timer;
   try {
@@ -145,76 +232,50 @@ async function execute(api, id, func, args, timeout) {
   } finally { clearTimeout(timer); }
 }
 
-async function visit(api, provider, url, current, pause) {
-  const win = await api.windows.getLastFocused({ windowTypes: ['normal'] });
-  if (!win || win.incognito || !Number.isInteger(win.id) || !await current()) return { state: 'paused' };
-  // Subscribe before creation so even a very quick user handoff is respected.
-  let id, claimed = false;
-  const seen = new Set();
-  const mark = tabId => { if (id == null) seen.add(tabId); else if (tabId === id) claimed = true; };
-  const activate = change => mark(change.tabId);
-  const update = (tabId, change) => { if (change.pinned || change.splitViewId >= 0 || change.groupId >= 0) mark(tabId); };
-  api.tabs.onActivated.addListener(activate);
-  api.tabs.onDetached.addListener(mark);
-  api.tabs.onUpdated.addListener(update);
-  try {
-    const tab = await api.tabs.create({ windowId: win.id, url, active: false });
-    id = tab.id;
-    claimed = seen.has(id) || !untouched(tab, win.id);
-    const completed = [];
-    const until = Date.now() + 19000;
-    let state = 'unreadable';
-    for (let attempt = 0; attempt < 24 && Date.now() < until; attempt++) {
-      await pause(attempt < 4 ? 400 : 850);
-      if (claimed || !await current()) return { state: 'paused' };
-      const view = await api.tabs.get(id);
-      if (!untouched(view, win.id) || claimed) {
-        claimed = true;
-        return { state: 'paused' };
-      }
-      if (view.discarded || view.status !== 'complete') continue;
-      const before = view.url;
-      const route = usagePage(before);
-      if (route?.provider !== provider) {
-        // Chrome withholds URLs of other origins. No access to the sign-in page.
-        if (loginPage(before)) state = 'login';
-        if (attempt >= 4) return { state };
+async function visit(api, provider, url, current, pause, batch) {
+  if (!await batch.navigate(url, current)) return { state: 'paused' };
+  const completed = [];
+  const until = Date.now() + 19000;
+  let state = 'unreadable';
+  for (let attempt = 0; attempt < 24 && Date.now() < until; attempt++) {
+    await pause(attempt < 4 ? 400 : 850);
+    if (batch.stopped || !await current()) return { state: 'paused' };
+    const view = await batch.inspect();
+    if (!view || batch.stopped) return { state: 'paused' };
+    if (view.discarded || view.pendingUrl || view.status !== 'complete') continue;
+    const id = view.id;
+    const before = view.url;
+    const route = usagePage(before);
+    if (route?.provider !== provider) {
+      // Chrome withholds URLs of other origins. No access to the sign-in page.
+      if (upgradePage(provider, before)) return { state: 'plan' };
+      if (loginPage(before)) state = 'login';
+      if (attempt >= 4) return { state };
+      continue;
+    }
+    state = 'unreadable';
+    try {
+      const data = await execute(api, id, readUsage, [route], 1800);
+      if (batch.stopped || !await current()) return { state: 'paused' };
+      if (data?.provider === provider && data.limits?.length) {
+        const after = await batch.inspect();
+        if (!after || batch.stopped) return { state: 'paused' };
+        if (after.url === before && !after.pendingUrl && after.status === 'complete' && usagePage(after.url)?.provider === provider) {
+          return { state: 'ok', data };
+        }
         continue;
       }
-      if (claimed) return { state: 'paused' };
-      try {
-        const data = await execute(api, id, readUsage, [route], 1800);
-        if (claimed || !await current()) return { state: 'paused' };
-        if (data?.provider === provider && data.limits?.length) {
-          const after = await api.tabs.get(id);
-          if (!untouched(after, win.id) || claimed) { claimed = true; return { state: 'paused' }; }
-          if (after.url === before && after.status === 'complete' && usagePage(after.url)?.provider === provider) {
-            return { state: 'ok', data };
-          }
-          continue;
-        }
-        if (attempt >= 2 && !claimed && !completed.includes('usage') && ['gemini', 'antigravity'].includes(provider)
-            && !/\/settings\/usage\/?$/.test(route.pathname)) {
-          const currentTab = await api.tabs.get(id);
-          if (!untouched(currentTab, win.id) || claimed) { claimed = true; return { state: 'paused' }; }
-          if (currentTab.url !== before || currentTab.status !== 'complete') continue;
-          const step = await execute(api, id, openPanel, [route, completed, Math.min(until, Date.now() + 750)], 900);
-          if (step) completed.push(step);
-        }
-      } catch { /* The page may be changing routes while the settings view loads. */ }
-    }
-    return { state };
-  } finally {
-    try {
-      if (id != null && !claimed) {
-        const last = await api.tabs.get(id);
-        if (untouched(last, win.id) && !claimed && !last.audible) await api.tabs.remove(id);
+      if (attempt >= 2 && !batch.stopped && !completed.includes('usage') && ['gemini', 'antigravity'].includes(provider)
+          && !/\/settings\/usage\/?$/.test(route.pathname)) {
+        const currentTab = await batch.inspect();
+        if (!currentTab || batch.stopped) return { state: 'paused' };
+        if (currentTab.url !== before || currentTab.pendingUrl || currentTab.status !== 'complete') continue;
+        const step = await execute(api, id, openPanel, [route, completed, Math.min(until, Date.now() + 750)], 900);
+        if (step) completed.push(step);
       }
-    } catch { /* The user may already have closed the temporary tab. */ }
-    api.tabs.onActivated.removeListener(activate);
-    api.tabs.onDetached.removeListener(mark);
-    api.tabs.onUpdated.removeListener(update);
+    } catch { /* The page may be changing routes while the settings view loads. */ }
   }
+  return { state };
 }
 
 // Only the desktop Sync click requests a foreground tab. The URL always comes
@@ -237,6 +298,7 @@ export async function showUsage(api, provider, current, target, pause = delay) {
     if (!before || before.incognito || before.windowId !== win.id) return;
     if (!before.active || before.status !== 'complete') continue;
     const address = before.url;
+    if (upgradePage(provider, address)) return { state: 'plan' };
     if (loginPage(address)) {
       sawLogin = true;
       continue;
@@ -262,7 +324,7 @@ export async function showUsage(api, provider, current, target, pause = delay) {
       if (!after?.active || after.incognito || after.windowId !== win.id ||
           after.status !== 'complete' || after.url !== address || Date.now() >= until || !await valid()) continue;
       const message = target === 'profile' ? { ...data, target } : data;
-      const reply = await api.runtime.sendNativeMessage(host, message);
+      const reply = await deliver(api, message);
       if (!reply?.ok) return;
       const times = data.limits.map(l => l.reset).filter(Number.isSafeInteger);
       return { state: 'ok', ...(times.length && { reset: Math.min(...times) }) };
@@ -270,9 +332,10 @@ export async function showUsage(api, provider, current, target, pause = delay) {
   }
 }
 
-export async function collect(api, provider, current, pause = delay, target = 'web', preferred = 0) {
+export async function collect(api, provider, current, pause = delay, target = 'web', preferred = 0, batch) {
   if (!ids.includes(provider) || !['web', 'profile'].includes(target)) return { state: 'paused' };
-  const valid = async () => current() && await allowed(api, provider) && current();
+  const tab = batch || backgroundTab(api, pause);
+  const valid = async () => !tab.stopped && current() && await allowed(api, provider) && current() && !tab.stopped;
   try {
     // Remember only an index into the fixed list, never an observed URL.
     const urls = sites[provider].urls;
@@ -282,17 +345,19 @@ export async function collect(api, provider, current, pause = delay, target = 'w
     }
     for (const index of order) {
       if (!await valid()) return { state: 'paused' };
-      const result = await visit(api, provider, urls[index], valid, pause);
+      const result = await visit(api, provider, urls[index], valid, pause, tab);
       if (result.state === 'unreadable') continue;
       if (result.state !== 'ok' || !await valid()) return { state: result.state === 'ok' ? 'paused' : result.state };
       const reading = target === 'profile' ? { ...result.data, target } : result.data;
-      const reply = await api.runtime.sendNativeMessage(host, reading);
+      const reply = await deliver(api, reading);
       if (!reply?.ok) return { state: 'offline' };
       const deadlines = result.data.limits.map(l => l.reset).filter(Number.isSafeInteger);
       return { state: 'ok', ...(index && { route: index }), ...(deadlines.length && { reset: Math.min(...deadlines) }) };
     }
     return { state: 'unreadable' };
   } catch {
-    return { state: 'error' };
+    return { state: tab.stopped ? 'paused' : 'error' };
+  } finally {
+    if (!batch) await tab.close();
   }
 }

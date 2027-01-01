@@ -5,6 +5,7 @@
 //! reported instead of silently ignored.
 
 pub mod accent;
+pub mod studio;
 pub mod watch;
 
 use std::collections::BTreeMap;
@@ -136,6 +137,11 @@ pub enum SortBy {
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct General {
+    pub motion: Motion,
+    pub game_mode: bool,
+    pub battery_saver: bool,
+    pub temperature_alerts: bool,
+    pub show_scrollbar: bool,
     pub start_with_windows: bool,
     /// Look for new versions on GitHub.
     pub updates: bool,
@@ -155,9 +161,18 @@ pub struct General {
     pub alt_tab: Opens,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Motion {
+    Static,
+    #[default]
+    Smooth,
+    Advanced,
+}
+
 impl Default for General {
     fn default() -> Self {
-        Self { start_with_windows: true, updates: true, show_tray_icon: true, follow: FollowMode::Follow, fixed_monitor: None, language: crate::i18n::SYSTEM.to_string(), windows_accent: false, alt_tab: Opens::Windows }
+        Self { motion: Motion::default(), game_mode: true, battery_saver: true, temperature_alerts: false, show_scrollbar: false, start_with_windows: true, updates: true, show_tray_icon: true, follow: FollowMode::Follow, fixed_monitor: None, language: crate::i18n::SYSTEM.to_string(), windows_accent: false, alt_tab: Opens::Windows }
     }
 }
 
@@ -255,6 +270,8 @@ impl Default for IslandCfg {
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Theme {
+    #[serde(skip)]
+    pub finish: studio::Finish,
     pub backdrop: Backdrop,
     pub tint: Rgba,
     /// Extra stops in built-in gradients inherit the base tint's opacity,
@@ -288,7 +305,7 @@ impl Default for Theme {
             text: WHITE,
             subtext: WHITE_DIM,
             accent: ACCENT,
-            chosen: false,
+            finish: studio::Finish::Plain, chosen: false,
         }
     }
 }
@@ -456,7 +473,7 @@ pub const GALLERY: [&str; 99] = [
 /// First entry of the latest collection in the gallery.
 pub const NEW_THEMES_START: usize = 84;
 
-fn builtin_themes() -> [(&'static str, Theme); 11 + GALLERY.len()] {
+fn builtin_themes() -> [(&'static str, Theme); 12 + GALLERY.len()] {
     let rgb = |value: u32, a| Rgba((value >> 16) as u8, (value >> 8) as u8, value as u8, a);
     let palette = |tint: u32, end: u32, text: u32, subtext: u32, accent: u32| {
         Theme {
@@ -467,7 +484,7 @@ fn builtin_themes() -> [(&'static str, Theme); 11 + GALLERY.len()] {
             text: rgb(text, 255),
             subtext: rgb(subtext, 255),
             accent: accent::readable_on(rgb(accent, 255), rgb(tint, 255)),
-            chosen: false,
+            finish: studio::Finish::Plain, chosen: false,
         }
     };
     let solid = |tint| Theme { backdrop: Backdrop::Solid, tint, ..Theme::default() };
@@ -485,6 +502,14 @@ fn builtin_themes() -> [(&'static str, Theme); 11 + GALLERY.len()] {
     [
         (WALLPAPER_THEME, wallpaper_theme()),
         ("glass", Theme::default()),
+        ("liquid", Theme {
+            finish: studio::Finish::Liquid,
+            tint: rgb(0x23375D, 0xB8),
+            tint_end: Some(rgb(0x134D59, 255)),
+            accent: rgb(0xD3F8FF, 255),
+            subtext: rgb(0xE2F0FE, 255),
+            ..Theme::default()
+        }),
         // Glass in greys only: no colour at all.
         ("mono", Theme { tint: Rgba(0x1C, 0x1C, 0x1E, 0xB8), accent: Rgba(0xE5, 0xE5, 0xEA, 0xFF), ..Theme::default() }),
         ("black", solid(Rgba(0x00, 0x00, 0x00, 0xFF))),
@@ -499,7 +524,7 @@ fn builtin_themes() -> [(&'static str, Theme); 11 + GALLERY.len()] {
                 text: INK,
                 subtext: INK_DIM,
                 accent: ACCENT,
-                chosen: false,
+                finish: studio::Finish::Plain, chosen: false,
             },
         ),
         ("ocean", glass((0x0B, 0x25, 0x3B), Rgba(0x66, 0xCC, 0xFF, 0xFF))),
@@ -512,7 +537,10 @@ fn builtin_themes() -> [(&'static str, Theme); 11 + GALLERY.len()] {
         (GALLERY[2], palette(0xFFECFC, 0xFFDEF8, 0x432031, 0x63394E, 0xD42E5A)), // Sakura
         (GALLERY[3], palette(0xFEEFD0, 0xFFFFD3, 0x372711, 0x5E4529, 0xA97700)), // Honey
         (GALLERY[4], palette(0xF1E8FF, 0xF7EBFF, 0x2C2045, 0x4F3E65, 0x9129E3)), // Lilac
-        (GALLERY[5], palette(0x0B3331, 0x0B3D3F, 0xE5FFFA, 0xBEF3E5, 0x4EEFAC)), // Aurora
+        (GALLERY[5], Theme {
+            finish: studio::Finish::Aurora,
+            ..trio(0x190F3E, 0x005047, 0x21124A, 0xF4FFFB, 0xCEFFF0, 0x66FFD0)
+        }), // Aurora
         (GALLERY[6], palette(0x281A44, 0x400D3F, 0xFAF1FF, 0xE4D3FB, 0xFF8BFF)), // Nebula
         (GALLERY[7], palette(0x001831, 0x001833, 0xEFF6FF, 0xBED4EF, 0x7D97FF)), // Deep sea
         (GALLERY[8], palette(0x3D191E, 0x4C271A, 0xFFF3F0, 0xF4D3C9, 0xFF757F)), // Ember
@@ -1274,6 +1302,7 @@ impl Default for ScreenshotsCfg {
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
+    pub studio: studio::Studio,
     pub general: General,
     pub island: IslandCfg,
     pub theme: String,
@@ -1301,6 +1330,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         let mut c = Self {
+            studio: studio::Studio::default(),
             general: General::default(),
             island: IslandCfg::default(),
             theme: "glass".into(),
@@ -1339,7 +1369,7 @@ impl Config {
     pub fn theme_names(&self) -> Vec<&str> {
         // Gallery layout and pointer moves only need stable names. Resolve the
         // live wallpaper and custom palettes from the current config instead.
-        static NAMES: std::sync::LazyLock<[&str; 11 + GALLERY.len()]> =
+        static NAMES: std::sync::LazyLock<[&str; 12 + GALLERY.len()]> =
             std::sync::LazyLock::new(|| builtin_themes().map(|(n, _)| n));
         let mut names = NAMES.to_vec();
         // add_builtin_themes guarantees every built-in is present. Skip
@@ -1398,6 +1428,7 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
     if let Some(percent) = cfg.island.opacity {
         cfg.themes = cfg.themes.iter().map(|(name, t)| (name.clone(), t.with_opacity(percent))).collect();
     }
+    cfg.resolve_studio()?;
     cfg.add_later_panels();
     Ok(cfg)
 }
@@ -1717,7 +1748,7 @@ speed = \"quick\"
         let c = parse("theme = \"mint\"\n[ai]\nquota_appearance = \"auto\"\nquota_layout = \"bars\"\n[themes.mint]\ntint = \"#123456\"").unwrap();
         assert_eq!(c.active_theme().tint, Rgba(0x12, 0x34, 0x56, 255));
         assert_eq!((c.ai.quota_appearance, c.ai.quota_layout), (QuotaAppearance::Auto, QuotaLayout::Bars));
-        assert_eq!(c.themes.len(), 110);
+        assert_eq!(c.themes.len(), 111);
         assert_eq!(Config::default().ai.quota_appearance, QuotaAppearance::Light);
         let mut names = c.theme_names();
         names.sort_unstable();

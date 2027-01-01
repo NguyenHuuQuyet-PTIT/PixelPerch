@@ -40,7 +40,6 @@ Auto-hide	Otomatik gizle
 Background	Arka plan
 Battery opens	Pil simgesi şunu açar
 Behaviour	Davranış
-Black	Siyah
 Bluetooth	Bluetooth
 Bluetooth and devices	Bluetooth ve cihazlar
 Bluetooth devices	Bluetooth cihazları
@@ -610,7 +609,6 @@ Volume per app	Uygulama başına ses düzeyi
 Volume with the wheel	Tekerlekle ses düzeyi
 Volume, Wi-Fi and more in one click	Ses düzeyi, Wi-Fi ve fazlası tek tıkla
 Wait for this one first	Önce bunun bitmesini bekleyin
-Wallpaper	Duvar kağıdı
 Wallpapers	Duvar kağıtları
 Weather	Hava durumu
 What drops down from the island	Adadan aşağı açılanlar
@@ -1014,3 +1012,57 @@ Check browser	Tarayıcıyı kontrol et
 Enable in extension	Uzantıda etkinleştir
 Last read {}	Son okuma {}
 Open the browser profile with this service enabled in the extension.	Uzantıda bu hizmeti etkinleştirdiğiniz tarayıcı profilini açın.
+30 d	30 gün
+Accent	Vurgu
+Adaptive	Uyarlanabilir
+Advanced	Gelişmiş
+Assign to day	Gündüze ata
+Assign to night	Geceye ata
+Battery	Pil
+Battery saver	Pil tasarrufu
+CPU 90 °C, GPU 85 °C, battery 45 °C where available	Sensör varsa CPU 90 °C, GPU 85 °C, pil 45 °C
+Check plan	Planı kontrol et
+Choose a colour or file in Windows	Windows’ta renk veya dosya seçin
+Claude redirected to plans. Check Usage or try Refresh.	Claude planlar sayfasına yönlendirdi. Kullanımı kontrol edin veya Yenile’yi deneyin.
+Clear history	Geçmişi temizle
+Confirm clear	Temizlemeyi onayla
+Could not save theme	Tema kaydedilemedi
+Daily peak used	Günlük en yüksek kullanım
+Day and night	Gündüz ve gece
+Daytime	Gündüz
+End colour	Bitiş rengi
+Export theme	Temayı dışa aktar
+Follows the Windows animation setting	Windows animasyon ayarını izler
+Game mode	Oyun modu
+History	Geçmiş
+Import theme	Temayı içe aktar
+Invalid theme	Geçersiz tema
+Island motion	Ada animasyonu
+Liquid Glass	Sıvı cam
+Low quota	Kota azalıyor
+Main text	Ana metin
+Middle	Orta
+New copy	Yeni kopya
+Nighttime	Gece
+No history for this source yet	Bu kaynak için henüz geçmiş yok
+No temperature sensor	Sıcaklık sensörü yok
+OLED Black	OLED siyahı
+Quota reset	Kota yenilendi
+Reduce animation and background work in fullscreen	Tam ekranda animasyonları ve arka plan işlemlerini azalt
+Reduce motion and refresh less often on battery	Pille çalışırken hareketi azalt ve daha seyrek yenile
+Secondary	İkincil
+Select a colour to edit a personal copy	Kişisel kopyayı düzenlemek için bir renk seçin
+Select a theme, then assign it to a time of day	Bir tema seçin ve günün bir bölümüne atayın
+Show scroll bars	Kaydırma çubuklarını göster
+Smooth	Akıcı
+Start colour	Başlangıç rengi
+Static	Sabit
+Temperature alerts	Sıcaklık uyarıları
+The theme changed. Try again.	Tema değişti. Yeniden deneyin.
+Theme Studio	Tema stüdyosu
+Theme exported	Tema dışa aktarıldı
+Theme imported	Tema içe aktarıldı
+Theme saved	Tema kaydedildi
+Unpin	Sabitlemeyi kaldır
+Unpin all	Tüm sabitlemeleri kaldır
+Wheel and touch scrolling always work	Tekerlekle ve dokunarak kaydırma her zaman çalışır

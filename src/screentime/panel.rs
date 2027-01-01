@@ -447,6 +447,7 @@ impl TimePanel {
             p.text(tr("It stays on your PC. Off in Settings, Tabs."), RectF { y: mid + 14.0, h: 18.0, ..r }, &TextStyle { size: 12.0, weight: 400, color: theme.subtext, ..st });
             return;
         };
+        let total = self.history.total(self.span.days(self.today));
         let shown = apps.len().min(MOST);
         let any_behind = apps.iter().any(|a| a.behind >= MINUTE);
         self.scroll = self.scroll.min(shown as f32 * ROW_H - r.h).max(0.0);
@@ -463,10 +464,19 @@ impl TimePanel {
                 None => p.icon(GLYPH_APP, icon, 16.0, theme.subtext),
             }
             let st = TextStyle { size: 12.5, color: theme.text, ..TextStyle::default() };
-            let (x, words) = (row.x + ICON + 10.0, time_text(*front));
+            let (x, mut words) = (row.x + ICON + 10.0, time_text(*front));
             let soft = TextStyle { size: 12.0, color: theme.subtext, align: Align::Right, ..st };
-            let tw = p.text_width(&words, &soft).ceil() + 2.0;
             let line = RectF { x, y: row.y + 3.0, w: row.x + row.w - x, h: 18.0 };
+            if total > 0 && *front > 0 {
+                let share = (100.0 * *front as f64 / total as f64).clamp(0.0,100.0);
+                let label = if share < 1.0 { "<1%".to_string() } else { format!("{share:.0}%") };
+                let with_share = format!("{words}  ·  {label}");
+                // Reserve enough space for a readable app name in small islands.
+                if p.text_width(&with_share, &soft).ceil() + 78.0 <= line.w {
+                    words = with_share;
+                }
+            }
+            let tw = p.text_width(&words, &soft).ceil() + 2.0;
             p.text(name, RectF { w: line.w - tw - 8.0, ..line }, &st);
             p.text(&words, RectF { x: line.x + line.w - tw, w: tw, ..line }, &soft);
             if *behind >= MINUTE {

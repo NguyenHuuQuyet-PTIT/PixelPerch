@@ -89,6 +89,11 @@ impl Hover {
         self.pointer = p;
     }
 
+    pub fn card(&self) -> Option<RectF> {
+        let (x,y) = self.pointer?;
+        self.shapes.iter().rev().find(|s| s.meant && s.rect.h >= 34.0 && s.rect.w >= 64.0 && s.rect.contains(x,y)).map(|s| s.rect)
+    }
+
     pub fn set_area(&mut self, area: RectF) {
         self.area = area;
     }

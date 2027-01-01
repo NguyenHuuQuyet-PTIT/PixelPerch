@@ -155,15 +155,25 @@ fn clock_for(modes: Modes, path: Option<&Path>) -> (Stop, Clock) {
     with_slots(slots)
 }
 
-pub(super) fn pin_clock(provider: Provider, feed: Option<Feed>, imported: bool) -> (Stop, Clock) {
+/// A single wait covers every pinned provider. Each native port supplies
+/// one link event even when several items use that browser profile.
+pub(super) fn pin_clock(sources: &[(Provider, Option<Feed>)]) -> (Stop, Clock) {
     let mut slots = Vec::new();
-    if let Some(feed) = feed && let Ok(exe) = std::env::current_exe() {
-        watch_link(&mut slots, &exe, feed);
-        if let Some(handle) = event_handle(Some(&updated(&exe, provider, feed)), false) {
-            slots.push((handle, Wake::Changed(provider, feed)));
+    if let Ok(exe) = std::env::current_exe() {
+        for feed in [Feed::Web, Feed::Profile] {
+            if sources.iter().any(|(_, kind)| *kind == Some(feed)) {
+                watch_link(&mut slots, &exe, feed);
+            }
         }
-    } else if !imported && provider == Provider::Claude && let Ok(exe) = std::env::current_exe() {
-        watch_claude(&mut slots, &exe);
+        for &(provider, feed) in sources {
+            if let Some(feed) = feed {
+                if let Some(handle) = event_handle(Some(&updated(&exe, provider, feed)), false) {
+                    slots.push((handle, Wake::Changed(provider, feed)));
+                }
+            } else if provider == Provider::Claude {
+                watch_claude(&mut slots, &exe);
+            }
+        }
     }
     with_slots(slots)
 }

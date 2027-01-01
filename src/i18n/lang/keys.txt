@@ -6,6 +6,7 @@
 2 weeks
 2 years
 3 months
+30 d
 5 h
 5 h + 7 d
 7 d
@@ -16,15 +17,18 @@ AI
 AI apps on this PC, a website, or any program
 AI quota
 About this PC
+Accent
 Accent colour
 Accessibility
 Account settings
 Activation
+Adaptive
 Add a reminder, e.g. Meeting 15:30
 Add a task, e.g. Pay rent friday
 Add a time, like 6pm or tomorrow
 Add the extension and enable this service.
 Add your own
+Advanced
 Airplane mode
 All
 All apps
@@ -54,6 +58,8 @@ Apps show up here once they play something.
 Apps, Windows settings and your files, by name
 Apricot
 Area
+Assign to day
+Assign to night
 Assistants
 Aurora
 Auto
@@ -66,11 +72,12 @@ Background
 Backup
 Bamboo
 Bars
+Battery
 Battery on the dock
 Battery opens
+Battery saver
 Behaviour
 Berry
-Black
 Bluetooth
 Bluetooth and devices
 Bluetooth devices
@@ -86,6 +93,7 @@ Built-in screen
 Busy
 Butterfly
 CPU
+CPU 90 °C, GPU 85 °C, battery 45 °C where available
 Calendar
 Calm
 Camera
@@ -103,15 +111,19 @@ Changing…
 Check browser
 Check extension
 Check for updates
+Check plan
 Check remaining quota
 Checking the link…
 Checking…
+Choose a colour or file in Windows
 Choose files
 Citrus
 City
+Claude redirected to plans. Check Usage or try Refresh.
 Clear
 Clear all
 Clear all?
+Clear history
 Clear sky
 Clear unpinned?
 Clear?
@@ -146,6 +158,7 @@ Colours of the quota panel
 Comet
 Compact status icons
 Confetti
+Confirm clear
 Connect
 Connect Chrome, Edge or Brave on this PC
 Connect Claude Code
@@ -166,6 +179,7 @@ Copy the link, then press Paste link.
 Copy “Secret address in iCal format”, then press Paste link.
 Coral
 Cosmos
+Could not save theme
 Couldn't be opened
 Couldn't keep a copy of your own wallpaper, so nothing was changed
 Couldn't save the picture
@@ -178,6 +192,7 @@ Ctrl+Space
 Cut
 DISK
 Daily
+Daily peak used
 Dark
 Data & about
 Data folder
@@ -186,6 +201,8 @@ Date and time
 Date on the island's clock
 Dawn
 Day and month
+Day and night
+Daytime
 Deep sea
 Default apps
 Delete it?
@@ -220,6 +237,7 @@ Empty Recycle Bin
 Empty pill
 Enable in extension
 End
+End colour
 End task
 Energy saver
 Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes
@@ -230,6 +248,7 @@ Every screen
 Everything that changed in each version
 Exit PixelPerch, then open PixelPerch AI from Start.
 Export
+Export theme
 Extend
 Extension
 Fetched from LRCLIB using only the song title and artist
@@ -249,6 +268,7 @@ Folder with 1 item
 Folder with 10,000 items or more
 Folder with {} items
 Follow mouse
+Follows the Windows animation setting
 Fonts
 For the weather in the Widgets tab
 Force end
@@ -263,6 +283,7 @@ Full width
 GPU
 Galaxy
 Game Mode
+Game mode
 Games and videos get the whole screen
 Gap from edge
 Gap from top
@@ -291,6 +312,7 @@ Hidden on screen and encrypted for your Windows account
 Hide in fullscreen
 Hide the dock
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.
+History
 Hold it down and drag
 Honey
 Hover
@@ -309,6 +331,7 @@ Icons by the clock
 Icons grow under the pointer
 Icons on a side dock
 Images
+Import theme
 Import usage
 Imported
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes
@@ -322,9 +345,11 @@ Installing. Windows asks for your permission for notifications…
 Installing…
 Into Word it needs Office or LibreOffice
 Into another format
+Invalid theme
 Iris
 Island
 Island in the music's colour
+Island motion
 It couldn't be put in that folder: {}
 It couldn't be saved
 It couldn't be started: {}
@@ -374,6 +399,7 @@ Lime
 Line on Show desktop
 Linen
 Links
+Liquid Glass
 Live captions
 Loading controls…
 Local Security Policy
@@ -387,6 +413,7 @@ Looking outside…
 Looking…
 Looking… Windows may ask for your location first
 Lotus
+Low quota
 Lower shows more of what is behind the island and the dock
 Lyrics and colours while something plays
 Lyrics on closed island
@@ -394,6 +421,7 @@ Macaron
 Magma
 Magnifier
 Main screen
+Main text
 Make it…
 Make them… (one PDF for all)
 Maple
@@ -409,6 +437,7 @@ Microphone is muted
 Microphone mute
 Microphone on the dock
 Microsoft account
+Middle
 Middle-click closes an app
 Midnight
 Minimal
@@ -453,6 +482,7 @@ Network on the dock
 Network speed always shown
 Never
 New
+New copy
 New data appears here automatically.
 New note
 New notifications drop down from the island
@@ -462,6 +492,7 @@ Next to the original, which is unchanged
 Next: {}
 Night light
 Night light can't be changed on this Windows build
+Nighttime
 No AI apps found on this PC.
 No Wi-Fi adapter
 No app has an icon there now.
@@ -470,6 +501,7 @@ No app matches
 No automatic reading yet
 No clear percentage
 No data
+No history for this source yet
 No lyrics for this track
 No matches
 No more fit
@@ -479,6 +511,7 @@ No paired devices
 No place by that name
 No screenshot
 No sound device
+No temperature sensor
 No wireless displays found
 None. Use the bell-off button on a notification to mute its app.
 None. Use the button on a clipboard item to skip its app.
@@ -513,6 +546,7 @@ Notifications in the island
 Notifications need your permission
 Notifications: not set up yet: see the Notifications tab
 Notifications: set up
+OLED Black
 Oasis
 Ocean
 Of the words in the island, the dock and Settings
@@ -632,6 +666,7 @@ Quick settings
 Quick settings button
 Quit
 Quota layout
+Quota reset
 RAM
 Rain
 Rainbow
@@ -643,6 +678,8 @@ Recent
 Recently added
 Recovery
 Recycle Bin
+Reduce animation and background work in fullscreen
+Reduce motion and refresh less often on battery
 Reef
 Refresh
 Remaining
@@ -690,7 +727,10 @@ Search on the dock
 Search opens
 Search the web for “{}”
 Second screen only
+Secondary
 Secured
+Select a colour to edit a personal copy
+Select a theme, then assign it to a time of day
 Select all
 Send from browser
 Set up
@@ -710,6 +750,7 @@ Show in folder
 Show it
 Show notch
 Show notifications
+Show scroll bars
 Show the current line on the closed island while playing
 Show tray icon
 Showers
@@ -727,6 +768,7 @@ Size
 Sky
 Slate
 Sleep
+Smooth
 Snow
 Snowdrop
 Solid when closed
@@ -743,12 +785,14 @@ Speakers
 Start
 Start at the top and add below, or centred along the side
 Start button
+Start colour
 Start on the dock
 Start opens
 Start settings
 Start with Windows
 Startup apps
 Startup, updates and where the island shows
+Static
 Stay visible on notifications
 Sticky keys
 Sticky keys aren't available
@@ -769,6 +813,7 @@ Taskbar
 Taskbar settings
 Tasks
 Temperature
+Temperature alerts
 Text
 Text size
 That PDF can't be read
@@ -800,12 +845,17 @@ The notch already shows the time when nothing is playing
 The one playing
 The picture service didn't answer
 The shelf is full
+The theme changed. Try again.
 The update couldn't be put in place. Nothing has changed.
 The update is being fetched again
 The weather service didn't answer
 The window couldn't be opened.
 Their copies stay out of the history
 Theme
+Theme Studio
+Theme exported
+Theme imported
+Theme saved
 Theme, shape and size of the island
 Themes
 Themes without an accent of their own use it, and follow when it changes
@@ -863,6 +913,8 @@ Under the record: the apps' icons, without their names
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.
 Uninstall
 Unknown title
+Unpin
+Unpin all
 Unpin from Start
 Unpin from taskbar
 Unread badges
@@ -893,7 +945,6 @@ Volume per app
 Volume with the wheel
 Volume, Wi-Fi and more in one click
 Wait for this one first
-Wallpaper
 Wallpapers
 Weather
 Web
@@ -905,6 +956,7 @@ What you copy, kept for later
 What you open here is kept for next time
 What's new
 Whatever you start shows up here
+Wheel and touch scrolling always work
 When a network connects or disconnects
 When nothing is playing
 When several apps have music, the island shows this one

@@ -211,6 +211,8 @@ pub trait Panel {
         false
     }
     /// Keep the view for the next hover, even if a notification gets a turn.
+    fn open_pin(&mut self) {}
+
     fn resume_on_hover(&self) -> bool {
         false
     }

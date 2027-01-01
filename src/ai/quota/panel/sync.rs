@@ -80,6 +80,11 @@ impl Dashboard {
                 Choice::Extension,
                 tr("Open setup guide"),
             ),
+            _ if self.subscribed(id) && matches!(self.get(id), Some(Err(Failure::Plan))) => (
+                tr("Claude redirected to plans. Check Usage or try Refresh."),
+                Choice::Usage(id),
+                tr("Open usage"),
+            ),
             _ if !self.subscribed(id) => (
                 tr("Add the extension and enable this service."),
                 Choice::Extension,

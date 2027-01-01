@@ -1,6 +1,6 @@
 //! Site grants are requested directly from the corresponding user gesture.
 import { usagePage, readUsage } from './read.mjs';
-import { sites, ids, originFor } from './sync.mjs';
+import { sites, ids, originFor, due } from './sync.mjs';
 
 const vi = chrome.i18n.getUILanguage().startsWith('vi');
 const say = (en, vn) => vi ? vn : en;
@@ -112,24 +112,26 @@ const el = id => document.getElementById(id);
 el('manualTitle').textContent = say('Review a page manually', 'Xem và gửi thủ công');
 el('heading').textContent = say('Auto sync', 'Đồng bộ tự động');
 el('privacy').textContent = say(
-  'One temporary background tab at a time. Only selected sites are checked. Limits and sync status stay on this PC.',
-  'Chỉ tải từng trang đã bật, mỗi lần một tab nền tạm. Hạn mức và trạng thái đồng bộ được lưu trên máy này.');
+  'Due checks run automatically in one temporary tab. Leave it in the background so it can close when done. Data stays on this PC.',
+  'Tự kiểm tra các dịch vụ đến hạn trong một tab tạm. Để tab chạy nền, tiện ích sẽ tự đóng khi xong. Số liệu lưu trên máy.');
 el('for').textContent = say('Sync this profile to', 'Đồng bộ hồ sơ này vào');
 el('appProfile').textContent = say('App profile', 'Hồ sơ app');
-el('sync').textContent = say('Refresh now', 'Cập nhật ngay');
 const toggles = new Map();
 const status = {
-  ok: say('Updated', 'Đã cập nhật'), login: say('Sign in', 'Đăng nhập'), paused: say('Paused', 'Đã tạm dừng'),
-  unreadable: say('Check Usage', 'Mở hạn mức'), offline: say('Offline', 'Mất kết nối'), error: say('Retry', 'Thử lại'),
+  login: say('Sign in', 'Đăng nhập'), paused: say('Waiting to retry', 'Chờ thử lại'),
+  plan: say('Check plan', 'Kiểm tra gói'), unreadable: say('Check Usage', 'Mở hạn mức'),
+  offline: say('Offline', 'Mất kết nối'), error: say('Waiting to retry', 'Chờ thử lại'),
 };
-let enabled = [], busy = false;
+let enabled = [], busy = false, repaint, revision = 0;
 const rpc = (action, selected) => chrome.runtime.sendMessage({ action, ids: selected });
 
 async function paint() {
+  const turn = ++revision;
+  clearTimeout(repaint);
   const [config, live] = await Promise.all([
     chrome.storage.local.get(['enabled', 'destination', ...ids.map(id => 'status-' + id)]), rpc('status'),
   ]);
-  if (!live) return;
+  if (!live || turn !== revision) return;
   enabled = ids.filter(id => Array.isArray(config.enabled) && config.enabled.includes(id));
   const profile = config.destination === 'profile';
   // A manual copy has always meant Web. Never attach it to the other profile.
@@ -154,7 +156,12 @@ async function paint() {
   el('connection').textContent = !enabled.length ? say('Off', 'Đã tắt')
     : live.connected ? say('● Connected', '● Đã kết nối') : say('Not connected', 'Chưa kết nối');
   el('setup').hidden = live.connected;
-  el('sync').disabled = !enabled.length || busy || live.pending.length > 0;
+  const now = Math.floor(Date.now() / 1000);
+  const cooling = live.connected && live.active.length && live.active.every(id => !due(config['status-' + id], true, now));
+  const checking = live.pending.length > 0;
+  el('sync').disabled = !enabled.length || busy || checking || cooling;
+  el('sync').textContent = checking ? say('Checking…', 'Đang đồng bộ…')
+    : cooling ? say('Just checked', 'Vừa kiểm tra') : say('Refresh now', 'Làm mới');
   el('all').disabled = busy;
   for (const [id, { toggle, state }] of toggles) {
     const on = enabled.includes(id), last = config['status-' + id];
@@ -166,9 +173,15 @@ async function paint() {
       : !live.connected ? say('Waiting', 'Chờ kết nối')
       : pending ? say('Checking…', 'Đang đọc…') : !last ? say('Ready', 'Sẵn sàng')
       : last.state === 'ok' ? when(last)
-      : status[last.state];
+      : status[last.state] || say('Ready', 'Sẵn sàng');
+    state.title = on && !pending && last?.state === 'plan'
+      ? say('Usage redirected to the upgrade page. Check your account before retrying.',
+        'Trang hạn mức chuyển đến trang nâng cấp. Kiểm tra tài khoản trước khi thử lại.') : '';
   }
   el('automatic').hidden = false;
+  // Read local status only while the popup is visible. Never request another
+  // website visit to update the progress text or the refresh cooldown.
+  if (!document.hidden) repaint = setTimeout(paint, checking ? 1000 : cooling || !live.connected ? 3000 : 15000);
 }
 
 function when(last) {
@@ -205,7 +218,7 @@ for (const [i, id] of ids.entries()) {
   link.href = sites[id].urls[0];
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
-  link.title = say('Open usage', 'Mở hạn mức');
+  link.title = say('Open usage in a new tab', 'Mở trang hạn mức trong tab mới');
   toggle.type = 'button';
   toggle.setAttribute('role', 'switch');
   toggle.setAttribute('aria-label', sites[id].name);
@@ -239,6 +252,11 @@ el('manual').addEventListener('toggle', () => {
   });
 });
 if (chrome.storage?.local) {
-  void paint();
-  setInterval(() => { if (!busy && !document.hidden) void paint(); }, 1400);
+  // Opening the extension is a single request for due readings. No need to
+  // press Refresh. Repaints and the optional manual preview are independent.
+  void rpc('open').then(paint, paint);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearTimeout(repaint);
+    else void paint();
+  });
 } else el('manual').open = true;

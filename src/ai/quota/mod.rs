@@ -93,6 +93,7 @@ enum Failure {
     Timeout,
     Unsupported,
     BrowserSync,
+    Plan,
 }
 
 /// Each browser profile may serve one slot. An app profile is for people
@@ -106,7 +107,7 @@ enum Feed {
 }
 
 /// Visible panes, shared accounts and separate app profiles are opt-in.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 pub enum Mode {
     #[default]
     Local,
@@ -200,21 +201,24 @@ fn fresh(result: &Result<Snapshot, Failure>, time: i64) -> bool {
     result.as_ref().is_ok_and(|s| s.limits.iter().any(|w| !s.expired(w, time)))
 }
 
+fn browser_due(value: &Result<Snapshot, Failure>, time: i64, manual: bool) -> bool {
+    manual || value.as_ref().map_or(true, |s| {
+        s.limits.is_empty() || time.saturating_sub(s.at) >= 300 || s.limits.iter().any(|w| s.expired(w, time))
+    })
+}
+
 fn web_reading(provider: Provider, feed: Feed, manual: bool) -> Result<Snapshot, Failure> {
     let value = bridge::browser_reading(provider, feed);
-    let time = now();
-    let due = manual
-        || value.as_ref().map_or(true, |s| {
-            time.saturating_sub(s.at) >= 300 || s.limits.iter().any(|w| s.expired(w, time))
-        });
-    if due && listener::request(provider, feed, manual) && matches!(value, Err(Failure::Missing)) {
+    // Signal even if there is a stale snapshot. The extension owns the retry
+    // interval and can collect the page with no user gesture on reconnect.
+    if browser_due(&value, now(), manual) && listener::request(provider, feed, manual) && matches!(value, Err(Failure::Missing)) {
         return Err(Failure::BrowserSync);
     }
     value
 }
 
-fn refresh(tx: &EventSender, web: bool, generation: u64, only: Option<Provider>, modes: Modes, manual: bool) {
-    let selected = move |p| only.is_none_or(|one| p == one);
+fn refresh(tx: &EventSender, web: bool, generation: u64, enabled: [bool; PROVIDERS.len()], modes: Modes, manual: bool) {
+    let selected = move |p: Provider| enabled[p as usize];
     let browser = move |p: Provider| modes[p as usize].feed(web).is_some();
     if PROVIDERS.into_iter().any(|p| selected(p) && browser(p)) {
         let tx = tx.clone();
@@ -253,5 +257,24 @@ fn refresh(tx: &EventSender, web: bool, generation: u64, only: Option<Provider>,
                 result,
             }));
         });
+    }
+}
+
+#[cfg(test)]
+mod scheduling {
+    use super::*;
+
+    #[test]
+    fn stale_or_missing_data_requests_the_browser_without_a_manual_refresh() {
+        let active = |at, reset| Ok(Snapshot { at, limits: vec![Limit {
+            label: String::new(), minutes: 300, left: 35., reset
+        }] });
+        assert!(browser_due(&Err(Failure::Missing), 2000, false));
+        assert!(browser_due(&Err(Failure::Unavailable), 2000, false));
+        assert!(browser_due(&active(1000, None), 2000, false));
+        assert!(browser_due(&active(1700, None), 2000, false));
+        assert!(browser_due(&active(1990, Some(2000)), 2000, false));
+        assert!(!browser_due(&active(1990, Some(2001)), 2000, false));
+        assert!(browser_due(&active(1990, Some(2001)), 2000, true));
     }
 }
