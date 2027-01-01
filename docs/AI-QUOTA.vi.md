@@ -1,4 +1,4 @@
-# Hạn mức AI trong PixelPerch 1.11.3
+# Hạn mức AI trong PixelPerch 1.11.4
 
 Chọn **AI → Hạn mức AI → Cả hai** để so sánh số còn lại của kỳ 5 giờ và kỳ 7 ngày. Ảnh trong hướng dẫn dùng dữ liệu minh họa.
 
@@ -14,6 +14,26 @@ Chọn **AI → Hạn mức AI → Cả hai** để so sánh số còn lại c�
 4. Mở Hạn mức AI. Cả app và Web đều được kiểm tra, mỗi nguồn có dữ liệu riêng. Nếu bạn vừa đăng nhập và trình duyệt trở về trang chính hoặc trang hạn mức được hỗ trợ, tiện ích có thể tự thử lại trong tab nền. Nếu vẫn thiếu số, trên thẻ Web đã kết nối, bấm **Đồng bộ trên trình duyệt** hoặc **Đồng bộ**. Một tab mới mở đúng hồ sơ đã kết nối. Nếu cần, đăng nhập rồi mở bảng hạn mức ngay trong tab đó. Giữ tab ở phía trước. Trong tối đa 90 giây, tiện ích chỉ thử đọc hạn mức của dịch vụ đã chọn trên tab này. Tiện ích không bấm nút, chuyển trang hay đóng tab giúp bạn.
 5. Khi có số, bạn có thể đóng các tab AI và cửa sổ tiện ích. Giữ một cửa sổ trình duyệt thường của hồ sơ đó mở. Lần sau chỉ cần mở Hạn mức AI hoặc ghim một kỳ để tự cập nhật. Bấm **Làm mới** trong chi tiết để yêu cầu riêng dịch vụ đó.
 
+### Có cần mở lại PixelPerch không?
+
+Không cần khởi động lại PixelPerch. Nếu đã cấp quyền cho tiện ích, hãy mở cửa sổ thường của đúng hồ sơ trình duyệt. Khi bảng đang mở hoặc một hạn mức Web được ghim, ứng dụng nhận tín hiệu kết nối và yêu cầu dữ liệu đến hạn. Lúc bảng thu gọn và không ghim, PixelPerch không yêu cầu tải các trang theo chu kỳ. Khi dùng Claude Code đã cấu hình, kết quả mới của `statusLine` cũng đánh thức bảng hoặc ô ghim tương ứng.
+
+| Thông báo | Cách xử lý |
+|---|---|
+| Kiểm tra trình duyệt | Đã đăng ký kết nối nhưng chưa thấy tiện ích hoạt động. Mở đúng hồ sơ Chrome, Edge hoặc Brave. Nếu trình duyệt đã mở, kiểm tra tiện ích đang bật và có quyền với dịch vụ. |
+| Bật trong tiện ích | Tiện ích đang kết nối nhưng dịch vụ này chưa hoạt động ở đích đã chọn. Mở tiện ích và bật dịch vụ cho Web hoặc Hồ sơ app. |
+| Đang kiểm tra… | Có thể tiếp tục dùng ứng dụng. Các trang Web được kiểm tra lần lượt để tiết kiệm RAM. |
+| Chưa đọc được phần trăm | Chọn thẻ rồi bấm **Đồng bộ trên trình duyệt**. Đăng nhập nếu cần, mở bảng hạn mức và giữ tab đó ở phía trước. Dịch vụ không công bố số liệu thì PixelPerch không thể suy ra phần trăm. |
+
+**Những trường hợp có thể thiếu giờ reset**
+
+- Codex đôi khi chỉ hiển thị số ngày và giờ đã làm tròn. Nếu không thể xác định chính xác hơn, bảng để trống giờ reset của kỳ đó.
+- Claude có thể chuyển tới trang nâng cấp khi gói đang dùng không có mục Usage. Bật quyền tiện ích không thay đổi quyền của gói.
+- Antigravity Web hỗ trợ bảng Settings → Usage ở trang Remote. Một số tài khoản chỉ có hạn mức tuần và không ghi thời điểm đặt lại.
+- Trên trang Hạn mức sử dụng của Gemini, nhãn ngày và giờ tiếng Việt không ghi múi giờ được đọc theo giờ địa phương của trình duyệt, với độ chính xác đến phút. Kiểm tra múi giờ Windows nếu thấy lệch.
+
+**Đọc lúc** là giờ lấy mẫu trước đây. Biểu tượng đồng hồ bên dưới tỷ lệ còn lại chỉ mốc reset do nguồn cung cấp. Khi thiếu mốc đó, ứng dụng hiển thị dấu gạch ngang. Việc có thể đọc nguồn mới ngay lúc reset phụ thuộc vào dịch vụ và kết nối.
+
 Trong bản đã cài hoặc giải nén, bạn có thể mở lại [hướng dẫn kết nối ngoại tuyến](CONNECT-AI.html) từ `docs\CONNECT-AI.html`. Trang này có nút sao chép địa chỉ trình duyệt và đường dẫn tiện ích trên máy. Khi đọc trên GitHub, hãy dùng các bước ở trên vì GitHub hiển thị mã HTML.
 
 ![Kết nối trong PixelPerch](pictures/ai-sync-browser.png)
@@ -24,7 +44,7 @@ Vào **Kết nối** để kiểm tra kết nối. **4/4** nghĩa là tiện íc
 
 ![Ví dụ về kết nối với trình duyệt](pictures/ai-sync-connected.png)
 
-**Nâng cấp tại chỗ.** Sau khi cập nhật PixelPerch, hãy nạp lại tiện ích ở trang quản lý tiện ích của từng hồ sơ. Kiểm tra phiên bản tiện ích **1.7.1** và các công tắc dịch vụ để dùng được nút đồng bộ trên trình duyệt.
+**Nâng cấp tại chỗ.** Sau khi cập nhật PixelPerch, hãy nạp lại tiện ích ở trang quản lý tiện ích của từng hồ sơ. Kiểm tra phiên bản tiện ích **1.7.2** và các công tắc dịch vụ để dùng được nút đồng bộ trên trình duyệt.
 
 **Nâng cấp từ tiện ích cũ.** Nếu đã đăng ký Web bằng script của 1.5.0, ngắt kết nối cũ bằng lệnh ở cuối trang trong thư mục bản cũ. Gỡ tiện ích cũ, rồi tải bản mới. Từ 1.3.0, tiện ích có ID cố định `gjenobddmemaobobkeahbnbcnkiobhgd`. Lần đầu kết nối từ giao diện không cần nhập ID hoặc chạy PowerShell. Khi thay thư mục bản ZIP, nếu thấy **Bản cũ đang kết nối**, bấm **Chuyển kết nối sang đây** trong bản mới. Thao tác này đổi cả ba đăng ký Chrome, Edge và Brave của người dùng Windows hiện tại khi cùng trỏ tới một bản ZIP được nhận diện. Các tệp cũ vẫn được giữ nguyên. Gỡ tiện ích cũ rồi nạp từ thư mục mới và cấp lại quyền cho dịch vụ cần dùng. Nếu không nhận diện được, hãy ngắt kết nối từ bản cũ trước.
 

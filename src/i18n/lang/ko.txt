@@ -1010,3 +1010,7 @@ Move link here	연결을 여기로 이동
 Connection	연결
 Return to Auto	자동으로 돌아가기
 Allow app reading	앱 읽기 허용
+Check browser	브라우저 확인
+Enable in extension	확장 프로그램에서 활성화
+Last read {}	마지막 확인 {}
+Open the browser profile with this service enabled in the extension.	확장 프로그램에서 이 서비스를 활성화한 브라우저 프로필을 여세요.

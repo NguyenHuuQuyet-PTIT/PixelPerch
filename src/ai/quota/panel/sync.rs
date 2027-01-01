@@ -12,7 +12,7 @@ impl Dashboard {
         self.modes[id as usize].feed(self.web).unwrap_or(Feed::Web)
     }
 
-    fn subscribed(&self, id: Provider) -> bool {
+    pub(super) fn subscribed(&self, id: Provider) -> bool {
         let LinkState::Watching { web, profile } = self.connection else {
             return false;
         };
@@ -59,7 +59,7 @@ impl Dashboard {
             tr("Checking…")
         } else {
             match self.get(id) {
-                Some(Err(Failure::Missing)) | None => tr("No automatic reading yet"),
+                Some(Err(Failure::Missing)) | None if !matches!(self.connection, LinkState::On | LinkState::Watching { .. }) => tr("No automatic reading yet"),
                 _ => self.status(id),
             }
         };
@@ -75,6 +75,11 @@ impl Dashboard {
             ),
             LinkState::Conflict => (tr("Disconnect the other copy first"), Choice::Extension, tr("Open setup guide")),
             LinkState::Failed => (tr("Settings error"), Choice::Usage(id), tr("Open usage")),
+            LinkState::On => (
+                tr("Open the browser profile with this service enabled in the extension."),
+                Choice::Extension,
+                tr("Open setup guide"),
+            ),
             _ if !self.subscribed(id) => (
                 tr("Add the extension and enable this service."),
                 Choice::Extension,

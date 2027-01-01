@@ -26,8 +26,8 @@ function panel(text, heading = 'Usage') {
 
 // executeScript cannot see outer variables. Exercise the serialized function
 // against fixture elements in its own context, just as the popup will do.
-function read(link, text, scopes = [panel(text)], url = link) {
-  const context = { page: usagePage(link), now, location: new URL(url),
+function read(link, text, scopes = [panel(text)], url = link, at = now) {
+  const context = { page: usagePage(link), now: at, location: new URL(url),
     document: { querySelectorAll: typeof scopes === 'function' ? scopes : () => scopes } };
   const result = runInNewContext('(' + readUsage.toString() + ')(page, now)', context);
   return structuredClone(result);
@@ -315,4 +315,46 @@ test('never infer direction, quota, reset date or overlapping windows from unrel
   ]) assert.equal(read(codex, text), null, text.slice(0, 60));
   const once = read(codex, '5h\n12% used\nResets in 6h 12m\n5h\n88% left');
   assert.deepEqual(once.limits, [{ minutes: 300, left: 88, label: '' }]);
+});
+
+test('Gemini Vietnamese usage section excludes the navigation and reads local dates across New Year', () => {
+  const text = 'Hạn mức sử dụng\nMức sử dụng hiện tại\ninfo\nĐã sử dụng 12%\nĐặt lại lúc 00:04\nHạn mức hằng tuần\nĐặt lại vào 5 thg 1 lúc 22:04\nĐã sử dụng 0%';
+  const nav = { ...panel(''), querySelector: s => s.includes('nav') ? {} : null,
+    get innerText() { throw Error('read navigation'); } };
+  const when = new Date(2026, 11, 31, 22, 0).getTime() / 1000;
+  const scopes = selector => selector.includes('section') ? [nav, panel(text, 'Hạn mức sử dụng')] : [nav];
+  assert.deepEqual(read(gemini, null, scopes, gemini, when)?.limits, [
+    { minutes: 300, label: '', left: 88, reset: new Date(2027, 0, 1, 0, 4).getTime() / 1000 },
+    { minutes: 10080, label: '', left: 100, reset: new Date(2027, 0, 5, 22, 4).getTime() / 1000 },
+  ]);
+  assert.equal(read(geminiHome, null, scopes), null);
+  for (const invalid of ['31 thg 2 lúc 22:04','5 thg 1 lúc 28:00','22 thg 1 lúc 22:04']) {
+    const body = 'Hạn mức hằng tuần\nĐặt lại vào ' + invalid + '\nĐã sử dụng 4%';
+    assert.equal(read(gemini, null, [panel(body, 'Hạn mức sử dụng')], gemini, when).limits[0].reset, undefined);
+  }
+});
+
+test('Antigravity remote only reads named quota rows in Settings → Usage, even without a reset', () => {
+  const url = agy + 'remote';
+  assert.equal(usagePage(url)?.provider, 'antigravity');
+  assert.equal(usagePage(url + '/project'), null);
+  const row = 'Gemini Models\nWeekly Limit Remaining\n100%';
+  const dialog = (body, name = 'Settings', headings = ['Usage', 'Model Quota']) => ({
+    ...panel(body), getAttribute: key => key === 'aria-label' ? name : null,
+    querySelectorAll: selector => selector.includes('heading')
+      ? headings.map(innerText => ({ innerText, checkVisibility: visible })) : [],
+  });
+  const readDialog = el => read(url, null, selector => {
+    assert.doesNotMatch(selector, /main|tabpanel/);
+    return [el];
+  });
+  for (const title of ['Model Quota\n', '']) {
+    const body = 'Usage\nManage your plan, model quota, and credits.\nPlan\nUpgrade\n' + title + row;
+    assert.deepEqual(readDialog(dialog(body,'Settings',['Usage','Plan','Gemini Models'])), {
+      provider: 'antigravity', limits: [{ label: 'Gemini', minutes: 10080, left: 100 }],
+    });
+  }
+  for (const el of [dialog(row, 'Project'), dialog(row, 'Settings', ['Usage']), dialog(row, 'Settings', ['Model Quota']),
+    dialog('Gemini Models\nWeekly Limit\n100%'), dialog('Weekly Limit Remaining\n100%'), dialog(row + '\n25% used'),
+    dialog('Credits\n' + row), dialog(row.replace('100%', '101%'))]) assert.equal(readDialog(el), null);
 });

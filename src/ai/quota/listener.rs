@@ -76,6 +76,12 @@ pub(super) fn changed(provider: Provider, feed: Feed) {
     }
 }
 
+pub(super) fn claude_changed() {
+    if let Ok(exe) = std::env::current_exe() {
+        notify(&format!("{}.claude", prefix(&exe)));
+    }
+}
+
 // While the dashboard is visible, a completed write wakes the panel for
 // just that source. The wait is cancelled immediately on close or switch.
 pub(super) struct Stop {
@@ -109,12 +115,14 @@ pub(super) struct Clock {
     stop: Option<Arc<OwnedHandle>>,
     cancel: mpsc::Receiver<()>,
     deadline: Arc<AtomicI64>,
-    slots: Vec<(OwnedHandle, Provider, Feed)>,
+    slots: Vec<(OwnedHandle, Wake)>,
 }
 
+#[derive(Clone, Copy)]
 pub(super) enum Wake {
     Cancel,
     Tick,
+    Claude,
     Changed(Provider, Feed),
 }
 
@@ -125,14 +133,21 @@ pub(super) fn clock(modes: Modes) -> (Stop, Clock) {
 fn clock_for(modes: Modes, path: Option<&Path>) -> (Stop, Clock) {
     let mut slots = Vec::new();
     if let Some(exe) = path {
-        for provider in PROVIDERS {
-            for feed in [Feed::Web, Feed::Profile] {
+        if modes[Provider::Claude as usize].feed(false).is_none() {
+            watch_claude(&mut slots, exe);
+        }
+        for feed in [Feed::Web, Feed::Profile] {
+            if feed == Feed::Profile && !modes.contains(&super::Mode::Profile) {
+                continue;
+            }
+            watch_link(&mut slots, exe, feed);
+            for provider in PROVIDERS {
                 if feed == Feed::Profile && modes[provider as usize].feed(false) != Some(feed) {
                     continue;
                 }
                 // A cancelled thread may still hold the previous handle briefly.
                 if let Some(handle) = event_handle(Some(&updated(exe, provider, feed)), false) {
-                    slots.push((handle, provider, feed));
+                    slots.push((handle, Wake::Changed(provider, feed)));
                 }
             }
         }
@@ -140,15 +155,34 @@ fn clock_for(modes: Modes, path: Option<&Path>) -> (Stop, Clock) {
     with_slots(slots)
 }
 
-pub(super) fn pin_clock(provider: Provider, feed: Option<Feed>) -> (Stop, Clock) {
-    let slot = feed.and_then(|feed| {
-        let exe = std::env::current_exe().ok()?;
-        event_handle(Some(&updated(&exe, provider, feed)), false).map(|h| (h, provider, feed))
-    });
-    with_slots(slot.into_iter().collect())
+pub(super) fn pin_clock(provider: Provider, feed: Option<Feed>, imported: bool) -> (Stop, Clock) {
+    let mut slots = Vec::new();
+    if let Some(feed) = feed && let Ok(exe) = std::env::current_exe() {
+        watch_link(&mut slots, &exe, feed);
+        if let Some(handle) = event_handle(Some(&updated(&exe, provider, feed)), false) {
+            slots.push((handle, Wake::Changed(provider, feed)));
+        }
+    } else if !imported && provider == Provider::Claude && let Ok(exe) = std::env::current_exe() {
+        watch_claude(&mut slots, &exe);
+    }
+    with_slots(slots)
 }
 
-fn with_slots(slots: Vec<(OwnedHandle, Provider, Feed)>) -> (Stop, Clock) {
+fn watch_claude(slots: &mut Vec<(OwnedHandle, Wake)>, exe: &Path) {
+    if let Some(handle) = event_handle(Some(&format!("{}.claude", prefix(exe))), false) {
+        slots.push((handle, Wake::Claude));
+    }
+}
+
+// Reuse the existing cancellable wait. No event exists while the view is
+// closed without a pin, so a browser startup cannot launch a background read.
+fn watch_link(slots: &mut Vec<(OwnedHandle, Wake)>, exe: &Path, feed: Feed) {
+    if let Some(handle) = event_handle(Some(&format!("{}.link", channel(exe, feed))), false) {
+        slots.push((handle, Wake::Tick));
+    }
+}
+
+fn with_slots(slots: Vec<(OwnedHandle, Wake)>) -> (Stop, Clock) {
     let (tx, cancel) = mpsc::channel();
     let deadline = Arc::new(AtomicI64::new(0));
     let stop = if slots.is_empty() { None } else { create(None).map(Arc::new) };
@@ -199,7 +233,8 @@ impl Clock {
                 Wake::Cancel
             };
         };
-        let mut handles = [HANDLE::default(); PROVIDERS.len() * 2 + 1];
+        // Stop + local Claude + two browser links and their service slots.
+        let mut handles = [HANDLE::default(); (PROVIDERS.len() + 1) * 2 + 2];
         handles[0] = HANDLE(stop.as_raw_handle());
         for (i, (handle, ..)) in self.slots.iter().enumerate() {
             handles[i + 1] = HANDLE(handle.as_raw_handle());
@@ -216,7 +251,7 @@ impl Clock {
             return Wake::Tick;
         };
         match self.slots.get(i as usize) {
-            Some((_, provider, feed)) => Wake::Changed(*provider, *feed),
+            Some((_, wake)) => *wake,
             _ => Wake::Cancel,
         }
     }
@@ -278,21 +313,29 @@ pub(super) fn watch(services: &[Provider], feed: Feed, interactive: bool, out: &
         let _ = unsafe { SetEvent(HANDLE(closed.as_raw_handle())) };
     })?;
     super::bridge::reply(out, serde_json::json!({"ready":true}))?;
-    loop {
+    let link = format!("{base}.link");
+    notify(&link);
+    let result = loop {
         let status = unsafe { WaitForMultipleObjects(&handles, false, INFINITE) };
         let Some(i) = status.0.checked_sub(WAIT_OBJECT_0.0 + 2) else {
-            break;
+            break Ok(());
         };
         let Some((_, provider, force)) = channels.get(i as usize) else {
-            break;
+            break Ok(());
         };
         let message = match force {
             Some(force) => serde_json::json!({"provider":provider, "force":force}),
             None => serde_json::json!({"provider":provider, "show":true}),
         };
-        super::bridge::reply(out, message)?;
-    }
-    Ok(())
+        if let Err(err) = super::bridge::reply(out, message) {
+            break Err(err);
+        }
+    };
+    // Subscribers must observe the new state when they wake.
+    drop(channels);
+    drop(stop);
+    notify(&link);
+    result
 }
 
 #[cfg(test)]
@@ -312,6 +355,37 @@ mod tests {
             assert!(reader.join().unwrap());
             assert!(start.elapsed() < Duration::from_secs(2));
         }
+    }
+
+    #[test]
+    fn claude_writes_wake_the_local_reader_but_never_a_browser_account() {
+        let exe = std::env::temp_dir().join(format!("claude-signal-{}.exe", std::process::id()));
+        let signal = format!("{}.claude", prefix(&exe));
+        for mode in [super::super::Mode::Profile, super::super::Mode::Shared, super::super::Mode::Local] {
+            let (_control, clock) = clock_for([mode; PROVIDERS.len()], Some(&exe));
+            if mode == super::super::Mode::Local {
+                assert!(notify(&signal));
+                assert!(matches!(clock.wait(Duration::from_millis(100)), Wake::Claude));
+            } else {
+                assert!(!notify(&signal));
+            }
+        }
+    }
+
+    #[test]
+    fn connecting_a_browser_wakes_an_open_dashboard_without_polling() {
+        let exe = std::env::temp_dir().join(format!("late-browser-{}.exe", std::process::id()));
+        let name = format!("{}.link", channel(&exe, Feed::Web));
+        assert!(!notify(&name));
+        let (control, clock) = clock_for([super::super::Mode::Local; PROVIDERS.len()], Some(&exe));
+        assert!(!notify(&format!("{}.link", channel(&exe, Feed::Profile))));
+        assert!(notify(&name));
+        let start = std::time::Instant::now();
+        assert!(matches!(clock.wait(Duration::from_secs(3)), Wake::Tick));
+        assert!(start.elapsed() < Duration::from_secs(1));
+        drop(control);
+        drop(clock);
+        assert!(!notify(&name));
     }
 
     #[test]

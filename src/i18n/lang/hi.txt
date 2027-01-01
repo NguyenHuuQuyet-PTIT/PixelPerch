@@ -1010,3 +1010,7 @@ Move link here	कनेक्शन यहाँ लाएँ
 Connection	कनेक्शन
 Return to Auto	स्वचालित मोड
 Allow app reading	ऐप पढ़ने की अनुमति दें
+Check browser	ब्राउज़र जाँचें
+Enable in extension	एक्सटेंशन में चालू करें
+Last read {}	अंतिम रीडिंग {}
+Open the browser profile with this service enabled in the extension.	वह ब्राउज़र प्रोफ़ाइल खोलें जिसमें एक्सटेंशन के लिए यह सेवा चालू है।

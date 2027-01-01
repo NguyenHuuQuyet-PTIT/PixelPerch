@@ -1010,3 +1010,7 @@ Move link here	接続をこちらに移す
 Connection	接続
 Return to Auto	自動に戻す
 Allow app reading	アプリの読み取りを許可
+Check browser	ブラウザを確認
+Enable in extension	拡張機能で有効にする
+Last read {}	前回の取得 {}
+Open the browser profile with this service enabled in the extension.	拡張機能でこのサービスを有効にしたブラウザのプロファイルを開いてください。

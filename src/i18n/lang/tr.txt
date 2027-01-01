@@ -1010,3 +1010,7 @@ Move link here	Bağlantıyı buraya taşı
 Connection	Bağlantı
 Return to Auto	Otomatiğe dön
 Allow app reading	Uygulamayı okumaya izin ver
+Check browser	Tarayıcıyı kontrol et
+Enable in extension	Uzantıda etkinleştir
+Last read {}	Son okuma {}
+Open the browser profile with this service enabled in the extension.	Uzantıda bu hizmeti etkinleştirdiğiniz tarayıcı profilini açın.

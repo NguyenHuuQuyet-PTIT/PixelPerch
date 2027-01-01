@@ -1,6 +1,7 @@
 //! Synthetic browser events, including revocation and user handoff races.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { readUsage, usagePage } from './read.mjs';
 import { collect, due, host, ids, openPanel, originFor, retireServices, showUsage, sites } from './sync.mjs';
 
@@ -252,7 +253,8 @@ test('an upgrade retires only known obsolete service records and exact granted h
 });
 
 test('guided sign-in returning to a dashboard root falls back once without clicking the user tab', async () => {
-  for (const [id, url] of [['gemini', 'https://gemini.google.com/u/1/app'], ['antigravity', sites.antigravity.urls[0]]]) {
+  for (const [id, url] of [['gemini', 'https://gemini.google.com/u/1/app'], ['antigravity', sites.antigravity.urls[0]],
+    ['antigravity', 'https://antigravity.google.com/remote']]) {
     const f = fixture(id, { empty: true });
     f.api.tabs.create = async request => Object.assign(f.tab, request);
     let checks = 0;
@@ -264,4 +266,28 @@ test('guided sign-in returning to a dashboard root falls back once without click
     assert.deepEqual(f.sent, []);
     assert.deepEqual(f.removed, []);
   }
+});
+
+test('Antigravity remote opens Settings before Usage and ignores unrelated project controls', () => {
+  const location = new URL('https://antigravity.google.com/remote');
+  const route = { provider: 'antigravity', origin: location.origin, pathname: location.pathname };
+  const clicks = [];
+  const button = name => ({
+    tagName: 'BUTTON', innerText: name, checkVisibility: () => true, closest: () => null, matches: () => false,
+    getAttribute: key => key === 'aria-label' ? name : null, click: () => clicks.push(name),
+  });
+  const dialog = name => ({
+    checkVisibility: () => true, getAttribute: key => key === 'aria-label' ? name : null,
+    querySelectorAll: selector => selector.includes('button') ? [button('Usage'), button('Upgrade')] : [],
+  });
+  const open = (completed, dialogs) => {
+    const document = { querySelectorAll: selector => selector.includes('dialog') ? dialogs : [button('Settings'), button('Usage')] };
+    return runInNewContext('(' + openPanel.toString() + ')(route, completed, Date.now() + 1000)', { location, route, completed, document });
+  };
+  assert.equal(open([], []), 'settings');
+  assert.equal(open(['settings'], []), null);
+  assert.equal(open(['settings'], [dialog('Project')]), null);
+  assert.equal(open(['settings'], [dialog('Settings'), dialog('Settings')]), null);
+  assert.equal(open(['settings'], [dialog('Settings')]), 'usage');
+  assert.deepEqual(clicks, ['Settings', 'Usage']);
 });

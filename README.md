@@ -22,14 +22,14 @@ to update once per second. Each visit starts a new graph. A dash means a
 reading is unavailable. Small working sets use KB or bytes. Network speed
 combines incoming and outgoing bytes on active physical interfaces.
 
-### Connect a browser in PixelPerch AI 1.11.3
+### Connect a browser in PixelPerch AI 1.11.4
 
 1. Choose **Web → a service → Connect and open guide**. This registers the
    local connection and opens the guide and extension folder. If already
    registered, choose **Open setup guide**. If all three browsers are linked
    to the same recognized older portable copy, choose **Move link here**
    to switch to the new folder. Load the new extension from this folder.
-2. Load the bundled extension **1.7.1** in Chrome, Edge or Brave. If upgrading
+2. Load the bundled extension **1.7.2** in Chrome, Edge or Brave. If upgrading
    in place, reload the extension. Choose **Web** in its popup, allow only
    the services you want and keep that browser profile open.
 3. Choose **App** or **Web** to switch views. Both refresh automatically.

@@ -1010,3 +1010,7 @@ Move link here	Mover conexión aquí
 Connection	Conexión
 Return to Auto	Volver a automático
 Allow app reading	Permitir leer la app
+Check browser	Revisa el navegador
+Enable in extension	Activa en la extensión
+Last read {}	Leído a las {}
+Open the browser profile with this service enabled in the extension.	Abre el perfil del navegador en el que has activado este servicio en la extensión.

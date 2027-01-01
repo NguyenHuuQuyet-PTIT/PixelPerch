@@ -1010,3 +1010,7 @@ Move link here	将连接移至此处
 Connection	连接
 Return to Auto	恢复自动
 Allow app reading	允许读取应用
+Check browser	检查浏览器
+Enable in extension	在扩展中启用
+Last read {}	上次读取 {}
+Open the browser profile with this service enabled in the extension.	请打开已在扩展中启用此服务的浏览器个人资料。

@@ -1010,3 +1010,7 @@ Move link here	Verbindung hierher verschieben
 Connection	Verbindung
 Return to Auto	Zurück zu Automatisch
 Allow app reading	App-Lesen erlauben
+Check browser	Browser prüfen
+Enable in extension	In Erweiterung aktivieren
+Last read {}	Gelesen um {}
+Open the browser profile with this service enabled in the extension.	Öffne das Browserprofil, in dem dieser Dienst in der Erweiterung aktiviert ist.

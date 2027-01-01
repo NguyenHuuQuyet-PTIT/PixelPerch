@@ -93,13 +93,24 @@ export function openPanel({ origin, pathname, provider }, completed, until) {
     usage: /^(?:view usage|usage|usage limits|models & usage|model quotas|hạn mức sử dụng|mức sử dụng|giới hạn sử dụng|xem mức sử dụng|mức dùng)$/i,
     settings: /^(?:settings|open settings|settings & help|settings and help|cài đặt|mở cài đặt|cài đặt và trợ giúp)$/i,
   };
-  const nodes = document.querySelectorAll('button,[role="menuitem"],[role="tab"],[role="button"],a[href]');
+  const remote = provider === 'antigravity' && /\/remote\/?$/.test(pathname);
+  let root = document;
+  if (remote) {
+    const dialogs = [...document.querySelectorAll('dialog[open],[role="dialog"]')].filter(el =>
+      el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }));
+    if (dialogs.length) {
+      if (dialogs.length !== 1 || dialogs[0].getAttribute('aria-label') !== 'Settings') return null;
+      root = dialogs[0];
+    } else if (completed.includes('settings')) return null;
+  }
+  const nodes = root.querySelectorAll(remote ? 'button' : 'button,[role="menuitem"],[role="tab"],[role="button"],a[href]');
   if (nodes.length > 400) return null;
   const controls = [...nodes].filter(el =>
     !el.disabled && !el.matches('[aria-disabled=true],[aria-selected=true],[aria-checked],[aria-pressed],[download],[target="_blank"]') &&
     !el.closest('form,article,[role="log"],[contenteditable=true],[data-message-id],[data-conversation-id],user-query,model-response,chat-history') &&
     el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }));
   for (const key of ['usage', 'settings']) {
+    if (remote && key !== (root === document ? 'settings' : 'usage')) continue;
     if (completed.includes(key) || completed.includes('usage')) continue;
     const matching = controls.filter(el => {
       if (el.closest('a') && !el.matches('a')) return false;
@@ -108,6 +119,7 @@ export function openPanel({ origin, pathname, provider }, completed, until) {
         if (link.origin !== origin || link.search || link.hash || !/^\/(?:u\/\d+\/)?(?:app\/)?(?:settings(?:\/usage)?|usage)\/?$/.test(link.pathname)) return false;
       }
       const title = (el.getAttribute('aria-label') || el.title || el.innerText || '').trim();
+      if (remote) return title === (key === 'settings' ? 'Settings' : 'Usage');
       return labels[key].test(title);
     });
     if (matching.length > 1) return null;
@@ -240,7 +252,7 @@ export async function showUsage(api, provider, current, target, pause = delay) {
       // allow the panel to render, then retry in our own inactive tab
       // instead of waiting 90 seconds for a panel that never opens.
       if (!data && sawLogin && ['gemini', 'antigravity'].includes(provider) &&
-          /^\/(?:u\/\d+\/)?(?:app\/?)?$/.test(route.pathname) && ++homeChecks >= 3) {
+          /^\/(?:u\/\d+\/)?(?:(?:app|remote)\/?)?$/.test(route.pathname) && ++homeChecks >= 3) {
         const home = await api.tabs.get(tab.id);
         if (home?.active && home.windowId === win.id && home.status === 'complete' &&
             !home.incognito && home.url === address && await valid()) return { state: 'landed' };

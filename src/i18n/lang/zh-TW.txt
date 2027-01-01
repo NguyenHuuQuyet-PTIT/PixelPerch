@@ -1010,3 +1010,7 @@ Move link here	將連線移至此處
 Connection	連線
 Return to Auto	恢復自動
 Allow app reading	允許讀取應用程式
+Check browser	檢查瀏覽器
+Enable in extension	在擴充功能中啟用
+Last read {}	上次讀取 {}
+Open the browser profile with this service enabled in the extension.	請開啟已在擴充功能中啟用此服務的瀏覽器設定檔。

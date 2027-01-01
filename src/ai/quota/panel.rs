@@ -355,7 +355,7 @@ impl Dashboard {
         {
             Self::guide();
         }
-        self.visible && self.detail.is_some()
+        self.visible && (self.web || self.detail.is_some() || self.modes.iter().any(|m| m.feed(false).is_some()))
     }
 
     fn linked(&self, p: Provider) -> bool {
@@ -374,12 +374,24 @@ impl Dashboard {
         self.visible
     }
 
+    // A statusLine write may arrive between scheduled app reads or while
+    // collapsed. Only consume the small local file, never rerun the CLI.
+    fn read_claude(tx: &EventSender, generation: u64) {
+        if let Ok(snapshot) = super::bridge::load(Provider::Claude, false)
+            && snapshot.limits.iter().any(|limit| !snapshot.expired(limit, now()))
+        {
+            tx.send(AppEvent::AiQuota(Report {
+                provider: Provider::Claude,
+                web: false,
+                generation,
+                result: Ok(snapshot),
+            }));
+        }
+    }
+
     pub fn open(&mut self, tx: &EventSender) {
         if self.visible {
             self.start(tx, false);
-            if self.sync || self.detail.is_some_and(|id| self.browser_needed(id)) {
-                self.register(None, tx);
-            }
         }
     }
     pub fn close(&mut self) {
@@ -403,6 +415,12 @@ impl Dashboard {
         // covers newly connected browsers and elapsed reset times.
         let source = self.web as usize;
         let opened = self.timer.is_none();
+        if (opened || manual)
+            && (self.web || self.sync || self.modes.iter().any(|m| m.feed(false).is_some())
+                || self.detail.is_some_and(|p| self.browser_needed(p)))
+        {
+            self.register(None, tx);
+        }
         if manual && !opened && self.requested[source].is_some() {
             // A click in Details never runs an unrelated CLI or opens other
             // sites. The manual cooldown is independent of scheduled reads.
@@ -411,7 +429,7 @@ impl Dashboard {
                 for id in PROVIDERS {
                     let i = id as usize;
                     if only.is_none_or(|p| id == p)
-                        && self.web_available(id)
+                        && (self.web_available(id) || self.local_missing(id) && self.modes[i] == Mode::Local)
                         && !self.pending[1][i]
                         && self.forced[1][i].is_none_or(|at| at.elapsed().as_secs() >= 5)
                     {
@@ -419,19 +437,6 @@ impl Dashboard {
                         self.refresh_one(tx, id, true, true, now());
                     }
                 }
-            }
-            let enabled = self.automatic_slots();
-            let selected = |p: Provider| enabled[p as usize] && only.is_none_or(|id| p == id);
-            if PROVIDERS
-                .into_iter()
-                .filter(|&p| selected(p))
-                .any(|p| self.pending[source][p as usize] || self.forced[source][p as usize].is_some_and(|t| t.elapsed().as_secs() < 5))
-            {
-                return;
-            }
-            let at = Instant::now();
-            for p in PROVIDERS.into_iter().filter(|&p| selected(p)) {
-                self.forced[source][p as usize] = Some(at);
             }
             self.refresh_slots(tx, self.web, only, true);
             return;
@@ -488,10 +493,19 @@ impl Dashboard {
         let generation = self.generation;
         let tx = tx.clone();
         let modes = self.modes;
+        let claude = Provider::Claude as usize;
+        let replay_claude = modes[claude].feed(false).is_none() && self.imported[claude].is_none() && !self.pending[0][claude];
         crate::net::spawn("quota-watch", move || {
             let deadline = Instant::now() + Duration::from_secs(first);
-            let read = |provider: Provider, feed, reopening: bool| {
-                let result = super::bridge::browser_reading(provider, feed);
+            let read = |provider: Provider, feed: super::Feed, reopening: bool| {
+                // A port can appear between two scheduled reads. Recheck
+                // due data now, but never request a new read in response
+                // to a write (an unreadable page would create a loop).
+                let result = if reopening && (feed != super::Feed::Web || remaining[1] > 0) {
+                    super::web_reading(provider, feed, false)
+                } else {
+                    super::bridge::browser_reading(provider, feed)
+                };
                 for (i, generation) in generations.into_iter().enumerate() {
                     let web = i == 1;
                     if (reopening && remaining[i] == 0) || modes[provider as usize].feed(web) != Some(feed) {
@@ -506,8 +520,11 @@ impl Dashboard {
                 }
             };
             if opened {
-                // A browser write may have arrived while collapsed. Do not
-                // start another page load or run a second local command.
+                // A browser write or reconnection may have occurred while
+                // collapsed. The extension throttles actual site visits.
+                if remaining[0] > 0 && replay_claude {
+                    Self::read_claude(&tx, generations[0]);
+                }
                 for provider in PROVIDERS {
                     let mode = modes[provider as usize];
                     if remaining[1] > 0 || (remaining[0] > 0 && mode == Mode::Shared) {
@@ -520,6 +537,7 @@ impl Dashboard {
             }
             loop {
                 match wait.wait(deadline.saturating_duration_since(Instant::now())) {
+                    Wake::Claude => Self::read_claude(&tx, generations[0]),
                     Wake::Changed(provider, feed) => read(provider, feed, false),
                     Wake::Cancel => return,
                     Wake::Tick => break,
@@ -528,11 +546,7 @@ impl Dashboard {
             tx.send(AppEvent::AiQuotaTick(generation));
         });
     }
-    fn automatic_slots(&self) -> [bool; PROVIDERS.len()] {
-        self.slots(self.web)
-    }
-
-    fn slots(&self, web: bool) -> [bool; PROVIDERS.len()] {
+    fn automatic_slots(&self, web: bool) -> [bool; PROVIDERS.len()] {
         PROVIDERS.map(|id| web || self.imported[id as usize].is_none())
     }
 
@@ -553,12 +567,20 @@ impl Dashboard {
     // A manual app import shadows its own provider. Avoid running an
     // invisible CLI or opening its usage page until the import is removed.
     fn refresh_slots(&mut self, tx: &EventSender, web: bool, only: Option<Provider>, manual: bool) {
-        let generation = self.source_generation[web as usize];
-        let mut enabled = self.slots(web);
+        let slot = web as usize;
+        let generation = self.source_generation[slot];
+        let mut enabled = self.automatic_slots(web);
         let at = now();
         for p in PROVIDERS {
-            enabled[p as usize] &= web || self.carried[p as usize].is_none();
-            if enabled[p as usize] && only.is_none_or(|id| id == p) {
+            let i = p as usize;
+            enabled[i] &= web || self.carried[i].is_none();
+            if manual {
+                enabled[i] &= !self.pending[slot][i] && self.forced[slot][i].is_none_or(|t| t.elapsed().as_secs() >= 5);
+            }
+            if enabled[i] && only.is_none_or(|id| id == p) {
+                if manual {
+                    self.forced[slot][i] = Some(Instant::now());
+                }
                 self.begin_read(p, web, at);
             }
         }
@@ -789,12 +811,7 @@ impl Dashboard {
                 }
             }
             Choice::Source(_) => {}
-            Choice::Refresh => {
-                self.start(tx, true);
-                if self.sync {
-                    self.register(None, tx);
-                }
-            }
+            Choice::Refresh => self.start(tx, true),
             Choice::Details(p) => {
                 self.detail = Some(p);
                 self.page = 0;
@@ -949,7 +966,7 @@ impl Dashboard {
         let (provider, web) = (pin.provider, pin.web);
         let imported = !web && self.imported[provider as usize].is_some();
         let feed = self.modes[provider as usize].feed(web).filter(|_| !imported);
-        let (stop, wait) = super::listener::pin_clock(provider, feed);
+        let (stop, wait) = super::listener::pin_clock(provider, feed, imported);
         self.pin_timer = Some(stop);
         self.arm_reset();
         let tx = tx.clone();
@@ -967,6 +984,7 @@ impl Dashboard {
             loop {
                 match wait.wait(deadline.saturating_duration_since(Instant::now())) {
                     Wake::Cancel => return,
+                    Wake::Claude => Self::read_claude(&tx, generation),
                     Wake::Changed(p, f) => {
                         let result = super::bridge::browser_reading(p, f);
                         tx.send(AppEvent::AiQuota(Report {
@@ -1201,6 +1219,22 @@ impl Dashboard {
     }
 
     fn status(&self, provider: Provider) -> &'static str {
+        let i = provider as usize;
+        let slot = self.web as usize;
+        let source = self.get(provider);
+        let missing = matches!(source, Some(Err(Failure::Missing | Failure::BrowserSync)));
+        let stale = source.is_some_and(|r| r.is_ok() && !super::fresh(r, now()));
+        if (self.web || self.linked(provider)) && (missing || stale) {
+            match self.connection {
+                LinkState::Busy => return tr("Checking…"),
+                LinkState::On => return tr("Check browser"),
+                LinkState::Watching { .. } if !self.subscribed(provider) => return tr("Enable in extension"),
+                LinkState::Watching { .. } if self.forced[slot][i].is_some_and(|t| t.elapsed().as_secs() < 20)
+                    || self.requested[slot].is_some_and(|t| t.elapsed().as_secs() < 20) => return tr("Checking…"),
+                LinkState::Watching { .. } => return tr("Check extension"),
+                _ => {}
+            }
+        }
         match self.get(provider) {
             Some(Err(Failure::BrowserSync)) if self.requested[self.web as usize].is_some_and(|t| t.elapsed().as_secs() < 20) => {
                 tr("Checking…")
@@ -1307,8 +1341,10 @@ impl Dashboard {
                 }
             }
             p.circle(cx, mid, rad, tint(paint, 20));
-            let glyph = if self.get(provider).is_none() {
+            let glyph = if label == tr("Checking…") {
                 '\u{E823}'
+            } else if label == tr("Check browser") {
+                '\u{E774}'
             } else if reading.is_some() {
                 '\u{E72C}'
             } else {
@@ -1316,11 +1352,12 @@ impl Dashboard {
             };
             p.icon(glyph, rect(cx - rad, mid - rad, rad * 2., rad * 2.), rad * 0.88, paint);
             if !compact && let Some((s, _)) = reading {
+                let time = trf("Last read {}", &[&stamp(s.at, t.saturating_sub(s.at) > 86400)]);
                 text(
                     p,
-                    rect(r.x, footer + 16., r.w, 17.),
-                    &stamp(s.at, t.saturating_sub(s.at) > 86400),
-                    10.,
+                    rect(r.x + 3., footer + 16., r.w - 6., 17.),
+                    &time,
+                    fit(p, &time, 10., 400, r.w - 6.),
                     400,
                     soft,
                     Align::Center,
@@ -1922,9 +1959,9 @@ mod tests {
         d.reports[0][id as usize] = Some(Ok(Snapshot::new(vec![sample(300, 45., now() + 200)])));
         assert!(!d.browser_needed(id));
         d.replace_manual(id, Some(Snapshot::new(vec![sample(300, 20., now() + 200)])));
-        assert_eq!(d.automatic_slots(), [true, true, true, false]);
+        assert_eq!(d.automatic_slots(d.web), [true, true, true, false]);
         d.web = true;
-        assert_eq!(d.automatic_slots(), [true; 4]);
+        assert_eq!(d.automatic_slots(d.web), [true; 4]);
     }
 
     #[test]
@@ -2011,6 +2048,55 @@ mod tests {
         assert!(d.indicator().is_none() && d.get(id).is_none());
         assert!(!d.receive(&report));
         assert!(d.get(id).is_none());
+    }
+
+    #[test]
+    fn refresh_skips_only_the_busy_and_cooling_services() {
+        let (tx, _rx) = EventSender::new(Default::default());
+        let mut d = Dashboard {
+            visible: true, web: true,
+            requested: [Some(Instant::now()); 2],
+            source_generation: [next_generation(), next_generation()],
+            ..Default::default()
+        };
+        d.open(&tx);
+        d.pending[1][0] = true;
+        d.forced[1][1] = Some(Instant::now());
+        d.choose(Choice::Refresh, &tx);
+        assert_eq!(d.pending[1], [true, false, true, true]);
+        assert!(d.forced[1][0].is_none());
+        assert!(!d.pending[0].contains(&true));
+    }
+
+    #[test]
+    fn stale_web_quota_distinguishes_an_idle_browser_from_a_live_request() {
+        let mut d = Dashboard { visible: true, web: true, connection: LinkState::On, ..Default::default() };
+        let id = Provider::Codex;
+        d.reports[1][0] = Some(Ok(Snapshot { at: now()-901, limits: vec![sample(300, 99., now()+60)] }));
+        assert_eq!(d.status(id), tr("Check browser"));
+        d.connection = LinkState::Watching { web: 2, profile: 1 };
+        assert_eq!(d.status(id), tr("Enable in extension"));
+        d.connection = LinkState::Watching { web: 1, profile: 0 };
+        d.forced[1][0] = Some(Instant::now());
+        assert_eq!(d.status(id), tr("Checking…"));
+        d.reports[1][0] = Some(Err(Failure::SignIn));
+        assert_eq!(d.status(id), tr("Sign in"));
+    }
+
+    #[test]
+    fn a_recent_missing_local_source_is_refreshed_on_demand_even_without_a_web_sample() {
+        let (tx, _rx) = EventSender::new(Default::default());
+        let mut d = Dashboard {
+            visible: true, detail: Some(Provider::Gemini),
+            requested: [Some(Instant::now()); 2],
+            source_generation: [next_generation(), next_generation()],
+            ..Default::default()
+        };
+        d.open(&tx);
+        d.reports[0][3] = Some(Err(Failure::Missing));
+        d.choose(Choice::Refresh, &tx);
+        assert_eq!(d.pending[1], [false, false, false, true]);
+        assert!(d.forced[1][3].is_some());
     }
 
     #[test]

@@ -319,7 +319,9 @@ pub fn handle(args: &[String]) -> bool {
     }
     if arg == "--claude-quota" {
         if let Some(report) = claude(std::io::stdin().lock()) {
-            let _ = kept::save(&file(Provider::Claude, false), &report);
+            if kept::save(&file(Provider::Claude, false), &report).is_ok() {
+                super::listener::claude_changed();
+            }
             let summary = report
                 .limits
                 .iter()

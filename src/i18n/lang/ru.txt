@@ -1010,3 +1010,7 @@ Move link here	Перенести подключение сюда
 Connection	Соединение
 Return to Auto	Автоматически
 Allow app reading	Разрешить чтение
+Check browser	Проверьте браузер
+Enable in extension	Включить в расширении
+Last read {}	Проверено в {}
+Open the browser profile with this service enabled in the extension.	Откройте профиль браузера, в котором этот сервис включён в расширении.

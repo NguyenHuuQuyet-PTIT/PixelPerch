@@ -100,6 +100,7 @@ Cast
 Centred
 Change
 Changing…
+Check browser
 Check extension
 Check for updates
 Check remaining quota
@@ -217,6 +218,7 @@ Ember
 Emerald
 Empty Recycle Bin
 Empty pill
+Enable in extension
 End
 End task
 Energy saver
@@ -355,6 +357,7 @@ Lagoon
 Language
 Language and region
 Laser
+Last read {}
 Last: {}
 Last: {} · {}
 Left
@@ -550,6 +553,7 @@ Open island
 Open island key
 Open network
 Open setup guide
+Open the browser profile with this service enabled in the extension.
 Open the usage page to sign in and sync.
 Open usage
 Open width

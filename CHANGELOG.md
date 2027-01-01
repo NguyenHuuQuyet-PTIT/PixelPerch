@@ -4,6 +4,39 @@ What changed in each version of PixelPerch, newest first: the notes of each rele
 
 The setup and portable links in every entry download the [latest PixelPerch AI release](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest). Notes through 1.4.2 describe the [original PixelPerch project](https://github.com/Rover1218/PixelPerch).
 
+# 1.11.4 (2027-01-01)
+
+**PixelPerch AI 1.11.4** giúp bảng Hạn mức AI cập nhật ngay khi trình duyệt kết nối lại. Bạn có thể mở PixelPerch trước, sau đó mở hồ sơ trình duyệt đã bật tiện ích.
+
+## Which file do I need?
+
+| Máy Windows | Bản cài đặt | Bản chạy trực tiếp |
+|---|---|---|
+| Intel hoặc AMD x64 | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) |
+| ARM64, gồm Snapdragon | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip) |
+
+- Windows 10 phiên bản 2004 trở lên hoặc Windows 11. Nếu dùng bản ZIP, giải nén toàn bộ vào thư mục mới rồi chạy `pixelperch.exe`.
+- Thoát bản gốc trước khi mở PixelPerch AI. Trình cài tạo thư mục và lối tắt riêng. Hai bản dùng chung cơ chế nhận thông báo của Windows. Nếu bản gốc đang giữ quyền này, bản AI sẽ giữ nguyên đăng ký của bản gốc.
+- Các tệp `update.json` và `update-arm64.json` dành cho trình cập nhật. Bản fork dùng khóa ký cập nhật riêng. Các tệp EXE chưa được ký Authenticode.
+
+## Hạn mức AI
+
+**Sau khi cập nhật**, mở trang quản lý tiện ích của trình duyệt, bấm **Nạp lại** một lần cho **PixelPerch · AI quota** và kiểm tra phiên bản **1.7.2**. Giữ nguyên các quyền đã chọn.
+
+- Gemini Web nhận diện bảng Hạn mức sử dụng tiếng Việt ngay cả khi trang có thanh điều hướng. Nhãn giờ không có múi giờ dùng giờ địa phương của trình duyệt, chính xác đến phút.
+- Antigravity Web hỗ trợ Settings → Usage trên trang Remote và kỳ tuần của nhóm Gemini Models. Chỉ mở bảng cài đặt trong tab nền riêng do tiện ích tạo. Nếu Claude chuyển đến trang nâng cấp, gói hiện tại có thể chưa hỗ trợ Usage.
+
+- Khi đang xem bảng hoặc ghim một hạn mức Web, PixelPerch nhận tín hiệu khi tiện ích kết nối lại. Bảng yêu cầu số liệu đến hạn ngay khi kết nối. Không cần đóng rồi mở lại ứng dụng. Thời gian chờ kết quả còn tùy vào trang dịch vụ.
+- Nút **Làm mới** tiếp tục kiểm tra các thẻ còn lại khi một dịch vụ đang bận. Khi App thiếu số liệu, nút này cũng thử nguồn Web đã cho phép. Số từ trình duyệt vẫn có nhãn Web.
+- Với Claude Code đã cấu hình, khi có báo cáo hạn mức mới, bảng hoặc ô ghim Claude trên máy nhận tín hiệu ngay.
+- Thẻ cho biết khi nào cần mở trình duyệt, bật dịch vụ trong tiện ích hoặc đăng nhập. Giờ đọc gần nhất có nhãn riêng. Khi dữ liệu đã quá 15 phút hoặc kỳ đã reset, ứng dụng ẩn phần trăm cũ cho tới khi nhận số mới.
+- Giữ cửa sổ Chrome, Edge hoặc Brave với tiện ích 1.7.2 đã bật và cấp quyền cho các dịch vụ bạn dùng. Nếu trang không cung cấp số liệu, chọn thẻ dịch vụ rồi mở trang hạn mức để kiểm tra. [Hướng dẫn kết nối](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/blob/main/docs/AI-QUOTA.vi.md).
+- Vẫn giữ 110 chủ đề, cơ chế tiết kiệm RAM và bảo vệ thanh tác vụ. Hạn chế từ bản trước vẫn còn khi nhập PDF bằng Word trên một số máy.
+
+## English
+
+The quota panel reacts when the browser extension reconnects. A busy service no longer blocks other cards on refresh. Keep the enabled browser profile open. Availability and reset times depend on the data each service exposes. Reload the unpacked extension once to use 1.7.2 with Antigravity Remote and Gemini Usage. No new permissions are required.
+
 # 1.11.3 (2027-01-01)
 
 **PixelPerch AI 1.11.3** giảm bộ nhớ khi Island thu gọn, dọn dữ liệu sau khi đóng cửa sổ và sửa cách nhận diện thanh tác vụ Windows.

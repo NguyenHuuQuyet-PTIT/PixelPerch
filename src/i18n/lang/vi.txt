@@ -903,6 +903,10 @@ Open Usage in the app or paste its limits.	Mở trang hạn mức trong app ho�
 Extension	Tiện ích
 Set up sync	Bật đồng bộ
 Check extension	Xem tiện ích
+Check browser	Kiểm tra trình duyệt
+Enable in extension	Bật trong tiện ích
+Last read {}	Đọc lúc {}
+Open the browser profile with this service enabled in the extension.	Mở đúng hồ sơ trình duyệt đã bật dịch vụ này trong tiện ích.
 Show app usage	Mở hạn mức app
 Browser link ready	Đã bật kết nối trên máy
 Connect Chrome, Edge or Brave on this PC	Kết nối Chrome, Edge hoặc Brave trên máy này

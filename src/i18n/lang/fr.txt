@@ -1010,3 +1010,7 @@ Move link here	Transférer la connexion ici
 Connection	Connexion
 Return to Auto	Revenir au mode auto
 Allow app reading	Autoriser la lecture
+Check browser	Vérifier le navigateur
+Enable in extension	Activer dans l’extension
+Last read {}	Lu à {}
+Open the browser profile with this service enabled in the extension.	Ouvrez le profil du navigateur où ce service est activé dans l’extension.

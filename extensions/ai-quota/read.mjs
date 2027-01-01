@@ -10,7 +10,7 @@ export function usagePage(address) {
       || /^\/codex\/cloud\/settings\/analytics\/?$/.test(pathname) && /^#usage$/i.test(hash)
       || pathname === '/' && /^#settings\/usage\/?$/i.test(hash))) provider = 'codex';
   // Web settings may be a dialog at the workspace root. Never read the workspace.
-  if (origin === 'https://antigravity.google.com' && /^\/(?:u\/\d+\/)?(?:settings(?:\/usage)?\/?)?$/.test(pathname)) {
+  if (origin === 'https://antigravity.google.com' && /^\/(?:u\/\d+\/)?(?:(?:remote|settings(?:\/usage)?)\/?)?$/.test(pathname)) {
     provider = 'antigravity';
   }
   // Gemini Apps is its own allowance. Exclude /app/<conversation> and shares.
@@ -29,16 +29,23 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
   const visible = el => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
   const clean = s => s.normalize('NFC').toLowerCase().replace(/[‐‑‒–—]/g, '-').replace(/\s+/g, ' ').trim();
   const agy = provider === 'antigravity';
+  const remote = agy && /\/remote\/?$/.test(pathname);
   const gemini = provider === 'gemini';
   const gptDialog = provider === 'codex' && pathname === '/';
   if (gptDialog && !/^#settings\/usage\/?$/i.test(location.hash)) return null;
   const dedicated = (gemini || agy) && /\/usage(?:-limits)?\/?$/.test(pathname);
-  const selector = agy || gemini || gptDialog
+  const selector = remote ? 'dialog[open], [role="dialog"]' : agy || gemini || gptDialog
     ? 'dialog[open], [role="dialog"], [role="tabpanel"]' + (dedicated ? ', main, [role="main"], usage-limits' : '')
+        + (gemini && dedicated ? ', main section, [role="main"] section' : '')
     : 'main, [role="main"], [role="tabpanel"], [role="dialog"], [data-testid="usage-dashboard"]';
   const scopes = [...document.querySelectorAll(selector)].filter(el => {
     if (!visible(el) || el.querySelector('[role="log"], [data-message-id], [contenteditable="true"], input[type="password"], textarea, [data-testid="conversation-turn"], user-query, model-response, [data-conversation-id]')) return false;
     if (!agy && !gemini && !gptDialog) return true;
+    if (remote) {
+      if (clean(el.getAttribute('aria-label') || '') !== 'settings') return false;
+      const headings = [...el.querySelectorAll('h1,h2,h3,h4,[role="heading"]')].filter(visible).map(h => clean(h.innerText));
+      return headings.includes('usage') && headings.some(h => /^(?:model quota|gemini models|claude and gpt models)$/.test(h));
+    }
     if (gemini && el.querySelector('user-query, model-response, chat-history, [data-conversation-id], nav, [role="navigation"], input[type="password"]')) return false;
     const title = gptDialog
       ? /^(?:usage|usage limits?|plan usage(?: limits?)?|mức sử dụng|hạn mức sử dụng|mức dùng|giới hạn sử dụng)$/
@@ -193,6 +200,23 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
     const key = [line, body, durationText].find(value => times.has(value));
     const precise = key && bounded(absolute(times.get(key) || '', false));
     if (precise <= now) return precise;
+    // Gemini's dedicated Vietnamese panel renders local clock labels without
+    // a year or offset. Only accept the occurrence within this very window.
+    if (gemini && dedicated && /^đặt lại /.test(line) && !precise) {
+      const local = minutes === 300 ? /^đặt lại lúc (\d{1,2}):([0-5]\d)$/.exec(line)
+        : /^đặt lại vào (\d{1,2}) thg (\d{1,2}) lúc (\d{1,2}):([0-5]\d)$/.exec(line);
+      if (local) {
+        const hour = +local.at(-2), minute = +local.at(-1);
+        const ref = new Date(now * 1000);
+        for (let offset = 0; offset <= (minutes === 300 ? 1 : 7); offset++) {
+          const date = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() + offset, hour, minute);
+          if (date.getHours() !== hour || date.getMinutes() !== minute || date.getTime() / 1000 < now - 59) continue;
+          if (minutes !== 300 && (date.getDate() !== +local[1] || date.getMonth() + 1 !== +local[2])) continue;
+          return bounded(date.getTime() / 1000);
+        }
+        return;
+      }
+    }
     if (/^(?:in|sau) /.test(body)) {
       function countdown(seconds, resolution) {
         if (!seconds) return now;
@@ -226,14 +250,20 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
   let label = '';
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    const title = heading(line);
+    if (remote && label && /^(?:weekly|5-hour) limit remaining$/.test(line)) {
+      const value = /^(\d{1,3}(?:[.,]\d{1,2})?)\s*%$/.exec(lines[i+1] || '');
+      if (!value || lines[i+2]?.includes('%')) return null;
+      lines[i] = line.startsWith('weekly') ? 'weekly limit' : '5-hour limit';
+      lines[i+1] += ' remaining';
+    }
+    const title = heading(lines[i]);
     const minutes = windowMinutes(title);
     if (!minutes) {
       label = agy ? groups.get(line) || '' : '';
       continue;
     }
     let left = null, reset;
-    const inline = line.slice(title.length).replace(/^[ :·•]+/, '');
+    const inline = lines[i].slice(title.length).replace(/^[ :·•]+/, '');
     if (inline) {
       left = remaining(inline);
       if (left === null) return null;
@@ -241,6 +271,10 @@ export function readUsage({ provider, origin, pathname }, now = Math.floor(Date.
     const end = Math.min(lines.length, i + 7);
     for (let k = i + 1; k < end; k++) {
       const next = lines[k];
+      if (gemini && dedicated && k === i + 1 && next === 'info') {
+        i = k;
+        continue;
+      }
       if (provider === 'claude' && /^(?:all models|tất cả (?:các )?mô hình)$/.test(next)) {
         i = k;
         continue;

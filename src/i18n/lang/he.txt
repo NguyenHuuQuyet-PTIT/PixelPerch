@@ -1011,3 +1011,7 @@ Move link here	העברת החיבור לכאן
 Connection	חיבור
 Return to Auto	חזרה למצב אוטומטי
 Allow app reading	אפשר קריאת יישום
+Check browser	בדיקת הדפדפן
+Enable in extension	הפעלה בתוסף
+Last read {}	נקרא ב־{}
+Open the browser profile with this service enabled in the extension.	יש לפתוח את פרופיל הדפדפן שבו השירות הזה מופעל בתוסף.
