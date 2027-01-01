@@ -1,5 +1,5 @@
-//! Updates from the project's releases on GitHub: looked for every ten
-//! minutes, fetched, and put in place when the user says so. Nothing is run
+//! Updates from the project's releases on GitHub: checked hourly,
+//! fetched, and put in place when the user says so. Nothing is run
 //! that isn't signed with the project's own key. The copy from the Microsoft
 //! Store does none of this: the Store updates it.
 

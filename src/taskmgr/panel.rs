@@ -56,7 +56,11 @@ const GLYPH_FIND: char = '\u{E721}';
 const FIND_W: f32 = 170.0;
 
 pub fn fmt_mem(bytes: u64) -> String {
-    if bytes < 1024 * MIB {
+    if (1..1024).contains(&bytes) {
+        format!("{bytes} B")
+    } else if (1024..MIB).contains(&bytes) {
+        format!("{} KB", bytes / 1024)
+    } else if bytes < 1024 * MIB {
         format!("{} MB", bytes / MIB)
     } else {
         format!("{:.1} GB", bytes as f64 / (1024 * MIB) as f64)
@@ -64,7 +68,9 @@ pub fn fmt_mem(bytes: u64) -> String {
 }
 
 pub fn fmt_rate(bps: u64) -> String {
-    if bps < MIB {
+    if (1..1024).contains(&bps) {
+        format!("{bps} B/s")
+    } else if bps < MIB {
         format!("{} KB/s", bps / 1024)
     } else if bps < 1024 * MIB {
         format!("{:.1} MB/s", bps as f64 / MIB as f64)
@@ -75,25 +81,34 @@ pub fn fmt_rate(bps: u64) -> String {
 
 /// The last 60 readings of one metric, for a sparkline.
 #[derive(Default)]
-pub struct History(VecDeque<f32>);
+struct History(VecDeque<Option<f32>>);
 
 impl History {
-    /// Adds a reading. The first one fills the whole history, so the graph
-    /// spans its tile from the moment the panel opens.
-    pub fn push(&mut self, v: f32) {
-        if self.0.is_empty() {
-            self.0.extend(std::iter::repeat_n(v, HISTORY - 1));
-        }
+    fn push(&mut self, v: Option<f32>) {
         if self.0.len() == HISTORY {
             self.0.pop_front();
         }
         self.0.push_back(v);
     }
 
-    /// Points in 0..=1, scaled to the larger of the peak and `floor`.
-    pub fn points(&self, floor: f32) -> Vec<f32> {
-        let peak = self.0.iter().copied().fold(floor, f32::max);
-        self.0.iter().map(|v| v / peak).collect()
+    /// A missing reading takes one slot, leaving a gap in the curve.
+    /// Each run's age says how far its end is from the right edge.
+    fn runs(&self, floor: f32, mut plot: impl FnMut(usize, &[f32])) {
+        let peak = self.0.iter().flatten().copied().fold(floor, f32::max);
+        let mut points = [0.0; HISTORY];
+        let mut len = 0;
+        for (i, v) in self.0.iter().enumerate() {
+            if let Some(v) = v {
+                points[len] = v / peak;
+                len += 1;
+            } else if len > 0 {
+                plot(self.0.len() - i, &points[..len]);
+                len = 0;
+            }
+        }
+        if len > 0 {
+            plot(0, &points[..len]);
+        }
     }
 }
 
@@ -134,12 +149,12 @@ impl Histories {
             return;
         }
         self.cpu.push(s.cpu);
-        let mem = if s.mem_total > 0 { s.mem_used as f32 * 100.0 / s.mem_total as f32 } else { 0.0 };
+        let mem = (s.mem_total > 0).then(|| s.mem_used as f32 * 100.0 / s.mem_total as f32);
         self.mem.push(mem);
-        self.gpu.push(s.gpu.unwrap_or(0.0));
-        self.npu.push(s.npu.unwrap_or(0.0));
-        self.disk.push(s.disk_bps as f32);
-        self.net.push(s.net_bps as f32);
+        self.gpu.push(s.gpu);
+        self.npu.push(s.npu);
+        self.disk.push(s.disk_bps.map(|v| v as f32));
+        self.net.push(s.net_bps.map(|v| v as f32));
     }
 }
 
@@ -171,10 +186,24 @@ impl TaskPanel {
         }
     }
 
-    fn take_sample(&mut self, s: &SystemSample) {
+    fn stop_sampling(&mut self) {
+        if let Some(s) = self.sampler.take() {
+            s.stop();
+        }
+        self.sample = None;
+        self.hist = Histories::default();
+        self.scroll = 0.0;
+    }
+
+    fn take_sample(&mut self, s: &SystemSample) -> bool {
+        // The old worker can finish a read after this tab has reopened.
+        if self.sampler.as_ref().map(Sampler::generation) != Some(s.generation) || (!s.reading && self.sample.is_none()) {
+            return false;
+        }
         self.hist.record(s);
         self.sample = Some(s.clone());
         self.advance_end();
+        true
     }
 
     /// Moves End task along once per sample: finished, or time to offer force.
@@ -232,9 +261,10 @@ impl TaskPanel {
 }
 
 struct Tile<'a> {
-    label: &'a str,
+    label: &'static str,
     value: String,
-    points: Vec<f32>,
+    history: &'a History,
+    floor: f32,
     color: Rgba,
 }
 
@@ -250,36 +280,57 @@ fn value_size(w: f32, room: f32) -> f32 {
 fn draw_tile(p: &mut Painter, r: RectF, t: &Tile) {
     let theme = p.theme.clone();
     p.round_rect(r, 10.0, faint(theme.text, 0x12));
-    let line = RectF { x: r.x + 9.0, y: r.y + 4.0, w: r.w - 18.0, h: 16.0 };
-    let label = TextStyle { size: 10.0, weight: 600, color: theme.subtext, ..TextStyle::default() };
+    // Keep all six labels legible even at the narrowest width. The layout
+    // depends on the tile width so a rate changing units won't move the graph.
+    let narrow = r.w < 104.0;
+    let line = if narrow {
+        RectF { x: r.x + 5.0, y: r.y + 2.0, w: r.w - 10.0, h: 13.0 }
+    } else {
+        RectF { x: r.x + 9.0, y: r.y + 4.0, w: r.w - 18.0, h: 16.0 }
+    };
+    let label = TextStyle {
+        size: 10.0, weight: 600, color: theme.subtext, align: if narrow { Align::Center } else { Align::Left }, ..TextStyle::default()
+    };
     p.text(t.label, line, &label);
-    let value = TextStyle { size: TILE_VALUE, weight: 600, color: theme.text, align: Align::Right, ..TextStyle::default() };
-    let room = line.w - p.text_width(t.label, &label) - 5.0;
+    let value = TextStyle {
+        size: TILE_VALUE, weight: 600, color: theme.text, align: if narrow { Align::Center } else { Align::Right }, ..TextStyle::default()
+    };
+    let room = if narrow { line.w } else { line.w - p.text_width(t.label, &label) - 5.0 };
     let size = value_size(p.text_width(&t.value, &value), room);
+    let line = if narrow { RectF { y: line.y + line.h, h: 15.0, ..line } } else { line };
     p.text(&t.value, line, &TextStyle { size, ..value });
-    let spark = RectF { x: r.x + 7.0, y: r.y + 24.0, w: r.w - 14.0, h: r.h - 29.0 };
-    p.area_chart(&t.points, HISTORY, spark, t.color);
+    let top = line.y + line.h + 4.0;
+    let spark = RectF { x: r.x + 7.0, y: top, w: r.w - 14.0, h: r.y + r.h - top - 5.0 };
+    t.history.runs(t.floor, |age, points| {
+        let x = spark.x - spark.w * age as f32 / (HISTORY - 1) as f32;
+        if let [point] = points {
+            p.circle(x + spark.w, spark.y + spark.h * (1.0 - point), 2.4, t.color);
+        } else {
+            p.area_chart(points, HISTORY, RectF { x, ..spark }, t.color);
+        }
+    });
 }
 
 impl TaskPanel {
-    fn tiles(&self, s: &SystemSample, accent: Rgba) -> Vec<Tile<'static>> {
+    fn tiles(&self, s: &SystemSample, accent: Rgba) -> Vec<Tile<'_>> {
         let h = &self.hist;
+        let missing = || "—".to_string();
+        let percent = |v: Option<f32>| v.map_or_else(missing, |n| format!("{n:.0}%"));
         let gpu = match (s.gpu, s.gpu_temp_c) {
             (Some(g), Some(t)) => format!("{g:.0}% {t}°"),
-            (Some(g), None) => format!("{g:.0}%"),
-            (None, _) => "—".into(),
+            (g, _) => percent(g),
         };
-        let mem_pct = if s.mem_total > 0 { s.mem_used * 100 / s.mem_total } else { 0 };
+        let ram = (s.mem_used * 100).checked_div(s.mem_total).map_or_else(missing, |v| format!("{v}%"));
         let mut tiles = vec![
-            Tile { label: tr("CPU"), value: format!("{:.0}%", s.cpu), points: h.cpu.points(100.0), color: accent },
-            Tile { label: tr("RAM"), value: format!("{mem_pct}%"), points: h.mem.points(100.0), color: C_MEM },
-            Tile { label: tr("GPU"), value: gpu, points: h.gpu.points(100.0), color: C_GPU },
+            Tile { label: tr("CPU"), value: percent(s.cpu), history: &h.cpu, floor: 100.0, color: accent },
+            Tile { label: tr("RAM"), value: ram, history: &h.mem, floor: 100.0, color: C_MEM },
+            Tile { label: tr("GPU"), value: gpu, history: &h.gpu, floor: 100.0, color: C_GPU },
         ];
-        if s.npu.is_some() {
-            tiles.push(Tile { label: tr("NPU"), value: format!("{:.0}%", s.npu.unwrap_or(0.0)), points: h.npu.points(100.0), color: C_NPU });
+        if s.has_npu || s.npu.is_some() {
+            tiles.push(Tile { label: tr("NPU"), value: percent(s.npu), history: &h.npu, floor: 100.0, color: C_NPU });
         }
-        tiles.push(Tile { label: tr("DISK"), value: fmt_rate(s.disk_bps), points: h.disk.points(RATE_FLOOR), color: C_DISK });
-        tiles.push(Tile { label: tr("NET"), value: fmt_rate(s.net_bps), points: h.net.points(RATE_FLOOR), color: C_NET });
+        tiles.push(Tile { label: tr("DISK"), value: s.disk_bps.map_or_else(missing, fmt_rate), history: &h.disk, floor: RATE_FLOOR, color: C_DISK });
+        tiles.push(Tile { label: tr("NET"), value: s.net_bps.map_or_else(missing, fmt_rate), history: &h.net, floor: RATE_FLOOR, color: C_NET });
         tiles
     }
 
@@ -402,9 +453,7 @@ impl Panel for TaskPanel {
     fn on_close(&mut self, _ctx: &mut Ctx) {
         self.find.release();
         self.find.text.clear();
-        if let Some(s) = self.sampler.take() {
-            s.stop();
-        }
+        self.stop_sampling();
         if !matches!(self.end, EndState::Closing { .. }) {
             self.end = EndState::Idle;
         }
@@ -412,12 +461,12 @@ impl Panel for TaskPanel {
 
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        let Some(s) = self.sample.clone() else {
+        let Some(s) = self.sample.as_ref() else {
             let st = TextStyle { size: 13.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
             p.text(tr("Measuring…"), area, &st);
             return;
         };
-        let tiles = self.tiles(&s, theme.accent);
+        let tiles = self.tiles(s, theme.accent);
         let tw = (area.w - GAP * (tiles.len() - 1) as f32) / tiles.len() as f32;
         for (i, t) in tiles.iter().enumerate() {
             let r = RectF { x: area.x + i as f32 * (tw + GAP), y: area.y, w: tw, h: TILE_H };
@@ -502,10 +551,7 @@ impl Panel for TaskPanel {
 
     fn on_event(&mut self, e: &AppEvent, _ctx: &mut Ctx) -> bool {
         match e {
-            AppEvent::TaskSample(s) if self.sampler.is_some() => {
-                self.take_sample(s);
-                true
-            }
+            AppEvent::TaskSample(s) => self.take_sample(s),
             _ => false,
         }
     }
@@ -518,6 +564,10 @@ mod tests {
     #[test]
     fn memory_reads_like_task_manager() {
         assert_eq!(fmt_mem(0), "0 MB");
+        assert_eq!(fmt_mem(512), "512 B");
+        assert_eq!(fmt_mem(12 * 1024), "12 KB");
+        assert_eq!(fmt_mem(MIB - 1), "1023 KB");
+        assert_eq!(fmt_mem(MIB), "1 MB");
         assert_eq!(fmt_mem(350 * MIB), "350 MB");
         assert_eq!(fmt_mem(1536 * MIB), "1.5 GB");
     }
@@ -525,6 +575,9 @@ mod tests {
     #[test]
     fn rates_pick_a_unit() {
         assert_eq!(fmt_rate(0), "0 KB/s");
+        assert_eq!(fmt_rate(1), "1 B/s");
+        assert_eq!(fmt_rate(1023), "1023 B/s");
+        assert_eq!(fmt_rate(1024), "1 KB/s");
         assert_eq!(fmt_rate(500 * 1024), "500 KB/s");
         assert_eq!(fmt_rate(12 * MIB + MIB / 2), "12.5 MB/s");
     }
@@ -536,13 +589,20 @@ mod tests {
         assert_eq!(value_size(0.0, 50.0), TILE_VALUE);
     }
 
+    fn runs(history: &History) -> Vec<(usize, Vec<f32>)> {
+        let mut result = Vec::new();
+        history.runs(100.0, |age, points| result.push((age, points.to_vec())));
+        result
+    }
+
     #[test]
     fn history_keeps_sixty_points() {
         let mut h = History::default();
         for i in 0..70 {
-            h.push(i as f32);
+            h.push(Some(i as f32));
         }
-        let pts = h.points(100.0);
+        let lines = runs(&h);
+        let pts = &lines[0].1;
         assert_eq!(pts.len(), 60);
         assert_eq!(pts[0], 0.10);
         assert_eq!(pts[59], 0.69);
@@ -551,35 +611,90 @@ mod tests {
     #[test]
     fn rows_sent_again_for_a_search_never_move_the_graphs() {
         let mut h = Histories::default();
-        let reading = |cpu: f32| SystemSample { cpu, reading: true, ..SystemSample::default() };
+        let reading = |cpu: f32| SystemSample { cpu: Some(cpu), reading: true, ..SystemSample::default() };
         h.record(&reading(10.0));
         h.record(&reading(20.0));
         // Typing in the search box: the same totals with other rows (#39).
         for _ in 0..5 {
-            h.record(&SystemSample { cpu: 20.0, reading: false, ..SystemSample::default() });
+            h.record(&SystemSample { cpu: Some(20.0), reading: false, ..SystemSample::default() });
         }
-        let pts = h.cpu.points(100.0);
-        assert_eq!(pts[58], 0.10, "the graph didn't step on");
-        assert_eq!(pts[59], 0.20);
+        assert_eq!(runs(&h.cpu), [(0, vec![0.10, 0.20])]);
     }
 
     #[test]
-    fn first_reading_fills_the_whole_graph() {
+    fn the_first_reading_is_a_single_point_at_the_right_edge() {
         let mut h = History::default();
-        h.push(42.0);
-        let pts = h.points(100.0);
-        assert_eq!(pts.len(), 60);
-        assert!(pts.iter().all(|&p| p == 0.42));
+        assert!(runs(&h).is_empty());
+        h.push(Some(42.0));
+        assert_eq!(runs(&h), [(0, vec![0.42])]);
+    }
+
+    #[test]
+    fn missing_counters_leave_gaps_without_joining_or_rescaling_the_lines() {
+        let mut h = History::default();
+        for v in [Some(100.0), Some(200.0), None, None, Some(0.0), Some(50.0), None] {
+            h.push(v);
+        }
+        assert_eq!(runs(&h), [(5, vec![0.5, 1.0]), (1, vec![0.0, 0.25])]);
+        for _ in 0..HISTORY {
+            h.push(None);
+        }
+        assert!(runs(&h).is_empty());
+    }
+
+    #[test]
+    fn unavailable_readings_and_idle_hardware_look_different() {
+        let mut panel = TaskPanel::new();
+        let mut s = SystemSample { has_npu: true, reading: true, ..SystemSample::default() };
+        panel.hist.record(&s);
+        let missing = panel.tiles(&s, C_MEM);
+        assert_eq!(missing.len(), 6);
+        assert!(missing.iter().all(|tile| tile.value == "—" && runs(tile.history).is_empty()));
+        s.cpu = Some(0.0);
+        s.mem_total = 2 * MIB;
+        s.gpu = Some(0.0);
+        s.npu = Some(0.0);
+        s.disk_bps = Some(0);
+        s.net_bps = Some(0);
+        panel.hist.record(&s);
+        let idle = panel.tiles(&s, C_MEM);
+        assert!(idle.iter().all(|tile| runs(tile.history) == [(0, vec![0.0])]));
+        assert_eq!(idle.iter().map(|t| t.value.as_str()).collect::<Vec<_>>(), ["0%", "0%", "0%", "0%", "0 KB/s", "0 KB/s"]);
+        assert_eq!(panel.tiles(&SystemSample::default(), C_MEM).len(), 5);
+    }
+
+    #[test]
+    fn reopening_waits_for_a_real_reading_from_the_new_sampler() {
+        let (tx, _rx) = crate::events::EventSender::new(Default::default());
+        let mut panel = TaskPanel::new();
+        panel.sampler = Some(Sampler::start(tx.clone(), 8, SortBy::Cpu));
+        let mut s = SystemSample {
+            generation: panel.sampler.as_ref().unwrap().generation(),
+            cpu: Some(20.0), reading: true, ..SystemSample::default()
+        };
+        assert!(panel.take_sample(&s));
+        panel.stop_sampling();
+        assert!(panel.sample.is_none() && runs(&panel.hist.cpu).is_empty());
+        assert!(!panel.take_sample(&s));
+        panel.sampler = Some(Sampler::start(tx, 8, SortBy::Cpu));
+        assert!(!panel.take_sample(&s));
+        s.generation = panel.sampler.as_ref().unwrap().generation();
+        s.reading = false;
+        assert!(!panel.take_sample(&s));
+        s.reading = true;
+        assert!(panel.take_sample(&s));
+        assert_eq!(runs(&panel.hist.cpu), [(0, vec![0.2])]);
+        panel.stop_sampling();
     }
 
     #[test]
     fn rate_history_scales_to_its_peak_with_a_floor() {
         let mut h = History::default();
-        h.push(0.0);
-        h.push(10.0);
-        assert_eq!(h.points(100.0)[58..], [0.0, 0.1], "peak below the floor uses the floor");
-        h.push(400.0);
-        assert_eq!(h.points(100.0)[57..], [0.0, 0.025, 1.0]);
+        h.push(Some(0.0));
+        h.push(Some(10.0));
+        assert_eq!(runs(&h), [(0, vec![0.0, 0.1])], "peak below the floor uses the floor");
+        h.push(Some(400.0));
+        assert_eq!(runs(&h), [(0, vec![0.0, 0.025, 1.0])]);
     }
 
     #[test]
@@ -618,13 +733,16 @@ mod tests {
         let mut t = TaskPanel::new();
         for i in 0..60 {
             let w = |k: f32, base: f32, swing: f32| base + swing * ((i as f32 * k).sin() + (i as f32 * k * 2.3).sin());
-            t.hist.cpu.push(w(0.31, 22.0, 8.0));
-            t.hist.mem.push(w(0.05, 46.0, 1.5));
-            t.hist.gpu.push(w(0.22, 18.0, 7.0));
-            t.hist.disk.push(w(0.9, 3.0e6, 1.4e6));
-            t.hist.net.push(w(0.6, 2.0e6, 0.9e6));
+            t.hist.cpu.push(Some(w(0.31, 22.0, 8.0)));
+            t.hist.mem.push(Some(w(0.05, 46.0, 1.5)));
+            t.hist.gpu.push(Some(w(0.22, 18.0, 7.0)));
+            t.hist.disk.push(Some(w(0.9, 3.0e6, 1.4e6)));
+            t.hist.net.push(Some(w(0.6, 2.0e6, 0.9e6)));
         }
-        t.sample = Some(SystemSample { cpu: 23.0, mem_used: 7500 * MIB, mem_total: 16384 * MIB, gpu: Some(17.0), gpu_temp_c: Some(51), npu: None, disk_bps: 3 * MIB, net_bps: 2 * MIB, apps, reading: true });
+        t.sample = Some(SystemSample {
+            cpu: Some(23.0), mem_used: 7500 * MIB, mem_total: 16384 * MIB, gpu: Some(17.0), gpu_temp_c: Some(51),
+            disk_bps: Some(3 * MIB), net_bps: Some(2 * MIB), apps, reading: true, ..SystemSample::default()
+        });
         shot::tab(PanelId::TaskMgr, |p, area, hits| {
             for (name, glyph, c) in [
                 ("Browser", '\u{E774}', Rgba(0x3B, 0x82, 0xF6, 0xFF)),
@@ -637,5 +755,34 @@ mod tests {
             }
             t.draw(p, area, hits);
         });
+    }
+
+    #[test]
+    #[ignore = "draw all six tiles at NP_WIDTH=520 and at the normal width"]
+    fn picture_tasks_compact() {
+        let lang = crate::i18n::current();
+        crate::i18n::apply("vi");
+        let mut t = TaskPanel::new();
+        let mut s = SystemSample {
+            cpu: Some(12.0), mem_used: 4100 * MIB, mem_total: 8192 * MIB, gpu: Some(100.0), gpu_temp_c: Some(73),
+            has_npu: true, disk_bps: Some(1023 * MIB), net_bps: Some(1023), reading: true,
+            apps: vec![AppRow {
+                key: "system".into(), display: "System".into(), exe_path: None, procs: Vec::new(),
+                cpu: 0.4, mem: 12 * 1024, protected: true, admin: false,
+            }],
+            ..SystemSample::default()
+        };
+        for i in 0..20 {
+            s.cpu = Some(10.0 + (i as f32 * 0.6).sin() * 6.0);
+            s.gpu = (i >= 8).then_some(100.0);
+            s.net_bps = (i != 10).then_some(if i < 8 { MIB } else { 1023 });
+            t.hist.record(&s);
+        }
+        t.sample = Some(s);
+        let cfg = crate::config::Config::default();
+        crate::ui::painter::shot::tab_themed("tasks-compact", PanelId::TaskMgr, Some(&cfg.themes["mist"]), |p, area, hits| {
+            t.draw(p, area, hits);
+        });
+        crate::i18n::set(lang);
     }
 }

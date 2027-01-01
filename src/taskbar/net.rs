@@ -3,14 +3,11 @@
 
 use std::sync::Once;
 use std::sync::atomic::{AtomicIsize, Ordering};
+use std::time::Instant;
 
 use windows::Networking::Connectivity::{NetworkConnectivityLevel, NetworkInformation, NetworkStatusChangedEventHandler};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
-
-use std::time::Instant;
-
-use windows::Win32::UI::WindowsAndMessaging::{KillTimer, SetTimer};
+use windows::Win32::UI::WindowsAndMessaging::{KillTimer, PostMessageW, SetTimer};
 
 use super::bar::{BarHit, Net};
 use super::hide::Place;
@@ -18,14 +15,18 @@ use super::{Host, NET_MS, TIMER_NET, TIMER_NET_LIVE};
 use crate::events::WM_APP_NET;
 use crate::i18n::tr;
 use crate::log;
-use crate::taskmgr::sys::net_octets_each_way;
+use crate::taskmgr::sys::NetMeter;
 
-/// The speed popup of a dock's network button: bytes each way at the last
-/// reading, and when.
+/// The speed popup measures from when the button was clicked.
 pub struct Speed {
     bar: usize,
-    last: (u64, u64),
-    at: Instant,
+    meter: NetMeter,
+}
+
+fn primed_meter() -> NetMeter {
+    let mut meter = NetMeter::default();
+    let _ = meter.rates(Instant::now());
+    meter
 }
 
 /// The connection Windows uses for the internet, as the button shows it.
@@ -66,11 +67,6 @@ pub fn watch(hwnd: isize) {
     });
 }
 
-/// Bytes per second from two readings of a counter `secs` apart.
-pub fn per_second(before: u64, now: u64, secs: f64) -> f64 {
-    if secs <= 0.0 || now < before { 0.0 } else { (now - before) as f64 / secs }
-}
-
 /// A speed in bits, cut short for the dock: "850K", "12.4M", "200M".
 pub fn short_rate(bytes_per_sec: f64) -> String {
     let kbps = bytes_per_sec * 8.0 / 1000.0;
@@ -82,17 +78,23 @@ pub fn short_rate(bytes_per_sec: f64) -> String {
     if n < 100.0 { format!("{n:.1}{unit}") } else { format!("{n:.0}{unit}") }
 }
 
+/// An unavailable reading still occupies its slot on the dock.
+#[derive(Clone, Copy)]
+pub enum Rates {
+    Unavailable,
+    Measured(f64, f64),
+}
+
 /// The dock's two lines: down, then up.
-pub fn speed_lines((down, up): (f64, f64)) -> (String, String) {
+pub fn speed_lines(rates: Rates) -> (String, String) {
+    let Rates::Measured(down, up) = rates else { return ("\u{2193} —".into(), "\u{2191} —".into()) };
     (format!("\u{2193} {}", short_rate(down)), format!("\u{2191} {}", short_rate(up)))
 }
 
-/// The speed that always shows on the dock: the counters at the last
-/// reading, when, and the speed then.
+/// The speed that always shows on the dock.
 pub struct Live {
-    last: (u64, u64),
-    at: Instant,
-    pub rates: (f64, f64),
+    meter: NetMeter,
+    pub rates: Rates,
 }
 
 /// A speed in bits, as Windows shows network speeds: "12.4 Mbps".
@@ -130,7 +132,7 @@ impl Host {
             }
         }
         match (want, self.live.is_some()) {
-            (true, false) => self.live = Some(Live { last: net_octets_each_way(), at: Instant::now(), rates: (0.0, 0.0) }),
+            (true, false) => self.live = Some(Live { meter: primed_meter(), rates: Rates::Unavailable }),
             (false, true) => self.live = None,
             _ => {}
         }
@@ -139,10 +141,10 @@ impl Host {
     /// Each second while the speed always shows: redraws when its text changes.
     pub(super) fn on_live_timer(&mut self) {
         let Some(l) = &mut self.live else { return };
-        let now = net_octets_each_way();
-        let secs = l.at.elapsed().as_secs_f64();
-        let rates = (per_second(l.last.0, now.0, secs), per_second(l.last.1, now.1, secs));
-        (l.last, l.at) = (now, Instant::now());
+        let rates = match l.meter.rates(Instant::now()) {
+            Some((down, up)) => Rates::Measured(down, up),
+            None => Rates::Unavailable,
+        };
         let changed = speed_lines(rates) != speed_lines(l.rates);
         l.rates = rates;
         if changed {
@@ -161,7 +163,7 @@ impl Host {
             return self.stop_speed();
         }
         self.net = link();
-        self.speed = Some(Speed { bar: i, last: net_octets_each_way(), at: Instant::now() });
+        self.speed = Some(Speed { bar: i, meter: primed_meter() });
         unsafe {
             SetTimer(Some(self.bars[i].hwnd), TIMER_NET, NET_MS, None);
         }
@@ -176,11 +178,8 @@ impl Host {
         if self.hover.is_none_or(|(h, part)| Some(h) != key || part != BarHit::Net) {
             return self.stop_speed();
         }
-        let now = net_octets_each_way();
-        let secs = sp.at.elapsed().as_secs_f64();
-        let rates = (per_second(sp.last.0, now.0, secs), per_second(sp.last.1, now.1, secs));
-        (sp.last, sp.at) = (now, Instant::now());
-        self.show_speed(Some(rates));
+        let rates = sp.meter.rates(Instant::now());
+        self.show_speed(rates);
     }
 
     pub(super) fn stop_speed(&mut self) {
@@ -196,7 +195,7 @@ impl Host {
 
     fn show_speed(&mut self, rates: Option<(f64, f64)>) {
         let Some(i) = self.speed.as_ref().map(|s| s.bar) else { return };
-        let text = self.speed_tip(Some(rates.unwrap_or_default()));
+        let text = self.speed_tip(rates);
         let Some(anchor) = self.bars[i].part_on_screen(BarHit::Net) else { return };
         let mon = self.bars[i].monitor.clone();
         self.tip.update(&self.dev, &self.text, &self.theme, &text, anchor, &mon, self.side);
@@ -235,14 +234,12 @@ mod tests {
         assert_eq!(short_rate(1_550_000.0), "12.4M");
         assert_eq!(short_rate(25_000_000.0), "200M");
         assert_eq!(short_rate(250_000_000.0), "2.0G");
-        assert_eq!(speed_lines((1_550_000.0, 1_250.0)), ("\u{2193} 12.4M".to_string(), "\u{2191} 10K".to_string()));
+        assert_eq!(speed_lines(Rates::Measured(1_550_000.0, 1_250.0)), ("\u{2193} 12.4M".to_string(), "\u{2191} 10K".to_string()));
     }
 
     #[test]
-    fn a_speed_is_what_moved_over_the_time_it_took() {
-        assert_eq!(per_second(1_000, 3_000, 2.0), 1_000.0);
-        // A counter that went back (an adapter reset) reads as nothing.
-        assert_eq!(per_second(5_000, 1_000, 1.0), 0.0);
-        assert_eq!(per_second(0, 100, 0.0), 0.0);
+    fn an_unavailable_speed_looks_different_from_an_idle_link() {
+        assert_eq!(speed_lines(Rates::Unavailable), ("\u{2193} —".into(), "\u{2191} —".into()));
+        assert_eq!(speed_lines(Rates::Measured(0.0, 0.0)), ("\u{2193} 0K".into(), "\u{2191} 0K".into()));
     }
 }

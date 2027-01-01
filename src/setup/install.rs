@@ -242,7 +242,7 @@ companions!(
     "extensions/ai-quota/sync.mjs", "extensions/ai-quota/worker.mjs",
     "extensions/ai-quota/popup.html", "extensions/ai-quota/popup.css",
     "docs/AI-QUOTA.vi.md", "docs/pictures/ai-quota.png",
-    "docs/pictures/ai-quota-details.png", "docs/pictures/ai-quota-web.png",
+    "docs/pictures/ai-quota-details.png",
     "docs/pictures/ai-quota-bars.png", "docs/pictures/ai-quota-night.png",
     "docs/pictures/ai-quota-both.png", "docs/pictures/ai-sync-browser.png",
     "docs/pictures/ai-sync-sources.png", "docs/pictures/ai-extension.png",

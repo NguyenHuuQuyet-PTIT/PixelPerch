@@ -102,24 +102,26 @@ pub fn match_score(name: &str, typed: &str) -> Option<u8> {
 }
 
 /// Of every app, the `n` that match what was typed best (by name or
-/// program); equal matches, the bigger first.
-pub fn find_rows(rows: Vec<AppRow>, typed: &str, n: usize) -> Vec<AppRow> {
+/// program); equal matches follow the selected sort.
+pub fn find_rows(rows: Vec<AppRow>, typed: &str, by: SortBy, n: usize) -> Vec<AppRow> {
     let mut found: Vec<(u8, AppRow)> = rows
         .into_iter()
         .filter_map(|r| Some(([match_score(&r.display, typed), match_score(&r.key, typed)].into_iter().flatten().min()?, r)))
         .collect();
-    found.sort_by(|(a, x), (b, y)| a.cmp(b).then(y.mem.cmp(&x.mem)).then_with(|| x.key.cmp(&y.key)));
+    found.sort_by(|(a, x), (b, y)| a.cmp(b).then_with(|| compare(x, y, by)));
     found.into_iter().map(|(_, r)| r).take(n).collect()
 }
 
+fn compare(a: &AppRow, b: &AppRow, sort: SortBy) -> std::cmp::Ordering {
+    let primary = match sort {
+        SortBy::Cpu => b.cpu.total_cmp(&a.cpu),
+        SortBy::Memory => std::cmp::Ordering::Equal,
+    };
+    primary.then(b.mem.cmp(&a.mem)).then_with(|| a.key.cmp(&b.key))
+}
+
 pub fn top_n(mut rows: Vec<AppRow>, sort: SortBy, n: usize) -> Vec<AppRow> {
-    rows.sort_by(|a, b| {
-        let primary = match sort {
-            SortBy::Cpu => b.cpu.total_cmp(&a.cpu),
-            SortBy::Memory => std::cmp::Ordering::Equal,
-        };
-        primary.then(b.mem.cmp(&a.mem)).then_with(|| a.key.cmp(&b.key))
-    });
+    rows.sort_by(|a, b| compare(a, b, sort));
     rows.truncate(n);
     rows
 }
@@ -150,43 +152,45 @@ fn engine_type(instance: &str) -> Option<&str> {
     instance.rsplit_once("_engtype_").map(|(_, t)| t).filter(|t| !t.trim().is_empty())
 }
 
-/// Sum processes sharing an engine, then take the busiest engine.
-/// An idle engine gives zero. No usable counters gives None.
-pub fn gpu_percent(instances: &[(String, f64)]) -> Option<f32> {
-    engines_percent(instances, |_| true)
+pub type AdapterId = (u32, u32);
+
+#[derive(Default)]
+pub struct EngineLoad {
+    pub gpu: Option<f32>,
+    pub npu: Option<f32>,
+    pub active_gpu: Option<AdapterId>,
 }
 
-/// `gpu_percent` over only the instances whose adapter's low LUID part
-/// `keep` accepts (None: the name names no adapter). An NPU's engines say
-/// `engtype_Compute`, like a GPU's compute engines — only the LUID tells
-/// them apart.
-pub fn engines_percent(instances: &[(String, f64)], keep: impl Fn(Option<u32>) -> bool) -> Option<f32> {
+/// Sum each engine once, then keep the busiest one of each kind. Both GPU
+/// and NPU counters can say Compute, so compare both halves of the LUID.
+pub fn engine_load(instances: &[(String, f64)], npus: &[AdapterId]) -> EngineLoad {
     let mut engines = HashMap::new();
     for (name, v) in instances {
         if !v.is_finite() || *v < 0.0 {
             continue;
         }
         if let Some(t) = engine_type(name) {
-            if !keep(adapter(name).map(|(_, low)| low)) {
-                continue;
-            }
             let engine = name.split_once("_phys_").map(|(_, tail)| tail);
             *engines.entry((adapter(name), engine.unwrap_or(t))).or_insert(0.0) += v;
         }
     }
-    let busiest = engines.values().copied().reduce(f64::max)?;
-    Some(busiest.min(100.0) as f32)
+    let mut load = EngineLoad::default();
+    for ((id, _), value) in engines {
+        let pct = value.min(100.0) as f32;
+        if id.is_some_and(|luid| npus.contains(&luid)) {
+            load.npu = Some(pct.max(load.npu.unwrap_or_default()));
+        } else if load.gpu.is_none_or(|current| pct > current) {
+            load.gpu = Some(pct);
+            load.active_gpu = id.filter(|_| pct > 0.0);
+        } else if load.gpu == Some(pct) && load.active_gpu != id {
+            // A tie across cards has no unique temperature.
+            load.active_gpu = None;
+        }
+    }
+    load
 }
 
-/// Whether any engine on the adapter with this LUID low part is doing work.
-pub fn luid_busy(instances: &[(String, f64)], luid_low: u32) -> bool {
-    instances.iter().any(|(name, v)| {
-        v.is_finite() && *v > 0.0 && engine_type(name).is_some()
-            && adapter(name).is_some_and(|(_, low)| low == luid_low)
-    })
-}
-
-fn adapter(name: &str) -> Option<(u32, u32)> {
+fn adapter(name: &str) -> Option<AdapterId> {
     let hex = |s: &str| {
         let digits = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X"))?;
         u32::from_str_radix(digits, 16).ok()
@@ -253,7 +257,7 @@ mod tests {
     fn a_search_looks_through_every_app_best_match_first() {
         let named = |key: &str, display: &str, mem: u64| AppRow { display: display.into(), ..row(key, 0.0, mem) };
         let rows = vec![named("code.exe", "Visual Studio Code", 900), named("codec.exe", "Codec host", 10), named("x.exe", "Other", 5)];
-        let found: Vec<String> = find_rows(rows, "code", 5).into_iter().map(|r| r.key).collect();
+        let found: Vec<String> = find_rows(rows, "code", SortBy::Memory, 5).into_iter().map(|r| r.key).collect();
         // Both start with it: the bigger first; the third doesn't match.
         assert_eq!(found, ["code.exe", "codec.exe"]);
     }
@@ -272,10 +276,21 @@ mod tests {
     }
 
     #[test]
+    fn the_sort_button_also_orders_equally_good_search_results() {
+        let rows = vec![row("app1", 1.0, 55), row("app2", 8.0, 3), row("zapp", 99.0, 100)];
+        assert_eq!(find_rows(rows.clone(), "app", SortBy::Cpu, 1)[0].key, "app2");
+        assert_eq!(find_rows(rows, "app", SortBy::Memory, 1)[0].key, "app1");
+    }
+
+    #[test]
     fn top_n_sorts_by_memory_with_ties_by_name() {
         let rows = vec![row("b", 1.0, 10), row("a", 2.0, 10), row("c", 0.0, 99)];
         let top: Vec<_> = top_n(rows, SortBy::Memory, 2).into_iter().map(|r| r.key).collect();
         assert_eq!(top, ["c", "a"]);
+    }
+
+    fn gpu_percent(inst: &[(String, f64)]) -> Option<f32> {
+        engine_load(inst, &[]).gpu
     }
 
     #[test]
@@ -305,13 +320,17 @@ mod tests {
     }
 
     #[test]
-    fn luid_busy_reads_engine_instances_for_that_adapter() {
+    fn only_the_busiest_gpu_can_supply_the_temperature() {
         let inst = [
             ("pid_1_luid_0x00000000_0x0000D5A1_phys_0_eng_0_engtype_3D".to_string(), 0.0),
             ("pid_2_luid_0x00000000_0x00011ABC_phys_0_eng_0_engtype_3D".to_string(), 4.0),
         ];
-        assert!(!luid_busy(&inst, 0xD5A1));
-        assert!(luid_busy(&inst, 0x11ABC));
+        assert_eq!(engine_load(&inst, &[]).active_gpu, Some((0, 0x11ABC)));
+        let mut both = inst;
+        both[0].1 = 15.0;
+        assert_eq!(engine_load(&both, &[]).active_gpu, Some((0, 0xD5A1)));
+        both[0].1 = 4.0;
+        assert_eq!(engine_load(&both, &[]).active_gpu, None);
     }
 
     #[test]
@@ -332,18 +351,18 @@ mod tests {
     #[test]
     fn the_high_half_of_an_adapter_id_is_not_its_low_half() {
         let inst = [("pid_1_luid_0x000000AB_0x00000012_phys_0_eng_0_engtype_3D".into(), 5.0)];
-        assert!(!luid_busy(&inst, 0xab));
-        assert!(luid_busy(&inst, 0x12));
-        assert!(luid_busy(&[("pid_1_luid_0x0_0Xab_phys_0_eng_0_engtype_3D".into(), 1.0)], 0xab));
+        assert_eq!(engine_load(&inst, &[(0, 0x12)]).active_gpu, Some((0xab, 0x12)));
+        assert_eq!(engine_load(&inst, &[(0xab, 0x12)]).npu, Some(5.0));
+        assert_eq!(adapter("pid_1_luid_0x0_0Xab_phys_0_eng_0_engtype_3D"), Some((0, 0xab)));
     }
 
     #[test]
     fn only_a_live_engine_can_mark_an_adapter_busy() {
         let name = "pid_2_luid_0x0_0x1_phys_0_eng_0_engtype_3D";
         for value in [0.0, -1.0, f64::NAN, f64::INFINITY] {
-            assert!(!luid_busy(&[(name.into(), value)], 1));
+            assert_eq!(engine_load(&[(name.into(), value)], &[]).active_gpu, None);
         }
-        assert!(!luid_busy(&[("pid_2_luid_0x0_0x1_phys_0".into(), 12.0)], 1));
+        assert_eq!(engine_load(&[("pid_2_luid_0x0_0x1_phys_0".into(), 12.0)], &[]).active_gpu, None);
     }
 
     #[test]
@@ -372,16 +391,17 @@ mod tests {
             ("pid_1_luid_0x0_0x1_phys_0_eng_0_engtype_3D".to_string(), 40.0),
             ("pid_2_luid_0x0_0x9_phys_0_eng_0_engtype_Compute".to_string(), 70.0),
         ];
-        let on_npu = |low: Option<u32>| low == Some(0x9);
-        let not_npu = |low: Option<u32>| low != Some(0x9);
-        assert_eq!(engines_percent(&inst, on_npu), Some(70.0));
-        assert_eq!(engines_percent(&inst, not_npu), Some(40.0));
+        let load = engine_load(&inst, &[(0, 9)]);
+        assert_eq!(load.npu, Some(70.0));
+        assert_eq!(load.gpu, Some(40.0));
+        assert_eq!(load.active_gpu, Some((0, 1)));
         // No adapter of that kind: no figure at all, and the GPU figure is untouched.
-        assert_eq!(engines_percent(&inst, |low| low == Some(0x55)), None);
-        assert_eq!(engines_percent(&inst, |_| true), gpu_percent(&inst));
+        assert_eq!(engine_load(&inst, &[(0, 0x55)]).npu, None);
+        assert_eq!(engine_load(&inst, &[(0, 0x55)]).gpu, gpu_percent(&inst));
         // A name that names no adapter is never an NPU engine, but stays in the GPU figure.
-        assert_eq!(engines_percent(&[("x_engtype_3D".into(), 30.0)], on_npu), None);
-        assert_eq!(engines_percent(&[("x_engtype_3D".into(), 30.0)], not_npu), Some(30.0));
+        let unknown = engine_load(&[("x_engtype_3D".into(), 30.0)], &[(0, 9)]);
+        assert_eq!(unknown.npu, None);
+        assert_eq!(unknown.gpu, Some(30.0));
     }
 
     #[test]

@@ -31,6 +31,7 @@ use super::hide::{self, Hiding, Place};
 use super::drop;
 use super::layout::{BUTTON_W, Contents, DOCK_PAD, DockParts, SPEED_LEN_V, TRAY_W, layout_dock, stretch};
 use super::lens::{GROWTH, Lens};
+use super::net::Rates;
 use crate::config::{BarShape, Rgba, StartLogo, StatusItem, TaskbarCfg, Theme, VerticalAlign, resolved_status_order};
 use crate::controls::panel::{battery_color, battery_glyph};
 use crate::layout::{RectF, RectI};
@@ -218,7 +219,7 @@ pub struct BarScene {
     /// `None` when its button is off.
     pub net: Option<Net>,
     /// The speed each way (bytes a second), when it always shows.
-    pub net_rates: Option<(f64, f64)>,
+    pub net_rates: Option<Rates>,
     /// `None` without a speaker, or when its button is off.
     pub sound: Option<Sound>,
     /// The quick settings button, in the battery's place on a PC.
@@ -704,7 +705,7 @@ impl Bar {
     /// Only the speed changed: paints it again without laying the dock out
     /// or touching the hover highlight. The speed's width is fixed, so
     /// nothing moves; a full draw each second made the button flicker.
-    pub fn set_net_rates(&mut self, dev: &RenderDevice, text: &TextCache, theme: &Theme, rates: (f64, f64)) {
+    pub fn set_net_rates(&mut self, dev: &RenderDevice, text: &TextCache, theme: &Theme, rates: Rates) {
         let Some(scene) = &mut self.scene else { return };
         if scene.net_rates.is_none() { return; }
         scene.net_rates = Some(rates);
@@ -1238,7 +1239,7 @@ fn language(p: &mut Painter, cell: RectF, theme: &Theme, l: &super::lang::LangLa
 
 /// The network's speed down and up, beside its icon (under it down a side),
 /// or alone when the icon is off.
-fn net_speed(p: &mut Painter, cell: RectF, icon: Option<(char, Rgba)>, rates: (f64, f64), theme: &Theme, vertical: bool, zoom: f32) {
+fn net_speed(p: &mut Painter, cell: RectF, icon: Option<(char, Rgba)>, rates: Rates, theme: &Theme, vertical: bool, zoom: f32) {
     let (down, up) = super::net::speed_lines(rates);
     let size = SPEED_TEXT * zoom;
     let (spot, rest, align) = if vertical {
@@ -1424,7 +1425,7 @@ mod tests {
             accent: Theme::default().accent, hover: None, search: true, start: true, start_logo: StartLogo::Accent,
             mic: Some(Mic { muted: false, in_use: false }),
             lang: Some(super::super::lang::LangLabel { lang: "ZHO".into(), region: "CN".into() }),
-            battery: Some((80, true)), net: Some(Net::Wired), net_rates: Some((1.0, 2.0)),
+            battery: Some((80, true)), net: Some(Net::Wired), net_rates: Some(Rates::Measured(1.0, 2.0)),
             sound: Some(Sound::of(0.5, false)), quick: true, tray: vec![None], chevron: Some(false),
             desktop: true, desktop_line: true, highlight: true,
             tasks: vec![TaskCell { icon: None, large: None, running: true, active: false, flashing: false, badge: None }],
@@ -1676,7 +1677,7 @@ mod tests {
                 start: true,
                 battery: Some(if compare.is_some() { (100, true) } else { (84, false) }),
                 net: Some(Net::Wifi(Some(3))),
-                net_rates: Some((250.0, 125.0)),
+                net_rates: Some(Rates::Measured(250.0, 125.0)),
                 sound: Some(Sound::of(0.5, false)),
                 quick: false,
                 tasks,

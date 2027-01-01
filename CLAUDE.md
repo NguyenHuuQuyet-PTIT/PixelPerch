@@ -128,6 +128,12 @@ that read a lot wait a moment after opening (`OPEN_FIRST` in `wallpaper/mod.rs`,
 temperature comes from Windows (`gpu_temperature` in `taskmgr/sys.rs`):
 NVIDIA's library leaves 20 MB behind when it is unloaded.
 
+**Task Manager.** Sampling follows a one-second deadline independent of
+typing and sorting. Only timed samples for the current panel opening advance
+the charts. Missing counters leave gaps. Compare full adapter LUIDs when
+separating GPU and NPU engines. The dock and island each keep their own
+per-interface network baselines, so a new interface needs two readings.
+
 Less memory and less CPU come first here. What was found to cost a lot
 (28 December 2026: Start had grown the app to 300 MB):
 

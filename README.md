@@ -15,7 +15,14 @@ Later dates include the day and month. A dash means the reading or reset
 time is unavailable. Only a reported zero is shown as **0%**. Pin either
 period, or open a service for its countdown and last update time.
 
-### Connect a browser in PixelPerch AI 1.11.0
+### Task Manager
+
+Search and sort while CPU, RAM, GPU, NPU, disk and network graphs continue
+to update once per second. Each visit starts a new graph. A dash means a
+reading is unavailable. Small working sets use KB or bytes. Network speed
+combines incoming and outgoing bytes on active physical interfaces.
+
+### Connect a browser in PixelPerch AI 1.11.1
 
 1. Choose **Web → a service → Connect and open guide**. This registers the
    local connection and opens the guide and extension folder. If already

@@ -4,6 +4,37 @@ What changed in each version of PixelPerch, newest first: the notes of each rele
 
 The setup and portable links in every entry download the [latest PixelPerch AI release](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest). Notes through 1.4.2 describe the [original PixelPerch project](https://github.com/Rover1218/PixelPerch).
 
+# 1.11.1 (2027-01-01)
+
+**PixelPerch AI 1.11.1** sửa lỗi biểu đồ hiệu năng bị đứng khi bạn tìm ứng dụng hoặc đổi cách sắp xếp. Dữ liệu được lấy mỗi giây trong lúc mở bảng.
+
+## Which file do I need?
+
+| Máy Windows | Bản cài đặt | Bản chạy trực tiếp |
+|---|---|---|
+| Intel hoặc AMD x64 | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) |
+| ARM64, gồm Snapdragon | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip) |
+
+- Windows 10 phiên bản 2004 trở lên hoặc Windows 11. Nếu dùng bản ZIP, giải nén toàn bộ vào thư mục mới rồi chạy `pixelperch.exe`.
+- Thoát bản gốc trước khi mở PixelPerch AI. Trình cài tạo thư mục và lối tắt riêng. Hai bản dùng chung cơ chế nhận thông báo của Windows. Nếu bản gốc đang giữ quyền này, bản AI sẽ giữ nguyên đăng ký của bản gốc.
+- Các tệp `update.json` và `update-arm64.json` dành cho trình cập nhật. Bản fork dùng khóa ký cập nhật riêng. Các tệp EXE chưa được ký Authenticode.
+
+## Quản lý tác vụ
+
+- Biểu đồ bắt đầu từ lần đo đầu tiên khi mở bảng. Đóng rồi mở lại sẽ bắt đầu lượt đo mới. Khi Windows chưa cung cấp dữ liệu, ô chỉ số hiện dấu gạch ngang và biểu đồ để trống đoạn đó.
+- Khi tìm kiếm, các kết quả khớp ngang nhau được xếp theo CPU hoặc bộ nhớ tùy lựa chọn của bạn. Các tiến trình có bộ nhớ riêng dưới 1 MB hiện theo KB hoặc byte.
+- Các ô hẹp tách nhãn và giá trị thành hai dòng. Bộ đo tách GPU và NPU theo đúng thiết bị, kiểm tra trạng thái bộ đếm và chỉ hiển thị nhiệt độ của GPU đang được đo.
+- PixelPerch theo dõi lưu lượng riêng từng card mạng để hạn chế tốc độ tăng vọt khi kết nối lại. Thanh tác vụ cũng dùng cách tính này.
+- Gói tải gọn hơn nhờ bỏ một ảnh chỉ dùng trên GitHub. Giữ nguyên 110 chủ đề, các thẻ App và Web cho GPT · Codex, Claude, Antigravity và Gemini Apps cùng tiện ích trình duyệt 1.7.1.
+
+## Nâng cấp từ 1.11.0
+
+Mở **Cài đặt → Dữ liệu và thông tin ứng dụng → Kiểm tra cập nhật**. Khi tải xong, chọn **Cài đặt và khởi động lại**. Nếu đã bật **Tìm bản cập nhật**, ứng dụng tự kiểm tra và tải bộ cài khi có bản mới. Nâng cấp tại chỗ giữ lại cấu hình hiện có.
+
+## English
+
+Task Manager keeps sampling while you search or sort. Graphs start with real readings and leave gaps when counters are unavailable. This patch also fixes network spikes after reconnecting, separates GPU and NPU readings by adapter, improves narrow layouts and shows small working sets in KB or bytes. Use **Settings → Data & about → Check for updates** to upgrade in place.
+
 # 1.11.0 (2026-12-31)
 
 **PixelPerch AI 1.11.0** giữ hai thẻ **App** và **Web** cho GPT · Codex, Claude, Antigravity và Gemini Apps. Cả hai thẻ tự cập nhật. Chọn thẻ để xem nguồn bạn quan tâm.

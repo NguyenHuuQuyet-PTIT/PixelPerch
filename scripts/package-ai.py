@@ -11,7 +11,7 @@ FOLDER = "PixelPerch-AI/"
 CONFIG = b'theme = "mist"\n\n[general]\nlanguage = "vi"\nupdates = false\nstart_with_windows = false\n'
 FILES = (
     "LICENSE", "PRIVACY.md", "res/brands/LICENSE.txt",
-    "docs/AI-QUOTA.vi.md", "docs/pictures/ai-quota.png", "docs/pictures/ai-quota-details.png", "docs/pictures/ai-quota-web.png",
+    "docs/AI-QUOTA.vi.md", "docs/pictures/ai-quota.png", "docs/pictures/ai-quota-details.png",
     "docs/pictures/ai-quota-bars.png", "docs/pictures/ai-quota-night.png", "docs/pictures/ai-themes.png",
     "docs/pictures/ai-quota-both.png", "docs/pictures/ai-sync-browser.png",
     "docs/pictures/ai-sync-sources.png", "docs/pictures/ai-extension.png",

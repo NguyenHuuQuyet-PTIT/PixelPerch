@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::ffi::c_void;
+use std::time::Instant;
 
 use windows::Wdk::System::SystemInformation::{NtQuerySystemInformation, SystemProcessInformation};
 use windows::Win32::Foundation::{
@@ -13,6 +14,7 @@ use windows::Win32::NetworkManagement::IpHelper::{FreeMibTable, GetIfTable2, MIB
 use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
 use windows::Win32::System::Performance::{
+    PDH_CSTATUS_NEW_DATA, PDH_CSTATUS_VALID_DATA,
     PDH_FMT_COUNTERVALUE, PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE, PDH_HCOUNTER, PDH_HQUERY, PDH_MORE_DATA,
     PdhAddEnglishCounterW, PdhCloseQuery, PdhCollectQueryData, PdhGetFormattedCounterArrayW,
     PdhGetFormattedCounterValue, PdhOpenQueryW,
@@ -121,13 +123,11 @@ pub fn system_times() -> Option<(u64, u64)> {
 }
 
 /// Machine CPU % between two `system_times` readings.
-pub fn system_cpu(prev: (u64, u64), cur: (u64, u64)) -> f32 {
-    let idle = cur.0.saturating_sub(prev.0) as f64;
-    let total = cur.1.saturating_sub(prev.1) as f64;
-    if total <= 0.0 {
-        return 0.0;
-    }
-    ((1.0 - idle / total) * 100.0).clamp(0.0, 100.0) as f32
+pub fn system_cpu(prev: (u64, u64), cur: (u64, u64)) -> Option<f32> {
+    let idle = cur.0.checked_sub(prev.0)?;
+    let total = cur.1.checked_sub(prev.1)?;
+    let busy = total.checked_sub(idle)?;
+    (total > 0).then(|| (busy as f64 * 100.0 / total as f64) as f32)
 }
 
 /// (used, total) physical memory in bytes.
@@ -139,23 +139,64 @@ pub fn memory() -> (u64, u64) {
     }
 }
 
-/// Total octets moved on hardware interfaces that are up.
-pub fn net_octets() -> u64 {
-    let (down, up) = net_octets_each_way();
-    down + up
+/// Bytes received and sent on each interface, keyed by its LUID.
+type NetCounters = HashMap<u64, (u64, u64)>;
+
+#[derive(Default)]
+pub(crate) struct NetMeter {
+    last: Option<(Instant, NetCounters)>,
+}
+
+impl NetMeter {
+    /// Total bytes per second for the island.
+    pub fn sample(&mut self, now: Instant) -> Option<u64> {
+        self.rates(now).map(|(down, up)| (down + up) as u64)
+    }
+
+    /// Separate download and upload speeds for the dock.
+    pub fn rates(&mut self, now: Instant) -> Option<(f64, f64)> {
+        self.update(now, net_counters())
+    }
+
+    fn update(&mut self, now: Instant, counters: Option<NetCounters>) -> Option<(f64, f64)> {
+        // A missed read breaks the baseline. Never interpret lifetime bytes
+        // after a reconnect as traffic from just the last second.
+        let before = std::mem::replace(&mut self.last, counters.map(|c| (now, c)));
+        let (at, previous) = before?;
+        let (_, current) = self.last.as_ref()?;
+        let secs = now.checked_duration_since(at)?.as_secs_f64();
+        if secs == 0.0 {
+            return None;
+        }
+        let (mut down, mut up) = (0.0, 0.0);
+        let mut measured = false;
+        for (id, &(rx, tx)) in current {
+            let Some(&(old_rx, old_tx)) = previous.get(id) else { continue };
+            // One counter can reset while the other keeps going.
+            if let Some(delta) = rx.checked_sub(old_rx) {
+                down += delta as f64;
+                measured = true;
+            }
+            if let Some(delta) = tx.checked_sub(old_tx) {
+                up += delta as f64;
+                measured = true;
+            }
+        }
+        measured.then_some((down / secs, up / secs))
+    }
 }
 
 /// Octets received and sent on hardware interfaces that are up. Filter-layer
 /// duplicates (QoS, WFP) and loopback are skipped so nothing counts twice.
-pub fn net_octets_each_way() -> (u64, u64) {
+fn net_counters() -> Option<NetCounters> {
     const HARDWARE: u8 = 1;
     const FILTER: u8 = 2;
     const LOOPBACK: u32 = 24;
     let mut table: *mut MIB_IF_TABLE2 = std::ptr::null_mut();
     if unsafe { GetIfTable2(&mut table) }.is_err() || table.is_null() {
-        return (0, 0);
+        return None;
     }
-    let total = unsafe {
+    let counters = unsafe {
         let t = &*table;
         std::slice::from_raw_parts(t.Table.as_ptr(), t.NumEntries as usize)
             .iter()
@@ -163,10 +204,11 @@ pub fn net_octets_each_way() -> (u64, u64) {
                 let f = r.InterfaceAndOperStatusFlags._bitfield;
                 r.Type != LOOPBACK && r.OperStatus == IfOperStatusUp && f & HARDWARE != 0 && f & FILTER == 0
             })
-            .fold((0, 0), |(down, up), r| (down + r.InOctets, up + r.OutOctets))
+            .map(|r| (r.InterfaceLuid.Value, (r.InOctets, r.OutOctets)))
+            .collect()
     };
     unsafe { FreeMibTable(table as *const c_void) };
-    total
+    Some(counters)
 }
 
 /// PDH query for GPU engines and total disk throughput.
@@ -174,6 +216,37 @@ pub struct Pdh {
     query: PDH_HQUERY,
     gpu: Option<PDH_HCOUNTER>,
     disk: Option<PDH_HCOUNTER>,
+}
+
+/// A successful query can still contain failed counters. Both readers ask for doubles.
+fn counter_value(v: &PDH_FMT_COUNTERVALUE) -> Option<f64> {
+    if !matches!(v.CStatus, PDH_CSTATUS_VALID_DATA | PDH_CSTATUS_NEW_DATA) {
+        return None;
+    }
+    let value = unsafe { v.Anonymous.doubleValue };
+    (value.is_finite() && value >= 0.0).then_some(value)
+}
+
+/// The set of engines can grow between calls. Only a fresh size probe is reliable.
+fn engine_buffer(
+    mut read: impl FnMut(&mut u32, &mut u32, Option<*mut PDH_FMT_COUNTERVALUE_ITEM_W>) -> u32,
+) -> Option<(Vec<u64>, usize)> {
+    for _ in 0..3 {
+        let (mut size, mut count) = (0, 0);
+        if read(&mut size, &mut count, None) != PDH_MORE_DATA || size == 0 || size > 16 * 1024 * 1024 {
+            return None;
+        }
+        // The array needs 8-byte alignment. Its names live in the same buffer.
+        let mut buf = vec![0u64; (size as usize).div_ceil(8)];
+        match read(&mut size, &mut count, Some(buf.as_mut_ptr().cast())) {
+            PDH_MORE_DATA => continue,
+            0 if count as usize <= size_of_val(&buf[..]) / size_of::<PDH_FMT_COUNTERVALUE_ITEM_W>() => {
+                return Some((buf, count as usize));
+            }
+            _ => return None,
+        }
+    }
+    None
 }
 
 impl Pdh {
@@ -191,39 +264,33 @@ impl Pdh {
         Some(Pdh { query, gpu, disk })
     }
 
-    pub fn collect(&self) {
-        unsafe { PdhCollectQueryData(self.query) };
+    pub fn collect(&self) -> bool {
+        unsafe { PdhCollectQueryData(self.query) == 0 }
     }
 
-    pub fn disk_bps(&self) -> u64 {
-        let Some(c) = self.disk else { return 0 };
+    pub fn disk_bps(&self) -> Option<u64> {
+        let c = self.disk?;
         let mut v = PDH_FMT_COUNTERVALUE::default();
         if unsafe { PdhGetFormattedCounterValue(c, PDH_FMT_DOUBLE, None, &mut v) } != 0 {
-            return 0;
+            return None;
         }
-        unsafe { v.Anonymous.doubleValue }.max(0.0) as u64
+        counter_value(&v).map(|bps| bps as u64)
     }
 
     /// (instance name, utilisation %) for every GPU engine instance.
     pub fn gpu_instances(&self) -> Vec<(String, f64)> {
         let Some(c) = self.gpu else { return Vec::new() };
-        let (mut size, mut count) = (0u32, 0u32);
-        let st = unsafe { PdhGetFormattedCounterArrayW(c, PDH_FMT_DOUBLE, &mut size, &mut count, None) };
-        if st != PDH_MORE_DATA || size == 0 {
-            return Vec::new();
-        }
-        // u64 storage keeps the item array 8-byte aligned.
-        let mut buf = vec![0u64; (size as usize).div_ceil(8)];
-        let items = buf.as_mut_ptr() as *mut PDH_FMT_COUNTERVALUE_ITEM_W;
-        if unsafe { PdhGetFormattedCounterArrayW(c, PDH_FMT_DOUBLE, &mut size, &mut count, Some(items)) } != 0 {
-            return Vec::new();
-        }
-        unsafe { std::slice::from_raw_parts(items, count as usize) }
-            .iter()
-            .filter(|i| i.FmtValue.CStatus == 0)
-            .map(|i| {
-                let name = unsafe { i.szName.to_string() }.unwrap_or_default();
-                (name, unsafe { i.FmtValue.Anonymous.doubleValue })
+        let Some((buf, count)) = engine_buffer(|size, count, items| unsafe {
+            PdhGetFormattedCounterArrayW(c, PDH_FMT_DOUBLE, size, count, items)
+        }) else { return Vec::new() };
+        let items = unsafe { std::slice::from_raw_parts(buf.as_ptr().cast::<PDH_FMT_COUNTERVALUE_ITEM_W>(), count) };
+        items.iter()
+            .filter_map(|i| {
+                let value = counter_value(&i.FmtValue)?;
+                if i.szName.is_null() {
+                    return None;
+                }
+                Some((unsafe { i.szName.to_string() }.ok()?, value))
             })
             .collect()
     }
@@ -245,10 +312,10 @@ pub fn nvidia_luid() -> Option<LUID> {
     })
 }
 
-/// The low LUID parts of every NPU adapter, through DXCore. MCDM devices
+/// The full LUID of every NPU adapter, through DXCore. MCDM devices
 /// never appear in DXGI, so the factory's hardware-type attribute is the
 /// only way to find them. Empty without an NPU.
-pub fn npu_luids() -> Vec<u32> {
+pub fn npu_luids() -> Vec<super::calc::AdapterId> {
     use windows::Win32::Graphics::DXCore::{DXCoreCreateAdapterFactory, IDXCoreAdapter, IDXCoreAdapterFactory, IDXCoreAdapterList, InstanceLuid};
     // dxcore_interface.h: the windows crate doesn't carry these constants.
     const NPU: windows::core::GUID = windows::core::GUID::from_values(0xd46140c4, 0xadd7, 0x451b, [0x9e, 0x56, 0x06, 0xfe, 0x8c, 0x3b, 0x58, 0xed]);
@@ -263,7 +330,7 @@ pub fn npu_luids() -> Vec<u32> {
                 }
                 let mut luid = windows::Win32::Foundation::LUID::default();
                 adapter.GetProperty(InstanceLuid, size_of_val(&luid), (&mut luid as *mut _) as *mut c_void).ok()?;
-                Some(luid.LowPart)
+                Some((luid.HighPart as u32, luid.LowPart))
             })
             .collect()
     }
@@ -380,22 +447,23 @@ fn first_string(text: &[u16]) -> Option<String> {
     (!s.is_empty()).then_some(s)
 }
 
-/// Path + description cache, keyed by the lowercase image name.
+/// Keep the description only while the process that supplied it is alive.
 #[derive(Default)]
 pub struct Names {
-    by_key: HashMap<String, (Option<String>, Option<String>)>,
+    descriptions: HashMap<ProcId, (Option<String>, Option<String>)>,
     admin: HashMap<ProcId, bool>,
 }
 
 impl Names {
     /// (exe path, FileDescription) for a group; tries each pid until one opens.
-    pub fn resolve(&mut self, key: &str, procs: &[ProcId]) -> (Option<String>, Option<String>) {
-        if let Some(v) = self.by_key.get(key) {
+    pub fn resolve(&mut self, procs: &[ProcId]) -> (Option<String>, Option<String>) {
+        if let Some(v) = procs.iter().find_map(|id| self.descriptions.get(id)) {
             return v.clone();
         }
-        let path = procs.iter().find_map(|p| exe_path(p.pid));
+        let Some(&first) = procs.first() else { return (None, None) };
+        let (owner, path) = procs.iter().find_map(|&p| exe_path(p.pid).map(|path| (p, Some(path)))).unwrap_or((first, None));
         let desc = path.as_deref().and_then(file_description);
-        self.by_key.insert(key.to_string(), (path.clone(), desc.clone()));
+        self.descriptions.insert(owner, (path.clone(), desc.clone()));
         (path, desc)
     }
 
@@ -403,15 +471,135 @@ impl Names {
         *self.admin.entry(id).or_insert_with(|| needs_admin(id.pid))
     }
 
-    /// Drop cached admin results for processes that are gone.
-    pub fn retain(&mut self, alive: &std::collections::HashSet<ProcId>) {
-        self.admin.retain(|id, _| alive.contains(id));
+    pub fn retain(&mut self, alive: &HashMap<ProcId, u64>) {
+        self.descriptions.retain(|id, _| alive.contains_key(id));
+        self.admin.retain(|id, _| alive.contains_key(id));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_cpu_delta_is_not_an_idle_pc() {
+        assert_eq!(system_cpu((0, 0), (100, 100)), Some(0.0));
+        assert_eq!(system_cpu((0, 0), (1, 4)), Some(75.0));
+        assert_eq!(system_cpu((0, 0), (0, 0)), None);
+        assert_eq!(system_cpu((4, 8), (3, 9)), None);
+        assert_eq!(system_cpu((4, 8), (7, 9)), None);
+    }
+
+    #[test]
+    fn a_reused_pid_does_not_inherit_icons_or_access_rights() {
+        let old = ProcId { pid: 10, create_time: 1 };
+        let new = ProcId { pid: 10, create_time: 2 };
+        let mut names = Names::default();
+        names.descriptions.insert(old, (None, Some("Old".into())));
+        names.admin.insert(old, true);
+        names.retain(&HashMap::from([(new, 0)]));
+        assert!(names.descriptions.is_empty() && names.admin.is_empty());
+    }
+
+    #[test]
+    fn both_new_and_unchanged_counters_are_read_but_missing_is_not_idle() {
+        use windows::Win32::System::Performance::PDH_CSTATUS_INVALID_DATA;
+        let read = |status, value| {
+            let mut v = PDH_FMT_COUNTERVALUE { CStatus: status, ..Default::default() };
+            v.Anonymous.doubleValue = value;
+            counter_value(&v)
+        };
+        assert_eq!(read(PDH_CSTATUS_VALID_DATA, 0.0), Some(0.0));
+        assert_eq!(read(PDH_CSTATUS_NEW_DATA, 73.25), Some(73.25));
+        assert_eq!(read(PDH_CSTATUS_INVALID_DATA, 0.0), None);
+        for bad in [-1.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(read(PDH_CSTATUS_NEW_DATA, bad), None);
+        }
+    }
+
+    #[test]
+    fn a_growing_engine_list_is_measured_again_before_retrying() {
+        let mut attempts = 0;
+        let (_, count) = engine_buffer(|size, count, items| {
+            if items.is_none() {
+                assert_eq!(*size, 0);
+                attempts += 1;
+                *size = attempts * 128;
+                return PDH_MORE_DATA;
+            }
+            if attempts == 1 {
+                *size = 0;
+                return PDH_MORE_DATA;
+            }
+            assert_eq!(*size, 256);
+            *count = 2;
+            0
+        }).unwrap();
+        assert_eq!((attempts, count), (2, 2));
+    }
+
+    #[test]
+    fn a_broken_counter_cannot_retry_forever_or_overrun_its_buffer() {
+        let mut calls = 0;
+        assert!(engine_buffer(|size, _, _| {
+            calls += 1;
+            *size = 128;
+            PDH_MORE_DATA
+        }).is_none());
+        assert_eq!(calls, 6);
+        assert!(engine_buffer(|size, count, items| {
+            *size = 128;
+            *count = u32::MAX;
+            if items.is_none() { PDH_MORE_DATA } else { 0 }
+        }).is_none());
+    }
+
+    #[test]
+    fn a_reconnected_adapter_starts_at_its_own_baseline() {
+        let mut meter = NetMeter::default();
+        let start = Instant::now();
+        let at = |s| start + std::time::Duration::from_secs(s);
+        let wifi = |rx, tx| Some(NetCounters::from([(1, (rx, tx))]));
+        assert_eq!(meter.update(at(0), wifi(500, 200)), None);
+        assert_eq!(meter.update(at(2), wifi(2_500, 210)), Some((1_000.0, 5.0)));
+        assert_eq!(meter.update(at(3), Some(NetCounters::new())), None);
+        assert_eq!(meter.update(at(4), wifi(9_000_000, 8_000_000)), None);
+        assert_eq!(meter.update(at(5), wifi(9_000_005, 8_000_002)), Some((5.0, 2.0)));
+        assert_eq!(meter.update(at(6), None), None);
+        assert_eq!(meter.update(at(7), wifi(12_000_000, 9_000_000)), None);
+        assert_eq!(meter.update(at(8), wifi(12_000_000, 9_000_000)), Some((0.0, 0.0)));
+    }
+
+    #[test]
+    fn changing_adapters_does_not_mask_other_traffic() {
+        let mut meter = NetMeter::default();
+        let mut t = Instant::now();
+        let mut tick = |pairs: &[(u64, (u64, u64))]| {
+            t += std::time::Duration::from_secs(1);
+            meter.update(t, Some(pairs.iter().copied().collect()))
+        };
+        assert_eq!(tick(&[(1, (80, 60))]), None);
+        assert_eq!(tick(&[(2, (8_000, 9_000)), (1, (90, 80))]), Some((10.0, 20.0)));
+        assert_eq!(tick(&[(1, (95, 85)), (2, (8_001, 9_002))]), Some((6.0, 7.0)));
+        assert_eq!(tick(&[(1, (100, 90))]), Some((5.0, 5.0)));
+        assert_eq!(tick(&[(3, (8_001, 9_002))]), None);
+    }
+
+    #[test]
+    fn counter_resets_are_handled_each_way_and_zero_time_is_not_a_speed() {
+        let mut meter = NetMeter::default();
+        let t = Instant::now();
+        let mut tick = |s, rx, tx| {
+            meter.update(t + std::time::Duration::from_secs(s), Some(NetCounters::from([(1, (rx, tx))])))
+        };
+        assert_eq!(tick(0, 50, 50), None);
+        assert_eq!(tick(0, 70, 70), None);
+        assert_eq!(tick(1, 0, 77), Some((0.0, 7.0)));
+        assert_eq!(tick(2, 9, 0), Some((9.0, 0.0)));
+        assert_eq!(tick(3, 50, 50), Some((41.0, 50.0)));
+        assert_eq!(tick(4, 0, 0), None);
+        assert_eq!(tick(5, 6, 3), Some((6.0, 3.0)));
+    }
 
     /// What opening each source again and again leaves behind:
     /// cargo test live_memory_of_the_sources -- --ignored --nocapture
@@ -433,7 +621,7 @@ mod tests {
         many("processes", || drop(ProcReader::default().read()));
         many("graphics card", || { let _ = nvidia_luid(); });
         many("npu", || { let _ = npu_luids(); });
-        many("network", || { let _ = net_octets(); });
+        many("network", || { let _ = net_counters(); });
         many("counters opened", || { let _ = Pdh::open(); });
         many("counters read", || {
             if let Some(p) = Pdh::open() {
