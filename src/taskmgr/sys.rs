@@ -382,7 +382,7 @@ pub fn gpu_temperature(luid: LUID) -> Option<u32> {
         read
     };
     // Drivers that can't tell say 0.
-    (read && perf.temperature > 0).then_some((perf.temperature + 5) / 10)
+    (read && (10..=1350).contains(&perf.temperature)).then(|| (perf.temperature + 5) / 10)
 }
 
 /// Full Win32 path of a process's exe (None for protected processes).

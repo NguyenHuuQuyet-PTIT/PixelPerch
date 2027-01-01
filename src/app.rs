@@ -1040,7 +1040,7 @@ impl App {
                 log::debug(&format!("screenshot not kept: {e}"));
                 self.note(tools::panel::GLYPH_TROUBLE, tr("No screenshot"), tr("It couldn't be saved"));
             }
-            News::Shots(_) | News::Progress { .. } | News::Converted { .. } => {}
+            News::Shots(..) | News::Progress { .. } | News::Converted { .. } => {}
         }
     }
 
@@ -1623,8 +1623,7 @@ impl App {
         if self.size != SizeClass::Expanded {
             self.hover.set_pointer(None);
         }
-        let card = (self.size == SizeClass::Expanded && self.panels[self.active].id() == PanelId::Ai)
-            .then(|| self.hover.card()).flatten();
+        let card = crate::motion::enabled().then(|| self.hover.card()).flatten();
         if crate::motion::target(card, self.hover.pointer()) && self.size == SizeClass::Expanded && !self.card_timer {
             // Coalesce pointer updates without postponing the next frame.
             self.card_timer = unsafe { SetTimer(Some(self.hwnd()), TIMER_CARD, 16, None) } != 0;
@@ -2108,9 +2107,15 @@ impl App {
             }
             AppEvent::QuotaAlert(title, detail) => self.usage_note('\u{E718}', &title, &detail),
             AppEvent::Temperatures(epoch, readings) => {
-                if let Some(detail) = self.thermal.accept(epoch,readings) {
-                    self.usage_note('\u{E9CA}',tr("Temperature alerts"),&detail);
+                if let Some(detail) = self.thermal.accept(epoch, readings) {
+                    let title = tr("Temperature alert");
+                    // The shell may suppress a banner in exclusive mode or DND.
+                    // Never force the island or steal focus from a game.
+                    if allows_island_action(self.paused, self.presence) || !self.tray.heat_alert(title, &detail) {
+                        self.usage_note('\u{E9CA}', title, &detail);
+                    }
                 }
+                crate::settings::window::temperatures_changed();
             }
             AppEvent::ShowRequested => self.set_paused(false),
             AppEvent::ConfigError(e) => {
@@ -2362,11 +2367,17 @@ impl App {
                 let _=KillTimer(Some(self.hwnd()),TIMER_THEME);
             }
             let enabled = self.cfg.current.general.temperature_alerts && !self.paused;
-            if self.thermal.enable(enabled) { self.thermal.sample(&self.tx); }
-            if enabled {
-                SetTimer(Some(self.hwnd()),TIMER_TEMP, if crate::motion::saving(){90_000}else{30_000},None);
-            } else {
-                let _=KillTimer(Some(self.hwnd()),TIMER_TEMP);
+            let g = &self.cfg.current.general;
+            let interval = if enabled { g.temperature_interval_s } else { 0 };
+            if self.thermal.configure(interval, g.temperature_limits()) {
+                if enabled {
+                    SetTimer(Some(self.hwnd()), TIMER_TEMP, interval * 1000, None);
+                    self.thermal.sample(&self.tx);
+                } else {
+                    let _ = KillTimer(Some(self.hwnd()), TIMER_TEMP);
+                    self.waiting.retain(|k| !matches!(k, PopupKind::Usage { glyph: '\u{E9CA}', .. }));
+                }
+                crate::settings::window::temperatures_changed();
             }
         }
     }
@@ -2885,6 +2896,7 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_TEMP => {
+                if self.thermal.awaiting_result() { crate::settings::window::temperatures_changed(); }
                 self.thermal.sample(&self.tx);
                 Some(LRESULT(0))
             }

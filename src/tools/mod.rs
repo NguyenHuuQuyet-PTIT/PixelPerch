@@ -23,7 +23,7 @@ pub enum News {
     /// Files to convert.
     Files(Vec<String>),
     /// The last screenshots, the newest first.
-    Shots(Vec<Thumb>),
+    Shots(std::sync::Arc<std::sync::atomic::AtomicBool>, Vec<Thumb>),
     /// A screenshot was taken (or why it couldn't be).
     Shot(Result<Saved, String>),
     /// How far job number `job` is (0..=1).

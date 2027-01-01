@@ -13,6 +13,7 @@ mod usage_text;
 
 use crate::events::{AppEvent, EventSender};
 pub use panel::{Choice, Dashboard};
+pub(crate) use panel::insights::{Archive as QuotaBackup, FILE as QUOTA_FILE};
 use process::{run, run_until};
 pub use registration::LinkState;
 use serde::{Deserialize, Serialize};

@@ -806,12 +806,9 @@ IME mode	輸入法模式
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	顯示中文、日文或韓文鍵盤目前輸入本國文字還是英文
 Which one?	是哪一個？
 Backup	備份
-Settings, notes, tasks and reminders in one file	設定、筆記、任務和提醒都在一個檔案裡
 Export	匯出
 Restore	還原
 Restore and restart	還原並重新啟動
-Saved. Anyone who has the file can read the notes in it.	已儲存。拿到這個檔案的人都能看到裡面的筆記。
-This replaces your settings, notes, tasks and reminders.	這會替換你的設定、筆記、任務和提醒。
 The backup couldn't be saved.	無法儲存備份。
 This is no PixelPerch backup, or it is damaged.	這不是 PixelPerch 備份，或者檔案已損壞。
 The backup couldn't be restored. Nothing was changed.	無法還原備份。沒有任何更改。
@@ -1020,7 +1017,6 @@ Assign to day	設為日間主題
 Assign to night	設為夜間主題
 Battery	電池
 Battery saver	省電模式
-CPU 90 °C, GPU 85 °C, battery 45 °C where available	支援測溫時，CPU 90 °C、GPU 85 °C、電池 45 °C
 Check plan	檢查方案
 Choose a colour or file in Windows	在 Windows 中選擇色彩或檔案
 Claude redirected to plans. Check Usage or try Refresh.	Claude 已重新導向方案頁面。請查看用量或嘗試重新整理。
@@ -1066,3 +1062,13 @@ Theme saved	已儲存主題
 Unpin	取消釘選
 Unpin all	全部取消釘選
 Wheel and touch scrolling always work	一律支援滾輪與觸控捲動
+Alert threshold	警示門檻
+Check interval	偵測間隔
+No reading	無讀值
+Only sensors reporting a temperature can trigger alerts	只有感測器提供溫度讀值時才會發出警示
+Outdated	讀值過期
+Saved. Anyone with this file can read your data.	已儲存。任何持有此檔案的人都可以讀取你的資料。
+Settings, notes, tasks, reminders and AI pins & history	設定、筆記、工作、提醒、AI 釘選項目與歷程記錄
+Temperature alert	溫度警示
+This replaces your saved data, including AI history if present.	這會取代已儲存的資料。若備份含 AI 歷程記錄，也會一併取代。
+Waiting	等待中

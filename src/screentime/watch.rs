@@ -6,19 +6,17 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::Power::{CallNtPowerInformation, ES_DISPLAY_REQUIRED, SystemExecutionState};
 use windows::Win32::System::SystemInformation::{GetTickCount, GetTickCount64};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use windows::Win32::UI::WindowsAndMessaging::{GA_ROOTOWNER, GetAncestor, GetForegroundWindow, GetWindowThreadProcessId};
 
-use super::{App, Icon, Log, News, RECENT, too_old};
+use super::{App, Log, News, RECENT, too_old};
 use crate::calendar::dates::Day;
 use crate::config::KeepTime;
 use crate::events::{AppEvent, EventSender};
-use crate::taskbar::icon_helper::icon_pixels_aside;
 use crate::taskbar::winwatch::{class_of, process_of};
 use crate::taskmgr::calc::display_fallback;
 use crate::taskmgr::sys::{ProcReader, exe_path, file_description};
@@ -39,10 +37,6 @@ const SETTLED_MS: u64 = 10 * 60_000;
 const DAY_MS: u64 = 24 * 60 * 60_000;
 /// The older days are tried again after so long when they can't be read.
 const AGAIN: Duration = Duration::from_secs(2);
-/// Icons read within so long come together: each time, the tab is drawn anew.
-const TOGETHER: Duration = Duration::from_millis(250);
-/// Read at this size and drawn smaller.
-const ICON_PX: i32 = 64;
 
 /// Days that are kept, with today (`[screentime] keep`).
 static KEEP: AtomicI64 = AtomicI64::new(KeepTime::TwoWeeks.days());
@@ -345,32 +339,6 @@ impl Counter {
         }
         leftover.extend(beside(&self.file));
         delete_leftover(&mut leftover, &mut s, &self.file);
-    }
-}
-
-/// Reads the icons of these apps (name, program) on a thread of its own: a
-/// program of long ago may be on a drive that takes seconds to say it's gone.
-pub fn read_icons(apps: Vec<(String, String)>, tx: EventSender) {
-    let spawned = std::thread::Builder::new().name("screen-time-icons".into()).spawn(move || {
-        unsafe {
-            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        }
-        let (mut icons, mut sent) = (Vec::new(), Instant::now());
-        for (name, exe) in apps {
-            if !icons.is_empty() && sent.elapsed() >= TOGETHER {
-                tx.send(AppEvent::ScreenTime(News::Icons(std::mem::take(&mut icons))));
-                sent = Instant::now();
-            }
-            if let Some((w, h, pixels)) = icon_pixels_aside(&exe, ICON_PX) {
-                icons.push(Icon { name, size: (w, h), pixels });
-            }
-        }
-        if !icons.is_empty() {
-            tx.send(AppEvent::ScreenTime(News::Icons(icons)));
-        }
-    });
-    if let Err(e) = spawned {
-        log::debug(&format!("screen-time-icons thread failed: {e}"));
     }
 }
 

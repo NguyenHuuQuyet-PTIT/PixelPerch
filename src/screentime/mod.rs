@@ -33,15 +33,6 @@ pub enum News {
     /// The older days, for whoever asked with this number. None: they are
     /// there, but can't be read just now.
     Older(u64, Option<Arc<Log>>),
-    Icons(Vec<Icon>),
-}
-
-/// An app's icon, premultiplied BGRA.
-#[derive(Debug)]
-pub struct Icon {
-    pub name: String,
-    pub size: (u32, u32),
-    pub pixels: Vec<u8>,
 }
 
 /// An app in front.

@@ -83,6 +83,9 @@ alert state, last values, reset times and up to 30 local days of observed
 usage peaks per provider, source and period. Records are pruned on use.
 They are not separated by account within a source. You can clear a source
 from its history view. Optional temperature readings are processed locally.
+When enabled, the monitor can read hardware driver values and existing
+local sensor publications (HWiNFO shared memory or WMI). It does not
+install a sensor driver or upload temperature samples.
 Exported .pptheme files contain design values without usage data.
 
 See the [connection and removal guide](docs/AI-QUOTA.vi.md).
@@ -121,8 +124,10 @@ In the copy from GitHub, copies from password managers are encrypted, and you
 can leave them out. Pictures and settings are ordinary files in both.
 
 A backup (**Settings, Data & about, Export**) is a file you save yourself, where
-you like. It holds your settings, notes, tasks and reminders and isn't encrypted,
-so that another PC can read it: anyone who has the file can too. After a restore,
+you like. It holds your settings file (including custom comments), notes, tasks,
+reminders, AI pins and up to 30 days of daily usage peaks. AI session data,
+browser permissions and reset times are excluded. The backup is unencrypted.
+Anyone who has the file can read its contents. After a restore,
 what you had before stays in the data folder, under `before-restore`, for the
 last five restores.
 

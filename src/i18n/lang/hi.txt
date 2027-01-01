@@ -806,12 +806,9 @@ IME mode	IME मोड
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	चीनी, जापानी या कोरियाई कीबोर्ड अपने अक्षर लिख रहा है या अंग्रेज़ी
 Which one?	इनमें से कौन-सा?
 Backup	बैकअप
-Settings, notes, tasks and reminders in one file	सेटिंग्स, नोट्स, कार्य और रिमाइंडर एक ही फ़ाइल में
 Export	निर्यात करें
 Restore	पुनर्स्थापित करें
 Restore and restart	पुनर्स्थापित करके पुनः प्रारंभ करें
-Saved. Anyone who has the file can read the notes in it.	सहेजा गया। जिसके पास यह फ़ाइल है, वह इसके नोट्स पढ़ सकता है।
-This replaces your settings, notes, tasks and reminders.	यह आपकी सेटिंग्स, नोट्स, कार्य और रिमाइंडर को बदल देगा।
 The backup couldn't be saved.	बैकअप सहेजा नहीं जा सका।
 This is no PixelPerch backup, or it is damaged.	यह PixelPerch का बैकअप नहीं है, या यह खराब है।
 The backup couldn't be restored. Nothing was changed.	बैकअप पुनर्स्थापित नहीं हो सका। कुछ भी नहीं बदला गया।
@@ -1020,7 +1017,6 @@ Assign to day	दिन के लिए चुनें
 Assign to night	रात के लिए चुनें
 Battery	बैटरी
 Battery saver	बैटरी बचतकर्ता
-CPU 90 °C, GPU 85 °C, battery 45 °C where available	सेंसर उपलब्ध होने पर CPU 90 °C, GPU 85 °C, बैटरी 45 °C
 Check plan	प्लान जाँचें
 Choose a colour or file in Windows	Windows में रंग या फ़ाइल चुनें
 Claude redirected to plans. Check Usage or try Refresh.	Claude ने प्लान का पेज खोला। इस्तेमाल देखें या रीफ़्रेश करें।
@@ -1066,3 +1062,13 @@ Theme saved	थीम सहेजी गई
 Unpin	अनपिन करें
 Unpin all	सभी अनपिन करें
 Wheel and touch scrolling always work	माउस व्हील और टच से हमेशा स्क्रॉल कर सकते हैं
+Alert threshold	चेतावनी की सीमा
+Check interval	जाँच का अंतराल
+No reading	रीडिंग उपलब्ध नहीं
+Only sensors reporting a temperature can trigger alerts	तापमान की रीडिंग मिलने पर ही चेतावनी दी जाएगी
+Outdated	पुरानी रीडिंग
+Saved. Anyone with this file can read your data.	सहेजा गया। फ़ाइल रखने वाला कोई भी व्यक्ति आपका डेटा पढ़ सकता है।
+Settings, notes, tasks, reminders and AI pins & history	सेटिंग, नोट, काम, रिमाइंडर, AI पिन और इतिहास
+Temperature alert	तापमान की चेतावनी
+This replaces your saved data, including AI history if present.	सहेजा गया डेटा बदलेगा। बैकअप में AI इतिहास होने पर वह भी बदलेगा।
+Waiting	प्रतीक्षा

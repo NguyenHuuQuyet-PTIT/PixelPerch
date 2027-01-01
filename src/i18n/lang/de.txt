@@ -806,12 +806,9 @@ IME mode	IME-Modus
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	Ob eine chinesische, japanische oder koreanische Tastatur ihre eigenen Zeichen oder Englisch schreibt
 Which one?	Welcher Ort?
 Backup	Sicherung
-Settings, notes, tasks and reminders in one file	Einstellungen, Notizen, Aufgaben und Erinnerungen in einer Datei
 Export	Exportieren
 Restore	Wiederherstellen
 Restore and restart	Wiederherstellen und neu starten
-Saved. Anyone who has the file can read the notes in it.	Gespeichert. Wer die Datei hat, kann die Notizen darin lesen.
-This replaces your settings, notes, tasks and reminders.	Das ersetzt deine Einstellungen, Notizen, Aufgaben und Erinnerungen.
 The backup couldn't be saved.	Die Sicherung konnte nicht gespeichert werden.
 This is no PixelPerch backup, or it is damaged.	Das ist keine PixelPerch-Sicherung, oder sie ist beschädigt.
 The backup couldn't be restored. Nothing was changed.	Die Sicherung konnte nicht wiederhergestellt werden. Nichts wurde geändert.
@@ -1020,7 +1017,6 @@ Assign to day	Für den Tag
 Assign to night	Für die Nacht
 Battery	Akku
 Battery saver	Energiesparmodus
-CPU 90 °C, GPU 85 °C, battery 45 °C where available	CPU 90 °C, GPU 85 °C, Akku 45 °C, falls messbar
 Check plan	Abo prüfen
 Choose a colour or file in Windows	Wähle eine Farbe oder Datei in Windows
 Claude redirected to plans. Check Usage or try Refresh.	Claude zeigt die Abos an. Prüfe die Nutzung oder aktualisiere die Anzeige.
@@ -1066,3 +1062,13 @@ Theme saved	Design gespeichert
 Unpin	Loslösen
 Unpin all	Alle loslösen
 Wheel and touch scrolling always work	Scrollen mit Mausrad und Finger bleibt möglich
+Alert threshold	Warngrenze
+Check interval	Messintervall
+No reading	Kein Messwert
+Only sensors reporting a temperature can trigger alerts	Warnung nur bei verfügbaren Messwerten
+Outdated	Veraltet
+Saved. Anyone with this file can read your data.	Gespeichert. Jeder mit dieser Datei kann Ihre Daten lesen.
+Settings, notes, tasks, reminders and AI pins & history	Einstellungen, Notizen, Aufgaben, Erinnerungen, KI-Pins und KI-Verlauf
+Temperature alert	Temperaturwarnung
+This replaces your saved data, including AI history if present.	Ersetzt die Daten und den KI-Verlauf, sofern enthalten.
+Waiting	Warten

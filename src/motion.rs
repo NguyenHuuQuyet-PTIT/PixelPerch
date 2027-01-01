@@ -19,10 +19,17 @@ thread_local! {
 }
 
 pub fn target(r: Option<RectF>, pointer: Option<(f32,f32)>) -> bool {
-    let moved = POINTER.replace(pointer) != pointer;
+    let old = POINTER.replace(pointer);
     let before = CARD.get().and_then(|(_,r,_)| r);
     let after = r.filter(|_| enabled());
-    if before == after { return moved && after.is_some(); }
+    if before == after {
+        // A glint only follows x and which edge is nearer. No reason to
+        // redraw the whole tab for motion along the same vertical line.
+        return after.is_some_and(|slot| {
+            let edge = |(x, y): (f32, f32)| (x, y <= slot.y + slot.h * 0.5);
+            old.map(edge) != pointer.map(edge)
+        });
+    }
     CARD.set(Some((before, after, Instant::now())));
     true
 }
@@ -32,10 +39,11 @@ pub fn animating() -> bool {
 pub fn pointer() -> Option<(f32,f32)> { POINTER.get() }
 pub fn lift(area: RectF) -> f32 {
     let Some((before, after, start))=CARD.get() else {return 0.0};
-    if !enabled() { return 0.0 }
+    // A different panel or a scrolled tile may cover the old card's centre.
+    // Only the exact slot owns the transition.
+    if (after != Some(area) && before != Some(area)) || !enabled() { return 0.0 }
     let progress = 1.0 - (1.0 - start.elapsed().as_secs_f32() / 0.16).max(0.0).powi(3);
-    let matches = |r: RectF| area.contains(r.x+r.w*0.5, r.y+r.h*0.5);
-    if after.is_some_and(matches) {progress} else if before.is_some_and(matches) {1.0-progress} else {0.0}
+    if after == Some(area) { progress } else { 1.0 - progress }
 }
 pub fn enabled() -> bool { MODE.load(Relaxed) > 0 }
 pub fn advanced() -> bool { MODE.load(Relaxed) == 2 }
@@ -81,8 +89,46 @@ mod tests {
         assert!(target(card, Some((38., 20.))));
         assert_eq!(CARD.get().unwrap().2, start);
         assert!(!target(card, Some((38., 20.))));
+        assert!(!target(card, Some((38., 15.))));
+        assert!(target(card, Some((38., 25.))));
         assert!(target(None, None));
         assert!(!target(None, Some((2., 2.))));
+    }
+
+    #[test]
+    fn lifted_tile_keeps_hit_box_and_stops_requesting_frames() {
+        use crate::config::Rgba;
+        use crate::ui::{hover, painter::shot};
+        let dev = shot::device();
+        let tile = RectF { x: 8., y: 8., w: 100., h: 44. };
+        let render = |view| {
+            let mut hover = hover::Hover::default();
+            let pixels = shot::drawn(&dev, (125, 70), 1., (0, 0), Rgba(0, 0, 0, 255), |p| {
+                p.keep_shapes();
+                hover::raised(p, tile, 8., view, |p| p.round_rect(tile, 8., Rgba(82, 82, 82, 255)));
+                hover.set_shapes(p.take_shapes());
+            });
+            hover.set_pointer(Some((46., 51.9)));
+            (pixels, hover.card())
+        };
+        CARD.set(None);
+        let plain = render(tile);
+        assert_eq!(plain.1, Some(tile));
+        assert!(target(Some(tile), Some((40., 10.))));
+        CARD.set(Some((None, Some(tile), Instant::now() - std::time::Duration::from_secs(1))));
+        assert!(!animating());
+        assert_eq!(lift(RectF { x: tile.x + 1., ..tile }), 0.);
+        let active = render(tile);
+        assert_eq!(active.1, Some(tile));
+        assert_ne!(active.0, plain.0);
+        assert!(!target(Some(tile), Some((40., 10.))));
+        assert!(target(Some(tile), Some((80., 10.))));
+        assert_ne!(render(tile).0, active.0);
+        let partial = render(tile.inset(2.));
+        assert_eq!(partial.0, plain.0);
+        assert_eq!(partial.1, None);
+        CARD.set(None);
+        POINTER.set(None);
     }
 
     #[test]

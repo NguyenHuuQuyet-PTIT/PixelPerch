@@ -38,7 +38,7 @@ use crate::layout::RectF;
 use crate::render::sheet::Picture;
 use crate::ui::blends::Blends;
 use crate::ui::glide::on_pixel;
-use crate::ui::hover::Shape;
+use crate::ui::hover::{Kind, Shape};
 
 /// Drawings are this many units wide and high.
 const SVG_SIDE: f32 = 24.0;
@@ -261,7 +261,12 @@ impl Painter<'_> {
     /// Says where the light under the pointer goes for something that is not
     /// drawn as a filled shape of its own. Draws nothing.
     pub fn light_as(&mut self, rect: RectF, radius: f32) {
-        self.note(Shape { rect, radius, meant: true });
+        self.note(Shape { rect, radius, kind: Kind::Light });
+    }
+
+    /// Register the original slot, even while its contents are moving.
+    pub fn card_as(&mut self, rect: RectF, radius: f32) {
+        self.note(Shape { rect, radius, kind: Kind::Card });
     }
 
     fn note(&mut self, s: Shape) {
@@ -338,7 +343,7 @@ impl Painter<'_> {
     }
 
     pub fn round_rect(&mut self, r: RectF, radius: f32, c: Rgba) {
-        self.note(Shape { rect: r, radius, meant: false });
+        self.note(Shape { rect: r, radius, kind: Kind::Fill });
         self.set(c);
         let rr = D2D1_ROUNDED_RECT { rect: d2d_rect(r), radiusX: radius, radiusY: radius };
         unsafe { self.ctx.FillRoundedRectangle(&rr, &self.brush) }
@@ -371,7 +376,7 @@ impl Painter<'_> {
 
     /// The same from any point to any other.
     pub fn wash(&mut self, r: RectF, radius: f32, a: Rgba, b: Rgba, from: (f32, f32), to: (f32, f32)) {
-        self.note(Shape { rect: r, radius, meant: false });
+        self.note(Shape { rect: r, radius, kind: Kind::Fill });
         let Some(brush) = self.blend(a, b, Vector2 { x: from.0, y: from.1 }, Vector2 { x: to.0, y: to.1 }) else { return };
         unsafe {
             let rr = D2D1_ROUNDED_RECT { rect: d2d_rect(r), radiusX: radius, radiusY: radius };
@@ -445,7 +450,7 @@ impl Painter<'_> {
     }
 
     pub fn circle(&mut self, cx: f32, cy: f32, radius: f32, c: Rgba) {
-        self.note(Shape { rect: RectF { x: cx - radius, y: cy - radius, w: 2.0 * radius, h: 2.0 * radius }, radius, meant: false });
+        self.note(Shape { rect: RectF { x: cx - radius, y: cy - radius, w: 2.0 * radius, h: 2.0 * radius }, radius, kind: Kind::Fill });
         self.set(c);
         let e = D2D1_ELLIPSE { point: Vector2 { x: cx, y: cy }, radiusX: radius, radiusY: radius };
         unsafe { self.ctx.FillEllipse(&e, &self.brush) }

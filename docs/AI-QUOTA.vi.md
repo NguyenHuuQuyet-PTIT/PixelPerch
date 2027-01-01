@@ -1,4 +1,4 @@
-# Hạn mức AI trong PixelPerch 1.12.0
+# Hạn mức AI trong PixelPerch 1.12.1
 
 Chọn **AI → Hạn mức AI → Cả hai** để so sánh số còn lại của kỳ 5 giờ và kỳ 7 ngày. Ảnh trong hướng dẫn dùng dữ liệu minh họa.
 
@@ -148,6 +148,10 @@ Với bản cũ từng kết nối Web bằng script, hoặc khi ngắt Claude C
 ```
 
 Ngắt kết nối giữ lại bản ghi gần nhất. Nếu muốn xóa, thoát PixelPerch rồi chỉ xóa các tệp `quota-*-web.json`, `quota-*-profile.json` hoặc `quota-claude-app.json` bên trong `data` của bản đó. Xóa tệp Claude Code cũng cho phép đọc lại Claude Desktop.
+
+## Sao lưu và khôi phục
+
+Từ 1.12.1, tệp sao lưu chứa cả lựa chọn ghim và mức sử dụng cao nhất của từng ngày trong tối đa 30 ngày. Khôi phục tệp mới sẽ thay thế các ghim và lịch sử hiện có, kể cả khi danh sách được sao lưu trống. Tệp cũ không có mục này sẽ giữ nguyên ghim và lịch sử trên máy đích. Hãy giữ tệp riêng tư vì dữ liệu không mã hóa. Bạn cần kết nối lại nguồn trên máy mới để lấy hạn mức hiện tại và giờ reset.
 
 ## Quyền riêng tư
 

@@ -1,6 +1,7 @@
 //! Taking a picture of the screen and keeping it.
 
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
 
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
@@ -223,8 +224,9 @@ fn newest(mut files: Vec<(PathBuf, std::time::SystemTime)>) -> Vec<PathBuf> {
 }
 
 /// Looks at the last screenshots kept; answers with `News::Shots`.
-pub fn look(tx: EventSender) {
+pub fn look(tx: EventSender, active: Arc<AtomicBool>) {
     net::spawn("screenshots", move || {
+        if !active.load(Ordering::Relaxed) { return; }
         // No folder yet: no screenshots. Those kept in our own folder too.
         let files: Vec<_> = folders()
             .iter()
@@ -236,8 +238,12 @@ pub fn look(tx: EventSender) {
             let (w, h, px) = picture::pixels(&wic, &picture::open(&wic, &file)?, THUMB_PX)?;
             Ok(Thumb { file, size: (w, h), px })
         };
-        let list = newest(files).into_iter().take(SHOWN).filter_map(|f| small(f).ok()).collect();
-        tx.send(AppEvent::Tool(News::Shots(list)));
+        let list = newest(files).into_iter().take(SHOWN)
+            .take_while(|_| active.load(Ordering::Relaxed))
+            .filter_map(|f| small(f).ok()).collect();
+        if active.load(Ordering::Relaxed) {
+            tx.send(AppEvent::Tool(News::Shots(active, list)));
+        }
     });
 }
 

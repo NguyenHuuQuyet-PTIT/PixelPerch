@@ -4,6 +4,34 @@ What changed in each version of PixelPerch, newest first: the notes of each rele
 
 The setup and portable links in every entry download the [latest PixelPerch AI release](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest). Notes through 1.4.2 describe the [original PixelPerch project](https://github.com/Rover1218/PixelPerch).
 
+# 1.12.1 (2027-01-02)
+
+**PixelPerch AI 1.12.1** bổ sung trạng thái cảm biến, tùy chỉnh cảnh báo và giảm công việc nền khi mở Thời gian sử dụng.
+
+## Which file do I need?
+
+| Máy Windows | Bản cài đặt | Bản chạy trực tiếp |
+|---|---|---|
+| Intel hoặc AMD x64 | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) |
+| ARM64, gồm Snapdragon | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip) |
+
+- Windows 10 phiên bản 2004 trở lên hoặc Windows 11. Nếu dùng bản ZIP, giải nén toàn bộ vào thư mục mới rồi chạy `pixelperch.exe`.
+- Thoát bản gốc trước khi mở PixelPerch AI. Trình cài tạo thư mục và lối tắt riêng. Hai bản dùng chung cơ chế nhận thông báo của Windows. Nếu bản gốc đang giữ quyền này, bản AI sẽ giữ nguyên đăng ký của bản gốc.
+- Các tệp `update.json` và `update-arm64.json` dành cho trình cập nhật. Bản fork dùng khóa ký cập nhật riêng. Các tệp EXE chưa được ký Authenticode.
+
+## Nhiệt độ và cảnh báo
+
+- Trong **Cài đặt → Chung**, bật cảnh báo để xem riêng CPU, GPU và pin. Mặc định là 90°C, 85°C và 45°C. Có thể chỉnh ngưỡng từng thiết bị và chu kỳ đo từ 10 đến 120 giây. Các giá trị mặc định là tùy chọn cảnh báo của ứng dụng.
+- Khi chơi toàn màn hình, ứng dụng giữ chu kỳ đã chọn và có thể báo qua khay hệ thống nếu Island bị ẩn. Windows có thể ẩn thông báo khi bật Không làm phiền. PixelPerch không điều khiển quạt, xung nhịp hay nguồn sạc.
+- Hỗ trợ đọc thêm từ thiết bị pin Windows, một số máy ASUS và bộ nhớ chia sẻ của HWiNFO. Muốn dùng nguồn HWiNFO, hãy tự mở công cụ và bật **Shared Memory Support** trong cài đặt chung. PixelPerch không cài kèm công cụ hay trình điều khiển. Máy thiếu cảm biến tương thích sẽ báo thiếu dữ liệu. Nhiệt độ vùng ACPI chung không được gán cho CPU.
+
+## Giao diện, bộ nhớ và dữ liệu
+
+- Mở rộng hiệu ứng nổi và viền sáng cho các thẻ trong Điều khiển, Tiện ích, Công cụ, Kệ, Bảng nhớ tạm và Hình nền. Tôn trọng lựa chọn Tĩnh và chế độ tiết kiệm.
+- Thời gian sử dụng chỉ yêu cầu biểu tượng cho những hàng đang hiện, dùng chung bộ nhớ đệm với các tab khác. Luồng tải biểu tượng tự nghỉ sau 5 giây rảnh.
+- Sao lưu thêm ghim và lịch sử hạn mức AI tối đa 30 ngày. Khôi phục tệp mới thay thế lịch sử và ghim trên máy đích. Tệp cũ giữ nguyên dữ liệu AI đang có. Giữ tệp sao lưu riêng tư vì nội dung không mã hóa.
+- Tiện ích hạn mức giữ phiên bản **1.8.0**. Các dịch vụ Web vẫn cần tài khoản có trang hạn mức, quyền đã cấp và trình duyệt mở. Dữ liệu App và Web được tách riêng.
+
 # 1.12.0 (2027-01-01)
 
 **PixelPerch AI 1.12.0** mang đến Theme Studio, lịch sử hạn mức và thanh ghim nhiều dịch vụ.

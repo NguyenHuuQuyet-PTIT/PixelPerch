@@ -806,12 +806,9 @@ IME mode	Modo IME
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	Se um teclado chinês, japonês ou coreano digita seus próprios caracteres ou inglês
 Which one?	Qual deles?
 Backup	Backup
-Settings, notes, tasks and reminders in one file	Configurações, notas, tarefas e lembretes em um só arquivo
 Export	Exportar
 Restore	Restaurar
 Restore and restart	Restaurar e reiniciar
-Saved. Anyone who has the file can read the notes in it.	Salvo. Quem tiver o arquivo pode ler as notas que estão nele.
-This replaces your settings, notes, tasks and reminders.	Isto substitui suas configurações, notas, tarefas e lembretes.
 The backup couldn't be saved.	Não foi possível salvar o backup.
 This is no PixelPerch backup, or it is damaged.	Este não é um backup do PixelPerch, ou está danificado.
 The backup couldn't be restored. Nothing was changed.	Não foi possível restaurar o backup. Nada foi alterado.
@@ -1020,7 +1017,6 @@ Assign to day	Usar de dia
 Assign to night	Usar à noite
 Battery	Bateria
 Battery saver	Economia de bateria
-CPU 90 °C, GPU 85 °C, battery 45 °C where available	CPU 90 °C, GPU 85 °C e bateria 45 °C se houver sensores
 Check plan	Ver plano
 Choose a colour or file in Windows	Escolha uma cor ou um arquivo no Windows
 Claude redirected to plans. Check Usage or try Refresh.	O Claude abriu os planos. Confira o uso ou toque em Atualizar.
@@ -1066,3 +1062,13 @@ Theme saved	Tema salvo
 Unpin	Desafixar
 Unpin all	Desafixar tudo
 Wheel and touch scrolling always work	A rolagem com a roda do mouse e por toque continua ativa
+Alert threshold	Limite de alerta
+Check interval	Intervalo de leitura
+No reading	Sem leitura
+Only sensors reporting a temperature can trigger alerts	Só há alertas se o sensor informar a temperatura
+Outdated	Desatualizado
+Saved. Anyone with this file can read your data.	Salvo. Qualquer pessoa com o arquivo pode ler seus dados.
+Settings, notes, tasks, reminders and AI pins & history	Configurações, notas, tarefas, lembretes, fixados e histórico de IA
+Temperature alert	Alerta de temperatura
+This replaces your saved data, including AI history if present.	Substitui seus dados e o histórico de IA, se estiver no backup.
+Waiting	Aguardando

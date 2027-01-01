@@ -806,12 +806,9 @@ IME mode	IME モード
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	中国語、日本語、韓国語のキーボードが母語の文字と英字のどちらを入力するか
 Which one?	どの場所ですか？
 Backup	バックアップ
-Settings, notes, tasks and reminders in one file	設定、メモ、タスク、リマインダーを 1 つのファイルに
 Export	エクスポート
 Restore	復元
 Restore and restart	復元して再起動
-Saved. Anyone who has the file can read the notes in it.	保存しました。このファイルを持っている人は中のメモを読めます。
-This replaces your settings, notes, tasks and reminders.	現在の設定、メモ、タスク、リマインダーが置き換えられます。
 The backup couldn't be saved.	バックアップを保存できませんでした。
 This is no PixelPerch backup, or it is damaged.	PixelPerch のバックアップではないか、壊れています。
 The backup couldn't be restored. Nothing was changed.	バックアップを復元できませんでした。何も変更されていません。
@@ -1020,7 +1017,6 @@ Assign to day	昼用に設定
 Assign to night	夜用に設定
 Battery	バッテリー
 Battery saver	バッテリー節約
-CPU 90 °C, GPU 85 °C, battery 45 °C where available	測定可能な場合は CPU 90 °C、GPU 85 °C、バッテリー 45 °C
 Check plan	プランを確認
 Choose a colour or file in Windows	Windows で色またはファイルを選択
 Claude redirected to plans. Check Usage or try Refresh.	Claude のプラン画面に移動しました。使用状況を確認するか、更新してください。
@@ -1066,3 +1062,13 @@ Theme saved	テーマを保存しました
 Unpin	ピン留めを外す
 Unpin all	すべてのピン留めを外す
 Wheel and touch scrolling always work	ホイールとタッチでのスクロールは常に使えます
+Alert threshold	通知のしきい値
+Check interval	測定間隔
+No reading	測定値なし
+Only sensors reporting a temperature can trigger alerts	温度を取得できるセンサーのみ通知します
+Outdated	古い測定値
+Saved. Anyone with this file can read your data.	保存しました。このファイルを持つ人は誰でもデータを読めます。
+Settings, notes, tasks, reminders and AI pins & history	設定、メモ、タスク、リマインダー、AI のピン留めと履歴
+Temperature alert	温度アラート
+This replaces your saved data, including AI history if present.	保存済みデータを置き換えます。バックアップに AI 履歴があれば履歴も置き換えます。
+Waiting	待機中

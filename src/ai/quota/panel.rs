@@ -1,6 +1,6 @@
 //! The AI launcher stays the default. Only the quota view starts workers.
 mod comparison;
-mod insights;
+pub(super) mod insights;
 mod pins;
 mod sync;
 use super::{Failure, Limit, LinkState, Mode, Modes, PROVIDERS, Provider, Report, Snapshot, next_generation, now, refresh};
@@ -50,6 +50,7 @@ pub enum Choice {
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
 struct Pin {
     web: bool,
     provider: Provider,
@@ -1798,6 +1799,7 @@ fn raised_card(p: &mut Painter, slot: RectF, paint: Rgba, selected: bool) -> Rec
     let depth = if slot.h < 48. { 0.75 } else if crate::motion::advanced() { 2. } else { 1.4 };
     let r = RectF { y: slot.y - progress * depth, ..slot };
     surface(p, slot, r, paint, selected, progress);
+    p.card_as(slot, if slot.h < 48. { 9. } else { 14. });
     r
 }
 
@@ -1823,7 +1825,6 @@ fn surface(p: &mut Painter, slot: RectF, r: RectF, paint: Rgba, selected: bool, 
             p.round_rect(rect(x, edge, width, 1.5), 0.75, tint(paint, (211. * lift) as u8));
         }
     }
-    p.light_as(slot, radius);
 }
 fn meter(p: &mut Painter, bar: RectF, paint: Rgba, left: f64) {
     p.round_rect(bar, bar.h * 0.5, tint(paint, 36));

@@ -806,12 +806,9 @@ IME mode	Mode IME
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	Si un clavier chinois, japonais ou coréen écrit ses propres caractères ou en anglais
 Which one?	Lequel ?
 Backup	Sauvegarde
-Settings, notes, tasks and reminders in one file	Paramètres, notes, tâches et rappels dans un seul fichier
 Export	Exporter
 Restore	Restaurer
 Restore and restart	Restaurer et redémarrer
-Saved. Anyone who has the file can read the notes in it.	Enregistré. Toute personne qui a le fichier peut lire les notes qu’il contient.
-This replaces your settings, notes, tasks and reminders.	Cela remplace vos paramètres, notes, tâches et rappels.
 The backup couldn't be saved.	La sauvegarde n’a pas pu être enregistrée.
 This is no PixelPerch backup, or it is damaged.	Ce n’est pas une sauvegarde PixelPerch, ou elle est endommagée.
 The backup couldn't be restored. Nothing was changed.	La sauvegarde n’a pas pu être restaurée. Rien n’a été modifié.
@@ -1020,7 +1017,6 @@ Assign to day	Pour le jour
 Assign to night	Pour la nuit
 Battery	Batterie
 Battery saver	Économiseur de batterie
-CPU 90 °C, GPU 85 °C, battery 45 °C where available	CPU 90 °C, GPU 85 °C, batterie 45 °C si disponible
 Check plan	Vérifier le forfait
 Choose a colour or file in Windows	Choisissez une couleur ou un fichier dans Windows
 Claude redirected to plans. Check Usage or try Refresh.	Claude affiche les forfaits. Consultez votre utilisation ou actualisez.
@@ -1066,3 +1062,13 @@ Theme saved	Thème enregistré
 Unpin	Détacher
 Unpin all	Tout détacher
 Wheel and touch scrolling always work	Le défilement à la molette et au doigt reste actif
+Alert threshold	Seuil d’alerte
+Check interval	Intervalle de mesure
+No reading	Aucune mesure
+Only sensors reporting a temperature can trigger alerts	Alerte uniquement si une mesure est disponible
+Outdated	Mesure périmée
+Saved. Anyone with this file can read your data.	Enregistré. Ce fichier permet à quiconque de lire vos données.
+Settings, notes, tasks, reminders and AI pins & history	Réglages, notes, tâches, rappels, épingles et historique IA
+Temperature alert	Alerte de température
+This replaces your saved data, including AI history if present.	Remplace vos données et l’historique IA si celui-ci est inclus.
+Waiting	En attente

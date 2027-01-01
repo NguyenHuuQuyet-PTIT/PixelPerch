@@ -911,14 +911,22 @@ impl ControlsPanel {
         }
         let cells = tile_cells(r);
         let first_hit = hits.len();
-        p.push_clip(grid);
+        // Reserve headroom for the top row without exposing the previous page.
+        let margin = if pos % r.h == 0.0 { 2.0 } else { 0.0 };
+        p.push_clip(RectF { y: grid.y - margin, h: grid.h + margin, ..grid });
         for k in 0..n_pages {
             let dy = k as f32 * r.h - pos;
             if dy.abs() >= r.h {
                 continue;
             }
             for (t, cell) in all.iter().skip(k * TILES_PER_PAGE).take(TILES_PER_PAGE).zip(cells.iter()) {
-                draw_tile(p, RectF { y: cell.y + dy, ..*cell }, t, hits);
+                let cell = RectF { y: cell.y + dy, ..*cell };
+                if t.state == TileState::Missing {
+                    draw_tile(p, cell, t, hits);
+                } else {
+                    let btn = RectF { h: cell.h - LABEL_H, ..cell };
+                    crate::ui::hover::raised(p, btn, TILE_RADIUS, grid, |p| draw_tile(p, cell, t, hits));
+                }
             }
         }
         p.pop_clip();

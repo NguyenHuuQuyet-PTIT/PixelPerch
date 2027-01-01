@@ -30,6 +30,7 @@ Add the extension and enable this service.
 Add your own
 Advanced
 Airplane mode
+Alert threshold
 All
 All apps
 All day
@@ -93,7 +94,6 @@ Built-in screen
 Busy
 Butterfly
 CPU
-CPU 90 °C, GPU 85 °C, battery 45 °C where available
 Calendar
 Calm
 Camera
@@ -111,6 +111,7 @@ Changing…
 Check browser
 Check extension
 Check for updates
+Check interval
 Check plan
 Check remaining quota
 Checking the link…
@@ -509,6 +510,7 @@ No networks found
 No output device
 No paired devices
 No place by that name
+No reading
 No screenshot
 No sound device
 No temperature sensor
@@ -567,6 +569,7 @@ One moment
 Only icons on the buttons
 Only open apps
 Only read: PixelPerch never changes your calendar.
+Only sensors reporting a temperature can trigger alerts
 Only sites you enable can sync.
 Only that screen's
 Onyx
@@ -599,6 +602,7 @@ Or copy a website's link or a program's path, then press Paste link.
 Orchid
 Other screen
 Out of date
+Outdated
 Over maximised windows
 Overview
 PC screen only
@@ -710,7 +714,7 @@ Sapphire
 Saved as {}
 Saved just now
 Saved {} ago
-Saved. Anyone who has the file can read the notes in it.
+Saved. Anyone with this file can read your data.
 Say Yes when Windows asks
 Screen
 Screen time
@@ -739,7 +743,7 @@ Setting up
 Settings
 Settings and clipboard history live here
 Settings error
-Settings, notes, tasks and reminders in one file
+Settings, notes, tasks, reminders and AI pins & history
 Shape
 Show Windows taskbar
 Show Windows' taskbar
@@ -813,6 +817,7 @@ Taskbar
 Taskbar settings
 Tasks
 Temperature
+Temperature alert
 Temperature alerts
 Text
 Text size
@@ -876,7 +881,7 @@ This is PixelPerch {}
 This is no PixelPerch backup, or it is damaged.
 This is the newest
 This needs Microsoft Office or LibreOffice
-This replaces your settings, notes, tasks and reminders.
+This replaces your saved data, including AI history if present.
 Thunderstorm
 Ticked ones stay on the dock, the others go under ^
 Tide
@@ -945,6 +950,7 @@ Volume per app
 Volume with the wheel
 Volume, Wi-Fi and more in one click
 Wait for this one first
+Waiting
 Wallpapers
 Weather
 Web

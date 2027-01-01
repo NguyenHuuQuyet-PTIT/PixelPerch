@@ -112,6 +112,7 @@ const WM_REDRAW_NOW: u32 = WM_APP + 1;
 const WM_REREAD_NOW: u32 = WM_APP + 2;
 /// The icons by the clock, or what is known of them, may have changed.
 const WM_TRAY_NOW: u32 = WM_APP + 3;
+const WM_TEMPERATURES_NOW: u32 = WM_APP + 4;
 /// Enough for a resize's nested messages; anything past it is dropped.
 const MAX_LATER: usize = 64;
 
@@ -252,6 +253,11 @@ pub fn open(dev: &RenderDevice, tx: &crate::events::EventSender) {
 /// Something it shows has changed elsewhere.
 pub fn refresh() {
     tell(WM_REDRAW_NOW);
+}
+
+/// Called on the UI thread after a reading, with no Settings polling timer.
+pub fn temperatures_changed() {
+    tell(WM_TEMPERATURES_NOW);
 }
 
 /// The settings themselves mean something else now.
@@ -402,7 +408,7 @@ fn run(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> 
     if BUSY.get() {
         // Only what `handle` does something with; Windows does the rest now.
         // (WM_DPICHANGED's lparam points at a RECT that is gone by then.)
-        if matches!(msg, WM_SIZE | WM_CAPTURECHANGED | WM_ACTIVATE | WM_TIMER | WM_REDRAW_NOW | WM_REREAD_NOW | WM_TRAY_NOW) {
+        if matches!(msg, WM_SIZE | WM_CAPTURECHANGED | WM_ACTIVATE | WM_TIMER | WM_REDRAW_NOW | WM_REREAD_NOW | WM_TRAY_NOW | WM_TEMPERATURES_NOW) {
             LATER.with_borrow_mut(|q| q.push_back((msg, wparam, lparam)));
         }
         return None;
@@ -583,6 +589,11 @@ impl Win {
             }
             WM_TIMER if wparam.0 == TIMER_STUDIO => self.receive_studio(),
             WM_REDRAW_NOW => self.redraw(),
+            WM_TEMPERATURES_NOW => {
+                if self.view.shows_temperatures(&self.hits) && !unsafe { IsIconic(self.hwnd) }.as_bool() {
+                    self.redraw();
+                }
+            }
             WM_TRAY_NOW => {
                 if self.look_at_tray() {
                     self.view.clamp_scroll();
@@ -1124,6 +1135,24 @@ impl View {
         p.round_rect(RectF { w: bar.w * 0.56, ..bar }, 2.0, t.accent);
     }
 
+    /// The hit list is already clipped to the current page and scroll position.
+    fn shows_temperatures(&self, hits: &[(RectF, Hit)]) -> bool {
+        hits.iter().any(|(_, hit)| match hit {
+            Hit::Toggle("general", "temperature_alerts", _) => true,
+            Hit::Slider(i, _) => self.pages[self.page].rows.get(*i).is_some_and(|row| row.sensor.is_some()),
+            _ => false,
+        })
+    }
+
+    /// Keep room for a live reading even at minimum window width.
+    fn slider_width(&self, row: &Row) -> f32 {
+        if matches!(row.control, Control::Slider { table: "general", .. }) {
+            (self.content_w() - 340.).clamp(140., SLIDER_W)
+        } else {
+            SLIDER_W
+        }
+    }
+
     /// How wide a row's control is, so its words stop short of it.
     fn control_w(&self, p: &Painter, row: &Row) -> f32 {
         match &row.control {
@@ -1135,7 +1164,7 @@ impl View {
                 widgets::SWITCH_W + widgets::SWITCH_WORDS_GAP + words
             }
             Control::Choice { options, .. } => widgets::segments_width(p, &labels(options)),
-            Control::Slider { .. } => SLIDER_W + VALUE_W,
+            Control::Slider { .. } => self.slider_width(row) + VALUE_W,
             _ => 0.0,
         }
     }
@@ -1225,7 +1254,10 @@ impl View {
         let has_desc = !row.desc.is_empty();
         let top = if row.control.is_block() || has_desc { r.y + 12.0 } else { r.y + (r.h - 20.0) / 2.0 };
         let label = TextStyle { size: 14.0, color: ink(), ..TextStyle::default() };
-        p.text(tr(row.label), RectF { x: r.x + INSET, y: top, w, h: 20.0 }, &label);
+        // Cache only. Drawing and scrolling must never open hardware or start a worker.
+        let status = row.sensor.map(|index| crate::thermal::sensor_status(usize::from(index)));
+        let title = status.as_deref().unwrap_or_else(|| tr(row.label));
+        p.text(title, RectF { x: r.x + INSET, y: top, w, h: 20.0 }, &label);
         if has_desc {
             let d = TextStyle { size: 12.0, color: faint(0xA8), ..TextStyle::default() };
             p.text(tr(row.desc), RectF { x: r.x + INSET, y: top + 21.0, w, h: 18.0 }, &d);
@@ -1239,7 +1271,8 @@ impl View {
             Some((di, _, dv)) if di == i => dv,
             _ => get(&self.cfg),
         };
-        let track = RectF { x: right - SLIDER_W, y: cy - 10.0, w: SLIDER_W, h: 20.0 };
+        let width = self.slider_width(row);
+        let track = RectF { x: right - width, y: cy - 10.0, w: width, h: 20.0 };
         let hit = RectF { x: track.x - 10.0, y: cy - 14.0, w: track.w + 20.0, h: 28.0 };
         let look = if dragged { Look::Pressed } else { self.ptr.look(hit) };
         widgets::slider(p, track, (v - min) / (max - min), look);
@@ -1641,8 +1674,8 @@ fn backup_words(s: &backup::State) -> Option<&'static str> {
     use backup::State;
     match s {
         State::Idle | State::Choosing => None,
-        State::Saved => Some(tr("Saved. Anyone who has the file can read the notes in it.")),
-        State::Ready => Some(tr("This replaces your settings, notes, tasks and reminders.")),
+        State::Saved => Some(tr("Saved. Anyone with this file can read your data.")),
+        State::Ready => Some(tr("This replaces your saved data, including AI history if present.")),
         State::Trouble(t) => Some(tr(t)),
     }
 }
@@ -2143,8 +2176,35 @@ mod tests {
     }
 
     #[test]
+    fn temperature_controls_fit_at_the_bottom_of_even_the_smallest_general_page() {
+        let lang = crate::i18n::current();
+        crate::i18n::apply("vi");
+        let mut v = view("General", Pointer::default());
+        v.size = (MIN_W, MIN_H - 32.);
+        v.scroll = f32::MAX;
+        v.clamp_scroll();
+        let mut hits = Vec::new();
+        crate::ui::painter::shot::take("settings-temperature", v.size.0 as u32, v.size.1 as u32, |p| v.draw(p, true, &mut hits));
+        crate::i18n::set(lang);
+        assert!(v.shows_temperatures(&hits));
+        let mut bottom = TOP;
+        let mut controls = 0;
+        for (r, hit) in hits {
+            if !matches!(hit, Hit::Toggle("general", "temperature_alerts", _) | Hit::Slider(..)) {
+                continue;
+            }
+            assert!(r.x >= SIDEBAR_W && r.x + r.w <= v.size.0 && r.y >= bottom && r.y + r.h <= v.size.1, "{hit:?} {r:?}");
+            bottom = r.y + r.h;
+            controls += 1;
+        }
+        assert_eq!(controls, 5);
+    }
+
+    #[test]
     fn a_switch_flips_from_anywhere_on_its_row() {
-        let hits = drawn("settings-general", &view("General", Pointer::default()));
+        let v = view("General", Pointer::default());
+        let hits = drawn("settings-general", &v);
+        assert!(!v.shows_temperatures(&hits));
         let (r, _) = hits.iter().find(|(_, h)| matches!(h, Hit::Toggle("general", "start_with_windows", _))).expect("switch row");
         assert!(r.w > W - SIDEBAR_W - 2.0 * PAD - 1.0 && r.h >= ROW_H, "{r:?}");
     }

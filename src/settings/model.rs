@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, Config, Dodge, FollowMode, Idle, OpenOn, Opens, PANELS, Shape, SortBy, VerticalAlign, with_panel};
+use crate::config::{Backdrop, General, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, Config, Dodge, FollowMode, Idle, OpenOn, Opens, PANELS, Shape, SortBy, VerticalAlign, with_panel};
 use crate::i18n::Lang;
 use crate::layout::{OPEN_WIDTH_MIN, SLIM_H_MAX, SLIM_H_MIN};
 use crate::panels::PanelId;
@@ -42,7 +42,7 @@ pub enum Control {
     Muted,
     /// Data folder path and buttons.
     DataFolder,
-    /// Settings, notes, tasks and reminders into a file and back (#154).
+    /// Settings, private data and AI quota history into a file and back (#154).
     Backup,
     /// The version, whether there is a newer one, and a button.
     Updates,
@@ -66,6 +66,8 @@ pub struct Row {
     pub control: Control,
     /// Starts a new card, apart from the rows above.
     pub apart: bool,
+    /// Where available, show the cached reading beside the device name.
+    pub sensor: Option<u8>,
 }
 
 impl Row {
@@ -122,7 +124,7 @@ fn opens(o: Opens) -> &'static str {
 }
 
 fn row(label: &'static str, desc: &'static str, control: Control) -> Row {
-    Row { label, desc, control, apart: false }
+    Row { label, desc, control, apart: false, sensor: None }
 }
 
 /// Which rows share a card: a block control has one to itself, the tabs
@@ -152,7 +154,14 @@ fn slider(table: &'static str, key: &'static str, min: f32, max: f32, step: f32,
     Control::Slider { table, key, min, max, step, unit, get }
 }
 
+fn alert_slider(sensor: u8, label: &'static str, key: &'static str, get: fn(&Config) -> f32) -> Row {
+    let (min, max) = if sensor == 2 { General::BATTERY_RANGE_C } else { General::PROCESSOR_RANGE_C };
+    let control = slider("general", key, min as f32, max as f32, 1., " °C", get);
+    Row { sensor: Some(sensor), ..row(label, k!("Alert threshold"), control) }
+}
+
 pub fn pages() -> Vec<Page> {
+    let (check_min, check_max) = General::INTERVAL_RANGE_S;
     vec![
         Page {
             title: k!("General"),
@@ -260,7 +269,11 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Show scroll bars"), k!("Wheel and touch scrolling always work"), toggle("general", "show_scrollbar", |c| c.general.show_scrollbar)),
                 row(k!("Game mode"), k!("Reduce animation and background work in fullscreen"), toggle("general", "game_mode", |c| c.general.game_mode)).apart(),
                 row(k!("Battery saver"), k!("Reduce motion and refresh less often on battery"), toggle("general", "battery_saver", |c| c.general.battery_saver)),
-                row(k!("Temperature alerts"), k!("CPU 90 °C, GPU 85 °C, battery 45 °C where available"), toggle("general", "temperature_alerts", |c| c.general.temperature_alerts)),
+                row(k!("Temperature alerts"), k!("Only sensors reporting a temperature can trigger alerts"), toggle("general", "temperature_alerts", |c| c.general.temperature_alerts)).apart(),
+                alert_slider(0, k!("CPU"), "cpu_alert_c", |c| c.general.cpu_alert_c as f32),
+                alert_slider(1, k!("GPU"), "gpu_alert_c", |c| c.general.gpu_alert_c as f32),
+                alert_slider(2, k!("Battery"), "battery_alert_c", |c| c.general.battery_alert_c as f32),
+                row(k!("Check interval"), "", slider("general", "temperature_interval_s", check_min as f32, check_max as f32, 5., " s", |c| c.general.temperature_interval_s as f32)),
             ],
         },
         Page {
@@ -727,7 +740,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Muted apps"), k!("These never pop up"), Control::Muted),
             ],
         },
-        Page { title: k!("Data & about"), glyph: '\u{E946}', subtitle: k!("Where things are kept, and the version"), colour: Rgba(0xA0, 0x71, 0x4F, 0xFF), rows: vec![row(k!("Data folder"), k!("Settings and clipboard history live here"), Control::DataFolder), row(k!("Backup"), k!("Settings, notes, tasks and reminders in one file"), Control::Backup), row(k!("Updates"), "", Control::Updates)] },
+        Page { title: k!("Data & about"), glyph: '\u{E946}', subtitle: k!("Where things are kept, and the version"), colour: Rgba(0xA0, 0x71, 0x4F, 0xFF), rows: vec![row(k!("Data folder"), k!("Settings and clipboard history live here"), Control::DataFolder), row(k!("Backup"), k!("Settings, notes, tasks, reminders and AI pins & history"), Control::Backup), row(k!("Updates"), "", Control::Updates)] },
     ]
 }
 
@@ -863,8 +876,33 @@ mod tests {
     }
 
     #[test]
+    fn temperature_controls_adjust_the_right_sensor_and_save_whole_seconds() {
+        let page = pages().into_iter().find(|p| p.title == "General").unwrap();
+        let mut text = String::new();
+        let mut edits = Vec::new();
+        for r in page.rows {
+            let Control::Slider { table: "general", key, min, max, step, .. } = r.control else { continue };
+            let frac = match r.sensor {
+                Some(0) => 0.5,
+                Some(1) => 0.6,
+                Some(2) => 0.25,
+                None if key == "temperature_interval_s" => 0.5,
+                _ => continue,
+            };
+            let value = slider_value(frac, min, max, step);
+            text = set_value(&text, "general", key, &slider_toml(value, step));
+            edits.push(key);
+        }
+        assert_eq!(edits, ["cpu_alert_c", "gpu_alert_c", "battery_alert_c", "temperature_interval_s"]);
+        let g = crate::config::parse(&text).unwrap().general;
+        assert_eq!(g.temperature_limits(), [75, 80, 40]);
+        assert_eq!(g.temperature_interval_s, 65);
+        assert!(!g.temperature_alerts);
+    }
+
+    #[test]
     fn rows_are_grouped_into_cards() {
-        assert_eq!(cards_of("General"), [0..3, 3..4, 4..10, 10..14, 14..15, 15..17, 17..20]);
+        assert_eq!(cards_of("General"), [0..3, 3..4, 4..10, 10..14, 14..15, 15..17, 17..19, 19..24]);
         // Gallery, studio palette, appearance sliders, schedule, quota, island and dimensions.
         assert_eq!(cards_of("Appearance"), [0..1, 1..2, 2..5, 5..6, 6..8, 8..11, 11..17]);
         let behaviour = cards_of("Behaviour");

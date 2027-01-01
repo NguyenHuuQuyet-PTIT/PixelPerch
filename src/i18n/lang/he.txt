@@ -807,12 +807,9 @@ IME mode	מצב IME
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	האם מקלדת סינית, יפנית או קוריאנית כותבת באותיות שלה או באנגלית
 Which one?	איזה מהם?
 Backup	גיבוי
-Settings, notes, tasks and reminders in one file	הגדרות, פתקים, משימות ותזכורות בקובץ אחד
 Export	ייצוא
 Restore	שחזור
 Restore and restart	שחזור והפעלה מחדש
-Saved. Anyone who has the file can read the notes in it.	נשמר. כל מי שהקובץ אצלו יכול לקרוא את הפתקים שבו.
-This replaces your settings, notes, tasks and reminders.	הפעולה מחליפה את ההגדרות, הפתקים, המשימות והתזכורות שלך.
 The backup couldn't be saved.	לא ניתן היה לשמור את הגיבוי.
 This is no PixelPerch backup, or it is damaged.	זה אינו גיבוי של PixelPerch, או שהוא פגום.
 The backup couldn't be restored. Nothing was changed.	לא ניתן היה לשחזר את הגיבוי. דבר לא השתנה.
@@ -1021,7 +1018,6 @@ Assign to day	בחירה ליום
 Assign to night	בחירה ללילה
 Battery	סוללה
 Battery saver	חיסכון בסוללה
-CPU 90 °C, GPU 85 °C, battery 45 °C where available	מעבד 90 °C, מעבד גרפי 85 °C, סוללה 45 °C אם יש חיישנים
 Check plan	בדיקת המינוי
 Choose a colour or file in Windows	בחירת צבע או קובץ ב־Windows
 Claude redirected to plans. Check Usage or try Refresh.	Claude הפנה לדף המינויים. יש לבדוק את השימוש או לנסות לרענן.
@@ -1067,3 +1063,13 @@ Theme saved	ערכת הנושא נשמרה
 Unpin	בטל הצמדה
 Unpin all	בטל את כל ההצמדות
 Wheel and touch scrolling always work	אפשר תמיד לגלול בגלגלת או במגע
+Alert threshold	סף התראה
+Check interval	מרווח מדידה
+No reading	אין מדידה
+Only sensors reporting a temperature can trigger alerts	רק חיישנים שמדווחים על טמפרטורה יכולים להפעיל התראה
+Outdated	לא מעודכן
+Saved. Anyone with this file can read your data.	נשמר. כל מי שקיבל את הקובץ יכול לקרוא את הנתונים שלך.
+Settings, notes, tasks, reminders and AI pins & history	הגדרות, הערות, משימות, תזכורות, נעיצות והיסטוריית AI
+Temperature alert	התראת טמפרטורה
+This replaces your saved data, including AI history if present.	הנתונים השמורים יוחלפו, כולל היסטוריית AI אם היא כלולה בגיבוי.
+Waiting	בהמתנה

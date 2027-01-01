@@ -806,12 +806,9 @@ IME mode	Chế độ IME
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	Bàn phím tiếng Trung, Nhật hoặc Hàn đang gõ chữ của nó hay tiếng Anh
 Which one?	Nơi nào?
 Backup	Bản sao lưu
-Settings, notes, tasks and reminders in one file	Cài đặt, ghi chú, tác vụ và lời nhắc trong một tệp
 Export	Xuất
 Restore	Khôi phục
 Restore and restart	Khôi phục và khởi động lại
-Saved. Anyone who has the file can read the notes in it.	Đã lưu. Ai có tệp này cũng đọc được ghi chú bên trong.
-This replaces your settings, notes, tasks and reminders.	Thao tác này thay thế cài đặt, ghi chú, tác vụ và lời nhắc của bạn.
 The backup couldn't be saved.	Không thể lưu bản sao lưu.
 This is no PixelPerch backup, or it is damaged.	Đây không phải bản sao lưu của PixelPerch, hoặc tệp đã hỏng.
 The backup couldn't be restored. Nothing was changed.	Không thể khôi phục bản sao lưu. Chưa có gì thay đổi.
@@ -1020,7 +1017,6 @@ Assign to day	Đặt cho ban ngày
 Assign to night	Đặt cho ban đêm
 Battery	Pin
 Battery saver	Tiết kiệm pin
-CPU 90 °C, GPU 85 °C, battery 45 °C where available	Khi có cảm biến, báo ở 90 °C cho CPU, 85 °C cho GPU và 45 °C cho pin
 Check plan	Kiểm tra gói
 Choose a colour or file in Windows	Chọn màu hoặc tệp trong Windows
 Claude redirected to plans. Check Usage or try Refresh.	Claude chuyển sang trang gói. Hãy xem mức dùng hoặc thử Làm mới.
@@ -1066,3 +1062,13 @@ Theme saved	Đã lưu chủ đề
 Unpin	Bỏ ghim
 Unpin all	Bỏ ghim tất cả
 Wheel and touch scrolling always work	Vẫn cuộn được bằng chuột và cảm ứng khi ẩn thanh
+Alert threshold	Ngưỡng cảnh báo
+Check interval	Chu kỳ đo
+No reading	Không có số đo
+Only sensors reporting a temperature can trigger alerts	Chỉ cảnh báo khi cảm biến báo nhiệt độ
+Outdated	Dữ liệu cũ
+Saved. Anyone with this file can read your data.	Đã lưu. Ai có tệp này cũng đọc được dữ liệu của bạn.
+Settings, notes, tasks, reminders and AI pins & history	Cài đặt, ghi chú, tác vụ, lời nhắc, mục ghim và lịch sử hạn mức AI
+Temperature alert	Cảnh báo nhiệt độ
+This replaces your saved data, including AI history if present.	Sẽ ghi đè dữ liệu đã lưu, gồm cả lịch sử AI nếu có trong bản sao lưu.
+Waiting	Đang chờ

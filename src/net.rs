@@ -99,10 +99,13 @@ fn read_capped(mut next: impl FnMut() -> Result<Vec<u8>>, most: u32) -> Result<O
 /// Runs `job` on a thread of its own, ready for `Net`.
 pub fn spawn(name: &str, job: impl FnOnce() + Send + 'static) {
     let spawned = std::thread::Builder::new().name(name.into()).spawn(move || {
-        unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-        }
+        // Each short-lived worker owns its own COM initialization. Release
+        // thread-local resources after all the job's COM objects have dropped.
+        let initialized = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();
         job();
+        if initialized {
+            unsafe { windows::Win32::System::Com::CoUninitialize(); }
+        }
     });
     if let Err(e) = spawned {
         log::debug(&format!("{name} thread failed: {e}"));

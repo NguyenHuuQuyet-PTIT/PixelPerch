@@ -192,7 +192,7 @@ comments and order stay. While the file can't be read, the last good settings st
 | `i18n/` | the words in every language |
 | `setup/`, `update/` | installing, package identity, removing; updates |
 | `winver.rs`, `launch.rs` | which Windows this is; when a second start brings Settings forward |
-| `backup.rs` | Export and Restore: settings, notes, tasks and reminders in one file |
+| `backup.rs` | Export and Restore: settings, notes, tasks, reminders, AI pins and daily history in one file |
 | `kept.rs`, `net.rs`, `log.rs`, `support.rs`, `autostart.rs` | small files in `data\`, web requests, debug output (never to disk), "this PC doesn't have that", starting with Windows |
 
 Every file starts with a `//!` comment saying what it is for. Read that first.

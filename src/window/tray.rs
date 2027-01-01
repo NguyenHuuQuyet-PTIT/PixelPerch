@@ -86,6 +86,17 @@ impl Tray {
         }
     }
 
+    pub fn heat_alert(&self, title: &str, detail: &str) -> bool {
+        use windows::Win32::UI::Shell::{NIF_INFO, NIIF_WARNING, NIIF_RESPECT_QUIET_TIME, NIM_MODIFY};
+        if !self.shown { return false; }
+        let mut nid = self.data();
+        nid.uFlags = NIF_INFO;
+        nid.dwInfoFlags = NIIF_WARNING | NIIF_RESPECT_QUIET_TIME;
+        for (dst, src) in nid.szInfoTitle.iter_mut().take(63).zip(title.encode_utf16()) { *dst = src; }
+        for (dst, src) in nid.szInfo.iter_mut().take(255).zip(detail.encode_utf16()) { *dst = src; }
+        unsafe { Shell_NotifyIconW(NIM_MODIFY, &nid).as_bool() }
+    }
+
     fn add_icon(&self) {
         unsafe {
             let mut nid = self.data();

@@ -15,18 +15,34 @@ Later dates include the day and month. A dash means the reading or reset
 time is unavailable. Only a reported zero is shown as **0%**. Pin either
 period, or open a service for its countdown and last update time.
 
-### New in 1.12.0
+### New in 1.12.1
 
 Pin one period per service to see up to four limits at once on the closed
 island. Alerts cover 20%, 10%, 5% remaining and confirmed resets. History
 shows each day's highest observed usage over the past 7 or 30 days.
-A gap means there was no reading. The history stays on this PC.
+A gap means there was no reading. History stays local unless you export a backup.
 
 Open **Settings → Appearance** to edit a palette in Theme Studio, share a
 .pptheme file, star favourites or schedule a day and night theme.
 **General** includes motion, optional scroll bars, fullscreen and battery
 policies and optional temperature warnings. CPU, GPU or battery values are
 only available when a supported sensor reports them.
+
+Enable **Temperature alerts** under **General** to see separate readings and
+adjust warning thresholds (CPU 90°C, GPU 85°C, battery 45°C by default).
+The polling interval is 10–120 seconds, normally 30 seconds, even in game
+mode. Another warning needs a reading at least 5°C below the threshold
+first. Fullscreen banners use the system tray when the island is hidden
+and are subject to Windows notification settings. A missing reading does
+not mean the device is cool. This is an informational monitor.
+
+PixelPerch can read local HWiNFO Sensors shared memory, supported ASUS
+temperature queries, Windows battery and graphics drivers, and compatible
+LibreHardwareMonitor or OpenHardwareMonitor WMI sensors. If using
+[HWiNFO](https://www.hwinfo.com/download/), enable **Shared Memory Support**
+in its general settings and keep Sensors running. PixelPerch neither installs
+nor launches these tools. Generic ACPI thermal zones are never used as CPU
+readings. Some laptops expose no independent GPU or battery temperature.
 
 ### Task Manager
 
@@ -35,7 +51,7 @@ to update once per second. Each visit starts a new graph. A dash means a
 reading is unavailable. Small working sets use KB or bytes. Network speed
 combines incoming and outgoing bytes on active physical interfaces.
 
-### Connect a browser in PixelPerch AI 1.12.0
+### Connect a browser in PixelPerch AI 1.12.1
 
 1. Choose **Web → a service → Connect and open guide**. This registers the
    local connection and opens the guide and extension folder. If already
@@ -475,8 +491,9 @@ extension popup to revoke site access. See [Privacy](PRIVACY.md).
 
 ## Your data
 
-A backup: **Settings, Data & about, Export** puts your settings, notes, tasks and
-reminders into one file, and **Restore** brings them back, on another PC too.
+**Settings, Data & about, Export** saves settings, notes, tasks, reminders,
+AI pins and up to 30 days of AI usage peaks in one file. **Restore** replaces
+pins and history when included. Older backups leave local AI history intact.
 PixelPerch then starts again. What you had before stays in `data\before-restore`.
 Clipboard history, screen time and calendar links aren't in the file. If you keep
 screen time for longer now than the backup says, that stays. Keep the file safe:

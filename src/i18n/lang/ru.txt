@@ -806,12 +806,9 @@ IME mode	Режим IME
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	Вводит ли китайская, японская или корейская клавиатура свои символы или английские
 Which one?	Какое из них?
 Backup	Резервная копия
-Settings, notes, tasks and reminders in one file	Параметры, заметки, задачи и напоминания в одном файле
 Export	Экспорт
 Restore	Восстановить
 Restore and restart	Восстановить и перезапустить
-Saved. Anyone who has the file can read the notes in it.	Сохранено. Любой, у кого есть этот файл, может прочитать заметки в нём.
-This replaces your settings, notes, tasks and reminders.	Это заменит ваши параметры, заметки, задачи и напоминания.
 The backup couldn't be saved.	Не удалось сохранить резервную копию.
 This is no PixelPerch backup, or it is damaged.	Это не резервная копия PixelPerch, или она повреждена.
 The backup couldn't be restored. Nothing was changed.	Не удалось восстановить резервную копию. Ничего не изменено.
@@ -1020,7 +1017,6 @@ Assign to day	Выбрать для дня
 Assign to night	Выбрать для ночи
 Battery	Батарея
 Battery saver	Экономия заряда
-CPU 90 °C, GPU 85 °C, battery 45 °C where available	При наличии датчиков CPU 90 °C, GPU 85 °C, батарея 45 °C
 Check plan	Проверить тариф
 Choose a colour or file in Windows	Выберите цвет или файл в Windows
 Claude redirected to plans. Check Usage or try Refresh.	Claude открыл страницу тарифов. Проверьте расход или нажмите «Обновить».
@@ -1066,3 +1062,13 @@ Theme saved	Тема сохранена
 Unpin	Открепить
 Unpin all	Открепить все
 Wheel and touch scrolling always work	Прокрутка колёсиком и касанием всегда доступна
+Alert threshold	Порог оповещения
+Check interval	Интервал замера
+No reading	Нет показаний
+Only sensors reporting a temperature can trigger alerts	Оповещения только при наличии показаний датчика
+Outdated	Устарело
+Saved. Anyone with this file can read your data.	Сохранено. Любой с этим файлом может прочитать ваши данные.
+Settings, notes, tasks, reminders and AI pins & history	Настройки, заметки, задачи, напоминания, закрепления и история ИИ
+Temperature alert	Предупреждение о температуре
+This replaces your saved data, including AI history if present.	Заменит ваши данные и историю ИИ, если она есть в копии.
+Waiting	Ожидание

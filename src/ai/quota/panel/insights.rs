@@ -3,13 +3,14 @@
 use super::*;
 use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
+use std::{io, path::Path};
 
 const RETAIN: i32 = 30;
 const CAP: usize = 128;
 const MAX_FILE: u64 = 192 * 1024;
-const FILE: &str = "quota-dashboard.json";
+pub(crate) const FILE: &str = "quota-dashboard.json";
 
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub(super) enum Source {
     App,
     Visible,
@@ -56,6 +57,100 @@ struct Series {
 struct Data {
     pins: Vec<(Pin, Mode)>,
     series: Vec<Series>,
+}
+
+/// The portable file only carries pins and daily peaks. A reading, reset
+/// deadline or alert state belongs to the account on the original PC.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Archive {
+    pins: Vec<(Pin, Mode)>,
+    series: Vec<History>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct History {
+    provider: Provider,
+    source: Source,
+    minutes: u32,
+    label: String,
+    days: Vec<(i32, f32)>,
+}
+
+fn valid_window(provider: Provider, source: Source, minutes: u32, label: &str) -> bool {
+    // Local tools can report windows that a browser cannot.
+    if matches!(source, Source::App | Source::Visible) {
+        match provider {
+            Provider::Codex => return if minutes == 0 { matches!(label, "#1" | "#2") } else { label.is_empty() },
+            Provider::Antigravity if minutes == 0 => return matches!(label, "Gemini" | "Claude/GPT"),
+            _ => {}
+        }
+    }
+    label.len() <= 64 && crate::ai::quota::bridge::valid(provider, &[
+        Limit { minutes, label: label.into(), left: 0., reset: None },
+    ])
+}
+
+impl Archive {
+    pub(crate) fn collect(dir: &Path) -> io::Result<Self> {
+        let file = dir.join(FILE);
+        let invalid = || io::Error::new(io::ErrorKind::InvalidData, "invalid quota history");
+        if file.metadata().is_ok_and(|m| m.len() > MAX_FILE) {
+            return Err(invalid());
+        }
+        let data: Data = crate::kept::try_load(&file)?;
+        let mut archive = Self {
+            pins: data.pins,
+            series: data.series.into_iter().map(|s| History {
+                provider: s.provider, source: s.source, minutes: s.minutes, label: s.label, days: s.days,
+            }).collect(),
+        };
+        if !archive.valid() {
+            return Err(invalid());
+        }
+        // The AI tab can be switched off, so no regular pruning is guaranteed.
+        let today = day(now());
+        archive.series.retain_mut(|s| {
+            s.days.retain(|&(d, _)| (today - RETAIN + 1..=today).contains(&d));
+            !s.days.is_empty()
+        });
+        Ok(archive)
+    }
+
+    pub(crate) fn valid(&self) -> bool {
+        self.pins.len() <= PROVIDERS.len() && self.series.len() <= CAP
+            && self.pins.iter().enumerate().all(|(i, (p, mode))| {
+                valid_window(p.provider, source(p.web, *mode), p.period, &p.group)
+                    && !self.pins[..i].iter().any(|(q, _)| q.provider == p.provider)
+            })
+            && self.series.iter().enumerate().all(|(i, s)| {
+                valid_window(s.provider, s.source, s.minutes, &s.label)
+                    && !self.series[..i].iter().any(|other| other.provider == s.provider
+                        && other.source == s.source && other.minutes == s.minutes && other.label == s.label)
+                    && s.days.len() <= RETAIN as usize
+                    && s.days.iter().enumerate().all(|(j, &(d, value))| {
+                        NaiveDate::from_num_days_from_ce_opt(d).is_some()
+                            && (0.0..=100.).contains(&value)
+                            && !s.days[..j].iter().any(|&(date, _)| date == d)
+                    })
+            })
+    }
+
+    pub(crate) fn put(&self, dir: &Path) -> io::Result<()> {
+        if !self.valid() {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid quota backup"));
+        }
+        let mut data = Data {
+            pins: self.pins.clone(),
+            series: self.series.iter().map(|s| Series {
+                provider: s.provider, source: s.source, minutes: s.minutes, label: s.label.clone(),
+                at: 0, left: 0., reset: None, warned: 0, days: s.days.clone(),
+            }).collect(),
+        };
+        data.prune(now());
+        crate::kept::save(&dir.join(FILE), &data)
+    }
 }
 
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
@@ -234,7 +329,8 @@ impl Insights {
                 None => continue,
             };
             let entry = &mut series[i];
-            let before = entry.left;
+            // A restored series has no live value to animate from.
+            let before = if entry.at == 0 { w.left } else { entry.left };
             let change = entry.accept(s.at, w, pinned);
             dirty |= change.dirty;
             if open && crate::motion::enabled() && (change.reset || before != entry.left) {

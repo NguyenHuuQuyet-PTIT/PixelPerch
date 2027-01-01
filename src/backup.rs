@@ -1,4 +1,5 @@
-//! A backup in one file (#154): the settings, notes, tasks and reminders.
+//! A backup in one file (#154) for settings, notes, tasks, reminders,
+//! AI quota pins and daily usage peaks.
 //! Left out: the clipboard's history, screen time and the calendars' links,
 //! which only this Windows account can read. Screen time is never kept for
 //! less than before.
@@ -22,6 +23,7 @@ use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{FOS_FORCEFILESYSTEM, FileOpenDialog, FileSaveDialog, IFileDialog, SIGDN_FILESYSPATH};
 use windows::core::{HSTRING, w};
 
+use crate::ai::quota::{QUOTA_FILE, QuotaBackup};
 use crate::calendar::dates::Day;
 use crate::calendar::remind::Reminder;
 use crate::config::data_dir;
@@ -34,7 +36,7 @@ use crate::{kept, log};
 const FORMAT: u32 = 1;
 /// Far more than 100 notes and 300 tasks need: no backup is larger.
 const MOST_BYTES: u64 = 20 * 1024 * 1024;
-const ABOUT: &str = "A PixelPerch backup. Anyone who has this file can read the notes, tasks and reminders in it.";
+const ABOUT: &str = "A PixelPerch backup. Anyone who has this file can read its settings, notes, tasks, reminders, AI quota pins and usage history.";
 
 const SETTINGS: &str = "config.toml";
 const NOTES: &str = "notes.json";
@@ -64,6 +66,17 @@ pub struct Backup {
     notes: Vec<Note>,
     tasks: Vec<Todo>,
     reminders: Vec<Reminder>,
+    /// Backups before 1.12.1 leave the receiving PC's dashboard alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ai_quota: Option<QuotaBackup>,
+}
+
+impl Backup {
+    // The rollback must touch exactly the files this backup replaces, also
+    // when an earlier version staged the restore just before an update.
+    fn files(&self) -> impl Iterator<Item = &'static str> {
+        FILES.into_iter().chain(self.ai_quota.as_ref().map(|_| QUOTA_FILE))
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -142,13 +155,15 @@ fn collect(dir: &Path) -> io::Result<Backup> {
         notes: list(dir.join(NOTES))?,
         tasks: list(dir.join(TASKS))?,
         reminders: list(dir.join(REMINDERS))?,
+        ai_quota: Some(QuotaBackup::collect(dir)?),
     })
 }
 
 /// A backup as read from a file: whole and understood, or not at all.
 fn parse(bytes: &[u8]) -> Option<Backup> {
     let b: Backup = serde_json::from_slice(bytes).map_err(|e| log::debug(&format!("backup: {e}"))).ok()?;
-    let good = b.format == FORMAT && crate::config::parse(&b.settings).map_err(|e| log::debug(&format!("backup: {e}"))).is_ok();
+    let good = b.format == FORMAT && b.ai_quota.as_ref().is_none_or(QuotaBackup::valid)
+        && crate::config::parse(&b.settings).map_err(|e| log::debug(&format!("backup: {e}"))).is_ok();
     good.then_some(b)
 }
 
@@ -169,7 +184,7 @@ fn stage(dir: &Path, backup: Backup, pid: u32) -> io::Result<()> {
     let before = names.last().map_or(1, |n| n + 1);
     let folder = all.join(before.to_string());
     std::fs::create_dir(&folder)?;
-    for name in FILES {
+    for name in backup.files() {
         copy_or_remove(&dir.join(name), &folder.join(name))?;
     }
     kept::save(&dir.join(WAITING), &Waiting { pid, before: before.to_string(), backup })?;
@@ -231,6 +246,9 @@ fn put(dir: &Path, b: &Backup) -> io::Result<()> {
     kept::save(&dir.join(NOTES), &b.notes)?;
     kept::save(&dir.join(TASKS), &b.tasks)?;
     kept::save(&dir.join(REMINDERS), &b.reminders)?;
+    if let Some(quota) = &b.ai_quota {
+        quota.put(dir)?;
+    }
     kept::write_plain(&dir.join(SETTINGS), settings.as_bytes())
 }
 
@@ -254,7 +272,7 @@ fn finish_in(dir: &Path) -> bool {
             Err(e) => {
                 log::debug(&format!("restoring failed: {e}"));
                 // Never half of each.
-                for name in FILES {
+                for name in w.backup.files() {
                     if let Err(e) = copy_or_remove(&dir.join(BEFORE).join(&w.before).join(name), &dir.join(name)) {
                         log::debug(&format!("{name} couldn't be put back: {e}"));
                     }
@@ -283,7 +301,13 @@ fn wait_for_end(pid: u32) {
 pub fn export() {
     on_thread(|| {
         let Some(to) = pick(true) else { return State::Idle };
-        let saved = collect(&data_dir()).and_then(|b| kept::write_plain(&to, &serde_json::to_vec_pretty(&b)?));
+        let saved = collect(&data_dir()).and_then(|b| {
+            let bytes = serde_json::to_vec_pretty(&b)?;
+            if bytes.len() as u64 > MOST_BYTES {
+                return Err(io::Error::other("backup too large"));
+            }
+            kept::write_plain(&to, &bytes)
+        });
         match saved {
             Ok(()) => State::Saved,
             Err(e) => {
@@ -385,6 +409,99 @@ mod tests {
 
     /// No process has this id: they are multiples of four.
     const NOBODY: u32 = 3;
+
+    fn quota_example() -> serde_json::Value {
+        use chrono::Datelike;
+        let today = chrono::Local::now().num_days_from_ce();
+        serde_json::json!({
+            "pins": [
+                [{"provider":"codex", "web":true, "period":300, "group":""}, "Local"],
+                [{"provider":"antigravity", "web":false, "period":10080, "group":"Claude/GPT"}, "Profile"]
+            ],
+            "series": [
+                {"provider":"codex", "source":"Web", "minutes":300, "label":"", "at":42, "left":10.0,
+                 "reset":9999999, "warned":2, "days":[[today - 60, 22.0], [today - 1, 90.0]]},
+                {"provider":"codex", "source":"App", "minutes":300, "label":"", "at":43, "left":55.0,
+                 "reset":null, "warned":0, "days":[[today - 1, 45.0]]}
+            ]
+        })
+    }
+
+    #[test]
+    fn quota_backup_keeps_the_pins_and_daily_peaks_but_no_live_state_or_browser_files() {
+        let (old, new) = (folder("quota-source"), folder("quota-destination"));
+        let settings = "[ai]\nquota_appearance = \"dark\"\nquota_layout = \"both\"\nquota_app_profile = [\"antigravity\"]\n";
+        fill(&old, settings, "tea");
+        let original = quota_example();
+        kept::save(&old.join(QUOTA_FILE), &original).unwrap();
+        for name in ["quota-codex-web.json", "quota-claude-app.json", "quota-antigravity-profile.json", "com.pixelperch.quota.json", "calendars.json"] {
+            std::fs::write(old.join(name), "PRIVATE").unwrap();
+        }
+        std::fs::write(new.join("quota-codex-web.json"), "local reading").unwrap();
+        let backup = collect(&old).unwrap();
+        let bytes = serde_json::to_vec(&backup).unwrap();
+        let text = String::from_utf8_lossy(&bytes);
+        for key in ["PRIVATE", "\"at\"", "\"left\"", "\"warned\"", "\"reset\""] {
+            assert!(!text.contains(key));
+        }
+        stage(&new, parse(&bytes).unwrap(), NOBODY).unwrap();
+        assert!(finish_in(&new));
+        assert_eq!(collect(&new).unwrap(), backup);
+        assert_eq!(std::fs::read_to_string(new.join("quota-codex-web.json")).unwrap(), "local reading");
+        assert!(!new.join("quota-claude-app.json").exists());
+        let stored: serde_json::Value = kept::try_load(&new.join(QUOTA_FILE)).unwrap();
+        assert_eq!(stored["pins"], original["pins"]);
+        let rows = stored["series"].as_array().unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0]["days"], serde_json::json!([original["series"][0]["days"][1]]));
+        assert_eq!(rows[1]["days"], original["series"][1]["days"]);
+        assert_eq!(rows[0]["at"], 0);
+        assert!(rows[0]["reset"].is_null());
+        assert_eq!(rows[0]["warned"], 0);
+        for d in [old, new] { std::fs::remove_dir_all(d).unwrap(); }
+    }
+
+    #[test]
+    fn backups_without_ai_history_leave_it_alone_even_when_settings_fail() {
+        let d = folder("quota-legacy");
+        let mut legacy = serde_json::to_value(collect(&d).unwrap()).unwrap();
+        legacy.as_object_mut().unwrap().remove("ai_quota");
+        let original = quota_example();
+        kept::save(&d.join(QUOTA_FILE), &original).unwrap();
+        for blocked in [false, true] {
+            stage(&d, parse(&serde_json::to_vec(&legacy).unwrap()).unwrap(), NOBODY).unwrap();
+            if blocked {
+                std::fs::create_dir(d.join("config.toml.tmp")).unwrap();
+            }
+            assert_eq!(finish_in(&d), !blocked);
+            assert_eq!(kept::try_load::<serde_json::Value>(&d.join(QUOTA_FILE)).unwrap(), original);
+        }
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn invalid_quota_history_is_declined_before_anything_is_replaced() {
+        let d = folder("quota-invalid");
+        let mut data = quota_example();
+        kept::save(&d.join(QUOTA_FILE), &data).unwrap();
+        let good = serde_json::to_value(collect(&d).unwrap()).unwrap();
+        let reject = |path: &str, value: serde_json::Value| {
+            let mut candidate = good.clone();
+            *candidate["ai_quota"].pointer_mut(path).unwrap() = value;
+            assert!(parse(&serde_json::to_vec(&candidate).unwrap()).is_none(), "{path}");
+        };
+        reject("/pins/0/0/group", "private label".into());
+        reject("/pins/0/0/period", 0.into());
+        reject("/pins/1", good["ai_quota"]["pins"][0].clone());
+        reject("/series/0/days/0/1", 101.into());
+        reject("/series/0/days", serde_json::json!([[1, 2], [1, 3]]));
+        reject("/series/0/source", "unknown".into());
+        reject("/series/0", data["series"][0].clone()); // Contains live fields.
+        data["series"][0]["label"] = "private label".into();
+        kept::save(&d.join(QUOTA_FILE), &data).unwrap();
+        assert!(collect(&d).is_err());
+        std::fs::remove_dir_all(d).unwrap();
+    }
 
     #[test]
     fn a_backup_comes_back_on_another_pc_as_it_was() {
@@ -490,12 +607,15 @@ mod tests {
         let (a, b) = (folder("full"), folder("blocked"));
         fill(&a, "theme = \"black\"", "new");
         fill(&b, "theme = \"glass\"", "old");
+        let original = quota_example();
+        kept::save(&b.join(QUOTA_FILE), &original).unwrap();
         stage(&b, collect(&a).unwrap(), NOBODY).unwrap();
         // The settings come last; a folder in their way stops them.
         std::fs::create_dir(b.join("config.toml.tmp")).unwrap();
         assert!(!finish_in(&b));
         let now = collect(&b).unwrap();
         assert_eq!((now.settings.as_str(), now.notes[0].text.as_str()), ("theme = \"glass\"", "old"));
+        assert_eq!(kept::try_load::<serde_json::Value>(&b.join(QUOTA_FILE)).unwrap(), original);
         assert!(!b.join(WAITING).exists(), "it isn't tried for ever");
         [a, b].iter().for_each(|d| std::fs::remove_dir_all(d).unwrap());
     }

@@ -409,11 +409,11 @@ impl Panel for WallPanel {
         shelf.scroll = shelf.scroll.clamp(0.0, max_scroll(cards.len(), strip));
         crate::ui::scroll::report(strip, shelf.scroll, strip.w + max_scroll(cards.len(), strip), true, WHEEL_STEP);
         let scroll = shelf.scroll;
-        p.push_clip(strip);
+        p.push_clip(RectF { y: strip.y - 2.0, h: strip.h + 2.0, ..strip });
         for (i, pick) in cards.iter().enumerate() {
             let r = card_rect(i, strip, scroll);
             if let Some(seen) = visible(r, strip) {
-                self.draw_card(p, r, pick, i == 0, &theme);
+                crate::ui::hover::raised(p, r, RADIUS, strip, |p| self.draw_card(p, r, pick, i == 0, &theme));
                 hits.push(HitRegion { rect: seen, action: Action::Wall(WallAction::Choose(pick.clone())), drag: false });
             }
         }

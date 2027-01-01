@@ -76,6 +76,7 @@ enum Work {
 
 #[derive(Default)]
 pub struct ToolsPanel {
+    previews: Option<Arc<AtomicBool>>,
     shots: Vec<(PathBuf, ID2D1Bitmap1, (u32, u32))>,
     /// The screenshot key, as people write it.
     key: String,
@@ -129,6 +130,19 @@ fn rest_text(o: &Outcome) -> String {
 }
 
 impl ToolsPanel {
+    fn next_previews(&mut self) -> Arc<AtomicBool> {
+        self.cancel_previews();
+        let active = Arc::new(AtomicBool::new(true));
+        self.previews = Some(active.clone());
+        active
+    }
+
+    fn cancel_previews(&mut self) {
+        if let Some(old) = self.previews.take() {
+            old.store(false, Ordering::Relaxed);
+        }
+    }
+
     pub fn new() -> Self {
         Self::default()
     }
@@ -215,8 +229,10 @@ impl ToolsPanel {
         let tw = (row.w - GAP * (SHOWN as f32 - 1.0)) / SHOWN as f32;
         for (i, (_, bmp, size)) in self.shots.iter().enumerate() {
             let cell = RectF { x: row.x + i as f32 * (tw + GAP), w: tw, ..row };
-            p.round_rect(cell, 8.0, faint(theme.text, TILE_ALPHA));
-            p.image(bmp, fitted(*size, cell.inset(3.0)), 5.0);
+            crate::ui::hover::raised(p, cell, 8.0, row, |p| {
+                p.round_rect(cell, 8.0, faint(theme.text, TILE_ALPHA));
+                p.image(bmp, fitted(*size, cell.inset(3.0)), 5.0);
+            });
             hits.push(HitRegion { rect: cell, action: Action::Tool(ToolAction::OpenShot(i)), drag: false });
         }
     }
@@ -335,7 +351,7 @@ impl Panel for ToolsPanel {
     fn on_open(&mut self, ctx: &mut Ctx) {
         let key = ctx.cfg.screenshots.key;
         self.key = if key == Default::default() { String::new() } else { key.to_string() };
-        capture::look(ctx.tx.clone());
+        capture::look(ctx.tx.clone(), self.next_previews());
         // An Office may have come since.
         if let Work::Ready { kind, .. } = &self.work {
             self.engine = documents::engine(*kind);
@@ -343,7 +359,13 @@ impl Panel for ToolsPanel {
     }
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
+        self.cancel_previews();
         self.trouble = None;
+    }
+
+    fn on_rest(&mut self) {
+        // Keep fast reopen during interaction, release GPU previews at idle.
+        if self.previews.is_none() { self.shots = Vec::new(); }
     }
 
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
@@ -403,12 +425,15 @@ impl Panel for ToolsPanel {
                 true
             }
             News::Shot(s) => {
-                if s.is_ok() {
-                    capture::look(ctx.tx.clone());
+                if s.is_ok() && self.previews.is_some() {
+                    capture::look(ctx.tx.clone(), self.next_previews());
                 }
                 false
             }
-            News::Shots(list) => {
+            News::Shots(active, list) => {
+                if !self.previews.as_ref().is_some_and(|current| Arc::ptr_eq(current, active)) {
+                    return false;
+                }
                 let load = |t: &capture::Thumb| upload_pbgra(ctx.dev, t.size.0, t.size.1, &t.px).ok().map(|b| (t.file.clone(), b, t.size));
                 self.shots = list.iter().filter_map(load).collect();
                 true
@@ -426,6 +451,18 @@ impl Panel for ToolsPanel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn closing_or_refreshing_cancels_only_obsolete_previews() {
+        let mut panel = ToolsPanel::new();
+        let first = panel.next_previews();
+        let second = panel.next_previews();
+        assert!(!first.load(Ordering::Relaxed));
+        assert!(second.load(Ordering::Relaxed));
+        panel.cancel_previews();
+        assert!(!second.load(Ordering::Relaxed));
+        assert!(panel.previews.is_none());
+    }
 
     fn s(v: &[&str]) -> Vec<String> {
         v.iter().map(|x| x.to_string()).collect()

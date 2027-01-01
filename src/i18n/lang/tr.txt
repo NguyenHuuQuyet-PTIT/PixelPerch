@@ -806,12 +806,9 @@ IME mode	IME modu
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	Çince, Japonca veya Korece klavyenin kendi harflerini mi yoksa İngilizce mi yazdığı
 Which one?	Hangisi?
 Backup	Yedek
-Settings, notes, tasks and reminders in one file	Ayarlar, notlar, görevler ve anımsatıcılar tek dosyada
 Export	Dışa aktar
 Restore	Geri yükle
 Restore and restart	Geri yükle ve yeniden başlat
-Saved. Anyone who has the file can read the notes in it.	Kaydedildi. Dosyaya sahip olan herkes içindeki notları okuyabilir.
-This replaces your settings, notes, tasks and reminders.	Ayarlarınızın, notlarınızın, görevlerinizin ve anımsatıcılarınızın yerine geçer.
 The backup couldn't be saved.	Yedek kaydedilemedi.
 This is no PixelPerch backup, or it is damaged.	Bu bir PixelPerch yedeği değil ya da bozuk.
 The backup couldn't be restored. Nothing was changed.	Yedek geri yüklenemedi. Hiçbir şey değiştirilmedi.
@@ -1020,7 +1017,6 @@ Assign to day	Gündüze ata
 Assign to night	Geceye ata
 Battery	Pil
 Battery saver	Pil tasarrufu
-CPU 90 °C, GPU 85 °C, battery 45 °C where available	Sensör varsa CPU 90 °C, GPU 85 °C, pil 45 °C
 Check plan	Planı kontrol et
 Choose a colour or file in Windows	Windows’ta renk veya dosya seçin
 Claude redirected to plans. Check Usage or try Refresh.	Claude planlar sayfasına yönlendirdi. Kullanımı kontrol edin veya Yenile’yi deneyin.
@@ -1066,3 +1062,13 @@ Theme saved	Tema kaydedildi
 Unpin	Sabitlemeyi kaldır
 Unpin all	Tüm sabitlemeleri kaldır
 Wheel and touch scrolling always work	Tekerlekle ve dokunarak kaydırma her zaman çalışır
+Alert threshold	Uyarı eşiği
+Check interval	Ölçüm aralığı
+No reading	Ölçüm yok
+Only sensors reporting a temperature can trigger alerts	Yalnız sıcaklık bildiren sensörler uyarı verir
+Outdated	Güncel değil
+Saved. Anyone with this file can read your data.	Kaydedildi. Bu dosyaya sahip herkes verilerinizi okuyabilir.
+Settings, notes, tasks, reminders and AI pins & history	Ayarlar, notlar, görevler, anımsatıcılar, sabitlenenler ve yapay zekâ geçmişi
+Temperature alert	Sıcaklık uyarısı
+This replaces your saved data, including AI history if present.	Verileriniz ve yedekte varsa yapay zekâ geçmişiniz değiştirilecek.
+Waiting	Bekleniyor

@@ -499,13 +499,14 @@ impl Panel for ClipPanel {
         self.scroll = clamp_scroll(self.scroll, shown.len(), CARD_W, CARD_GAP, strip.w);
         crate::ui::scroll::report(strip, self.scroll, shown.len() as f32 * (CARD_W + CARD_GAP) - CARD_GAP, true, WHEEL_STEP);
         let now = now_unix_ms();
-        p.push_clip(strip);
+        p.push_clip(RectF { y: strip.y - 2.0, h: strip.h + 2.0, ..strip });
         for (i, it) in shown.into_iter().enumerate() {
             let x = strip.x + i as f32 * (CARD_W + CARD_GAP) - self.scroll;
             if x + CARD_W < strip.x || x > strip.x + strip.w {
                 continue;
             }
-            self.draw_card(p, RectF { x, w: CARD_W, ..strip }, it, now, hits);
+            let card = RectF { x, w: CARD_W, ..strip };
+            crate::ui::hover::raised(p, card, CARD_R, strip, |p| self.draw_card(p, card, it, now, hits));
         }
         p.pop_clip();
         // Cards cut off at the edges must not take clicks outside the strip.

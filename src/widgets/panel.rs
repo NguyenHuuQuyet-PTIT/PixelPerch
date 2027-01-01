@@ -309,16 +309,18 @@ impl WidgetsPanel {
         for (d, cell) in self.drives.iter().zip(&cells) {
             let wide = cell.w == inner.w;
             let card = drives::card(*cell);
-            p.round_rect(card, CARD_RADIUS, faint(theme.text, BUTTON_ALPHA));
-            hits.push(HitRegion { rect: card, action: Action::Widget(WidgetAction::OpenDrive(d.letter)), drag: false });
-            let side = if wide { CARD_SIDE } else { CARD_SIDE_NARROW };
-            let top = card.y + (card.h - LINE_H) / 2.0;
-            let line = RectF { x: card.x + side, y: top, w: card.w - 2.0 * side, h: 16.0 };
-            let left = style(11.5, 400, theme.text);
-            let (name, free) = drive_words(d, wide, |name, free| p.text_width(name, &left) + WORDS_APART + p.text_width(free, &right) <= line.w);
-            p.text(&name, line, &left);
-            p.text(&free, line, &right);
-            p.progress(RectF { y: top + LINE_H - 6.0, h: 4.0, ..line }, d.value, theme.accent);
+            crate::ui::hover::raised(p, card, CARD_RADIUS, inner, |p| {
+                p.round_rect(card, CARD_RADIUS, faint(theme.text, BUTTON_ALPHA));
+                hits.push(HitRegion { rect: card, action: Action::Widget(WidgetAction::OpenDrive(d.letter)), drag: false });
+                let side = if wide { CARD_SIDE } else { CARD_SIDE_NARROW };
+                let top = card.y + (card.h - LINE_H) / 2.0;
+                let line = RectF { x: card.x + side, y: top, w: card.w - 2.0 * side, h: 16.0 };
+                let left = style(11.5, 400, theme.text);
+                let (name, free) = drive_words(d, wide, |name, free| p.text_width(name, &left) + WORDS_APART + p.text_width(free, &right) <= line.w);
+                p.text(&name, line, &left);
+                p.text(&free, line, &right);
+                p.progress(RectF { y: top + LINE_H - 6.0, h: 4.0, ..line }, d.value, theme.accent);
+            });
         }
     }
 
@@ -372,15 +374,17 @@ impl WidgetsPanel {
         p.text(tr("Timer"), RectF { h: 18.0, ..inner }, &mid(13.0, 600, theme.text));
         let list = minute_columns(inner) == 1;
         for (m, b) in MINUTES.into_iter().zip(minute_rows(inner)) {
-            p.round_rect(b, (b.h / 2.0).min(14.0), faint(theme.text, BUTTON_ALPHA));
-            if list {
-                p.text(&format!("{m} {}", tr("min")), b, &mid(13.0, 600, theme.text));
-            } else {
-                // Too narrow for "5 min" on one line: the number over the word.
-                p.text(&m.to_string(), RectF { y: b.y + b.h / 2.0 - 17.0, h: 20.0, ..b }, &mid(15.0, 600, theme.text));
-                p.text(tr("min"), RectF { y: b.y + b.h / 2.0 + 2.0, h: 14.0, ..b }, &mid(10.0, 400, theme.subtext));
-            }
-            hits.push(HitRegion { rect: b, action: Action::Widget(WidgetAction::Start(m)), drag: false });
+            crate::ui::hover::raised(p, b, (b.h / 2.0).min(14.0), inner, |p| {
+                p.round_rect(b, (b.h / 2.0).min(14.0), faint(theme.text, BUTTON_ALPHA));
+                if list {
+                    p.text(&format!("{m} {}", tr("min")), b, &mid(13.0, 600, theme.text));
+                } else {
+                    // Too narrow for "5 min" on one line: the number over the word.
+                    p.text(&m.to_string(), RectF { y: b.y + b.h / 2.0 - 17.0, h: 20.0, ..b }, &mid(15.0, 600, theme.text));
+                    p.text(tr("min"), RectF { y: b.y + b.h / 2.0 + 2.0, h: 14.0, ..b }, &mid(10.0, 400, theme.subtext));
+                }
+                hits.push(HitRegion { rect: b, action: Action::Widget(WidgetAction::Start(m)), drag: false });
+            });
         }
     }
 

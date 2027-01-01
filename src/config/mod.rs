@@ -141,6 +141,10 @@ pub struct General {
     pub game_mode: bool,
     pub battery_saver: bool,
     pub temperature_alerts: bool,
+    pub cpu_alert_c: u32,
+    pub gpu_alert_c: u32,
+    pub battery_alert_c: u32,
+    pub temperature_interval_s: u32,
     pub show_scrollbar: bool,
     pub start_with_windows: bool,
     /// Look for new versions on GitHub.
@@ -170,9 +174,33 @@ pub enum Motion {
     Advanced,
 }
 
+impl General {
+    // Shared by config imports and the Settings sliders. These are alert preferences,
+    // never firmware settings or a substitute for the hardware's thermal protection.
+    pub const PROCESSOR_RANGE_C: (u32, u32) = (50, 100);
+    pub const BATTERY_RANGE_C: (u32, u32) = (35, 55);
+    pub const INTERVAL_RANGE_S: (u32, u32) = (10, 120);
+
+    pub fn temperature_limits(&self) -> [u32; 3] {
+        [self.cpu_alert_c, self.gpu_alert_c, self.battery_alert_c]
+    }
+
+    fn normalize_temperatures(&mut self) {
+        let (min, max) = Self::PROCESSOR_RANGE_C;
+        self.cpu_alert_c = self.cpu_alert_c.clamp(min, max);
+        self.gpu_alert_c = self.gpu_alert_c.clamp(min, max);
+        let (min, max) = Self::BATTERY_RANGE_C;
+        self.battery_alert_c = self.battery_alert_c.clamp(min, max);
+        let (min, max) = Self::INTERVAL_RANGE_S;
+        self.temperature_interval_s = self.temperature_interval_s.clamp(min, max);
+    }
+}
+
 impl Default for General {
     fn default() -> Self {
-        Self { motion: Motion::default(), game_mode: true, battery_saver: true, temperature_alerts: false, show_scrollbar: false, start_with_windows: true, updates: true, show_tray_icon: true, follow: FollowMode::Follow, fixed_monitor: None, language: crate::i18n::SYSTEM.to_string(), windows_accent: false, alt_tab: Opens::Windows }
+        Self { motion: Motion::default(), game_mode: true, battery_saver: true, temperature_alerts: false,
+            cpu_alert_c: 90, gpu_alert_c: 85, battery_alert_c: 45, temperature_interval_s: 30,
+            show_scrollbar: false, start_with_windows: true, updates: true, show_tray_icon: true, follow: FollowMode::Follow, fixed_monitor: None, language: crate::i18n::SYSTEM.to_string(), windows_accent: false, alt_tab: Opens::Windows }
     }
 }
 
@@ -1423,6 +1451,7 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
         line: e.span().map(|s| text[..s.start.min(text.len())].matches('\n').count() + 1),
         message: e.message().to_string(),
     })?;
+    cfg.general.normalize_temperatures();
     cfg.add_builtin_themes();
     accent::apply(&mut cfg, text);
     if let Some(percent) = cfg.island.opacity {
@@ -1821,6 +1850,26 @@ speed = \"quick\"
         assert_eq!((i.slim_w, i.slim_h), (120.0, 6.0));
         assert_eq!(parse("[island]
 dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
+    }
+
+    #[test]
+    fn old_heat_settings_keep_their_defaults_and_do_not_start_monitoring_on_their_own() {
+        assert!(!parse("").unwrap().general.temperature_alerts);
+        let g = parse("[general]\ntemperature_alerts = true").unwrap().general;
+        assert!(g.temperature_alerts);
+        assert_eq!(g.temperature_limits(), [90, 85, 45]);
+        assert_eq!(g.temperature_interval_s, 30);
+    }
+
+    #[test]
+    fn heat_limits_and_sampling_are_bounded_independently_on_import() {
+        let g = parse("[general]\ncpu_alert_c = 150\ngpu_alert_c = 0\nbattery_alert_c = 500\ntemperature_interval_s = 0").unwrap().general;
+        assert_eq!(g.temperature_limits(), [100, 50, 55]);
+        assert_eq!(g.temperature_interval_s, 10);
+        let g = parse("[general]\ncpu_alert_c = 70\ngpu_alert_c = 71\nbattery_alert_c = 0\ntemperature_interval_s = 400").unwrap().general;
+        assert_eq!(g.temperature_limits(), [70, 71, 35]);
+        assert_eq!(g.temperature_interval_s, 120);
+        assert!(parse("[general]\ntemperature_interval_s = -1").is_err());
     }
 
     #[test]

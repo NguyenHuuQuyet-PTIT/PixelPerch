@@ -1,14 +1,11 @@
 //! The Screen time tab: a week, a month or a year at the left, the apps of
 //! what is picked there at the right.
 
-use std::collections::HashMap;
 use std::sync::Arc;
 
-use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
-
 use super::span::{Scale, Span, change, count, month_days};
-use super::watch::{Counter, read_icons};
-use super::{DAYS, History, Icon, Log, MINUTE, News, RECENT, Used, short_time_text, time_text};
+use super::watch::Counter;
+use super::{DAYS, History, Log, MINUTE, News, RECENT, Used, short_time_text, time_text};
 use crate::calendar::dates::{Day, Month, week_start};
 use crate::calendar::panel::on_accent;
 use crate::clipboard::panel::{clear_confirmed, tick_ms};
@@ -16,7 +13,7 @@ use crate::config::{Rgba, data_dir};
 use crate::events::AppEvent;
 use crate::layout::RectF;
 use crate::panels::{Ctx, Panel, PanelId};
-use crate::render::image::upload_pbgra;
+use crate::ui::app_icons;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
 use crate::i18n::{tr, trf};
@@ -84,8 +81,6 @@ pub struct TimePanel {
     /// The day it was drawn last: it may be open at midnight.
     today: i64,
     week_starts: u8,
-    /// None while one is read, and when an app has none.
-    icons: HashMap<String, Option<ID2D1Bitmap1>>,
     scroll: f32,
     clear_armed: Option<u64>,
 }
@@ -154,7 +149,6 @@ impl TimePanel {
             span: Span::today(today),
             today,
             week_starts: 0,
-            icons: HashMap::new(),
             scroll: 0.0,
             clear_armed: None,
         }
@@ -172,7 +166,7 @@ impl TimePanel {
         }
     }
 
-    /// And what drawing it needs: the older days, and the apps' icons.
+    /// Ask for older days only when the selected range needs them.
     fn read(&mut self, ctx: &Ctx) {
         self.see();
         if let Some(c) = &self.counter
@@ -180,19 +174,6 @@ impl TimePanel {
             && self.span.needs_older(self.today)
         {
             self.asked = Some(c.read_older(ctx.tx.clone()));
-        }
-        let mut bare = Vec::new();
-        for Used { name, .. } in self.history.apps(self.span.days(self.today)).into_iter().take(MOST) {
-            // Where an app is may be known only from the older days.
-            if !self.icons.contains_key(&name)
-                && let Some(exe) = self.history.exe(&name).map(String::from)
-            {
-                self.icons.insert(name.clone(), None);
-                bare.push((name, exe));
-            }
-        }
-        if !bare.is_empty() {
-            read_icons(bare, ctx.tx.clone());
         }
     }
 
@@ -459,8 +440,9 @@ impl TimePanel {
                 continue;
             }
             let icon = RectF { x: row.x, y: row.y + (ROW_H - ICON) / 2.0 - 1.0, w: ICON, h: ICON };
-            match self.icons.get(name).and_then(Option::as_ref) {
-                Some(b) => p.scaled_image(b, icon),
+            // Only visible rows request an image, even for a long history.
+            match self.history.exe(name).and_then(app_icons::get_exe) {
+                Some(b) => p.scaled_image(&b, icon),
                 None => p.icon(GLYPH_APP, icon, 16.0, theme.subtext),
             }
             let st = TextStyle { size: 12.5, color: theme.text, ..TextStyle::default() };
@@ -496,6 +478,7 @@ impl Panel for TimePanel {
     }
 
     fn on_open(&mut self, ctx: &mut Ctx) {
+        app_icons::start(ctx.tx.clone());
         self.week_starts = week_start();
         self.today = Day::today().number();
         self.span = Span::today(self.today);
@@ -505,9 +488,6 @@ impl Panel for TimePanel {
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
         self.clear_armed = None;
-        // The icons of the last days stay; those of long ago go too.
-        let recent = self.history.recent.known();
-        self.icons.retain(|name, icon| icon.is_some() && recent.contains_key(name));
         self.let_go();
     }
 
@@ -554,23 +534,11 @@ impl Panel for TimePanel {
     }
 
     fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool {
-        let AppEvent::ScreenTime(news) = e else { return false };
-        match news {
-            News::Older(number, older) => {
-                if !self.take(*number, older.clone()) {
-                    return false;
-                }
-                self.read(ctx);
-            }
-            News::Icons(icons) => {
-                for Icon { name, size, pixels } in icons {
-                    // A read started before the tab closed may be late.
-                    if let Some(slot) = self.icons.get_mut(name) {
-                        *slot = upload_pbgra(ctx.dev, size.0, size.1, pixels).ok();
-                    }
-                }
-            }
+        let AppEvent::ScreenTime(News::Older(number, older)) = e else { return false };
+        if !self.take(*number, older.clone()) {
+            return false;
         }
+        self.read(ctx);
         true
     }
 
@@ -730,7 +698,7 @@ mod tests {
             };
             let to = if back < 14 { &mut t.history.recent } else { &mut older };
             for (name, _, _, minutes) in apps {
-                to.add(today - back, &App { name: name.into(), exe: String::new() }, minutes * 600 * part);
+                to.add(today - back, &App { name: name.into(), exe: name.into() }, minutes * 600 * part);
             }
         }
         for (name, minutes) in [("Chat", 185), ("Music", 142), ("Browser", 75), ("Code editor", 34)] {
@@ -741,7 +709,7 @@ mod tests {
         (t.asked, t.came) = (Some(0), true);
         for (name, glyph, c, _) in apps {
             let icon = shot::app_icon(p, 40, glyph, c);
-            t.icons.insert(name.into(), Some(icon));
+            app_icons::fixture(name, icon);
         }
         t
     }
