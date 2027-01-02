@@ -4,6 +4,36 @@ What changed in each version of PixelPerch, newest first: the notes of each rele
 
 The setup and portable links in every entry download the [latest PixelPerch AI release](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest). Notes through 1.4.2 describe the [original PixelPerch project](https://github.com/Rover1218/PixelPerch).
 
+# 1.12.3 (2027-01-02)
+
+**PixelPerch AI 1.12.3** bổ sung cách tự đồng bộ Antigravity Web khi tab nền không hiện hạn mức và giảm bộ nhớ dùng khi Island nghỉ trong phiên dài.
+
+## Which file do I need?
+
+| Máy Windows | Bản cài đặt | Bản chạy trực tiếp |
+|---|---|---|
+| Intel hoặc AMD x64 | [PixelPerch-Setup.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip) |
+| ARM64, gồm Snapdragon | [PixelPerch-Setup-arm64.exe](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip) |
+
+- Windows 10 phiên bản 2004 trở lên hoặc Windows 11. Nếu dùng bản ZIP, giải nén toàn bộ vào thư mục mới rồi chạy `pixelperch.exe`.
+- Thoát bản gốc trước khi mở PixelPerch AI. Trình cài tạo thư mục và lối tắt riêng. Hai bản dùng chung cơ chế nhận thông báo của Windows. Nếu bản gốc đang giữ quyền này, bản AI sẽ giữ nguyên đăng ký của bản gốc.
+- Các tệp `update.json` và `update-arm64.json` dành cho trình cập nhật. Bản fork dùng khóa ký cập nhật riêng. Các tệp EXE chưa được ký Authenticode.
+
+## Antigravity Web
+
+- Sau khi cập nhật, vào trang quản lý tiện ích của Chrome, Edge hoặc Brave và **Nạp lại** PixelPerch một lần trong mỗi hồ sơ. Kiểm tra phiên bản **1.8.3**. Đăng nhập, bật Antigravity, cấp quyền trang và giữ một cửa sổ trình duyệt thông thường của hồ sơ đó mở.
+- Nếu tab nền không hiện **Settings → Usage**, tiện ích có thể tự thử lại trong một cửa sổ nhỏ ở góc màn hình. Tiện ích ghi nhớ cách này sau khi đọc thành công. Không cần bấm làm mới mỗi lần. Trang có thể hiện trong vài giây và không cần thêm quyền.
+- PixelPerch kiểm tra trạng thái toàn màn hình, chơi game và trình chiếu trước khi cho phép mở cửa sổ. Tiện ích yêu cầu trình duyệt giữ nguyên tiêu điểm và tự đóng tab tạm khi xong. Nếu bạn tiếp quản, tiện ích để lại cửa sổ cho bạn. Tắt riêng Antigravity để ngừng kiểm tra dịch vụ này.
+- Số liệu và giờ đặt lại phụ thuộc vào thông tin dịch vụ hiển thị. Nếu thiếu mốc đặt lại, ứng dụng để trống.
+
+## Bộ nhớ khi chạy lâu
+
+Khi Island nghỉ, PixelPerch kiểm tra RAM vật lý riêng của tiến trình chính và giải phóng bộ đệm không còn dùng. Nếu mức sử dụng vẫn cao ở lần đo tiếp theo, ứng dụng có thể yêu cầu Windows thu hồi các trang nhớ. Cơ chế này giữ nguyên độ phân giải biểu tượng. Mức 23 MiB là mục tiêu, RAM thực tế còn phụ thuộc vào máy và các tính năng đang dùng.
+
+## Đọc nhiệt độ trên máy khác
+
+Bật **Cài đặt → Chung → Cảnh báo nhiệt độ**. Không bắt buộc cài HWiNFO. PixelPerch có thể đọc nhiệt độ CPU, GPU và pin trên máy có phần cứng và trình điều khiển tương thích. Với pin, ứng dụng hỏi trình điều khiển Windows và lớp WMI `BatteryTemperature`. Máy có thể báo phần trăm pin nhưng không cung cấp nhiệt độ. Công cụ tùy chọn chỉ giúp khi công cụ đó thực sự đọc và chia sẻ được nhiệt độ pin. Khi thiếu số đo, PixelPerch bỏ qua cảnh báo cho cảm biến đó.
+
 # 1.12.2 (2027-01-02)
 
 **PixelPerch AI 1.12.2** mở rộng hỗ trợ cảm biến trên Windows, tự kiểm tra hạn mức Web khi đóng bảng và giảm bộ nhớ đệm của Start.

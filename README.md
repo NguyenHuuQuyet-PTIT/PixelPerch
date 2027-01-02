@@ -15,12 +15,18 @@ Later dates include the day and month. A dash means the reading or reset
 time is unavailable. Only a reported zero is shown as **0%**. Pin either
 period, or open a service for its countdown and last update time.
 
-### New in 1.12.2
+### New in 1.12.3
 
-The optional browser companion **1.8.2** checks enabled services even
-when the panel is closed. Reload the unpacked extension once after upgrading.
-Start loads icons near the visible rows and releases large caches after closing.
-Thermal alerts now recognise two more local sources on supported hardware.
+Reload the optional browser companion **1.8.3** once after upgrading.
+When Antigravity cannot display Usage in an inactive tab, the companion
+can retry automatically in a small window near a corner of the screen.
+The window can be visible. It opens without requesting focus and closes
+after the check unless you take control of it.
+
+During long sessions PixelPerch checks its own private working set when
+idle. It releases unused caches first. If a later sample is still high,
+it can ask Windows to reclaim resident pages. This does not impose a RAM
+cap or reduce icon resolution.
 
 ### Island and settings
 
@@ -42,6 +48,11 @@ mode. Another warning needs a reading at least 5°C below the threshold
 first. Fullscreen banners use the system tray when the island is hidden
 and are subject to Windows notification settings. A missing reading does
 not mean the device is cool. This is an informational monitor.
+
+No separate monitoring app is required. For battery temperature PixelPerch
+can query the Windows battery driver and the WMI `BatteryTemperature` class.
+A driver may report charge and power without reporting temperature.
+An optional tool only helps if it can expose an actual battery sensor.
 
 PixelPerch can read local HWiNFO Sensors shared memory, supported ASUS
 temperature queries, Windows battery and graphics drivers, and compatible
@@ -70,14 +81,14 @@ to update once per second. Each visit starts a new graph. A dash means a
 reading is unavailable. Small working sets use KB or bytes. Network speed
 combines incoming and outgoing bytes on active physical interfaces.
 
-### Connect a browser in PixelPerch AI 1.12.2
+### Connect a browser in PixelPerch AI 1.12.3
 
 1. Choose **Web → a service → Connect and open guide**. This registers the
    local connection and opens the guide and extension folder. If already
    registered, choose **Open setup guide**. If all three browsers are linked
    to the same recognized older portable copy, choose **Move link here**
    to switch to the new folder. Load the new extension from this folder.
-2. Load the bundled extension **1.8.2** in Chrome, Edge or Brave. After an
+2. Load the bundled extension **1.8.3** in Chrome, Edge or Brave. After an
    in-place update, reload the unpacked extension once in each profile.
    Choose **Web**, sign in to the services you want, enable their switches
    and grant site access. Keep a normal window of that profile open.
@@ -93,8 +104,11 @@ The extension checks due services on connection, about every ten minutes
 after successful readings and at reported resets, even with the dashboard
 closed and nothing pinned. The browser may delay checks during sleep. The
 dashboard, a pin or opening the extension popup can request a new reading
-after five minutes. Each batch shares one temporary inactive tab. The
-extension closes it when done unless you take control of it.
+after five minutes. Services normally share one temporary inactive tab.
+Antigravity can use the small Usage window described above. The extension
+remembers when that works. PixelPerch checks for fullscreen activity,
+games and presentations before allowing the window. Disable Antigravity
+in the extension to stop automatic visits for this service.
 
 Temporary failures retry after one, five and fifteen minutes, then pause.
 If prompted, sign in or check your plan and return to the usage page.

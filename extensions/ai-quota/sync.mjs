@@ -36,9 +36,9 @@ export async function retireServices(api) {
   // Settings. Give the direct Usage route one chance on upgrade, even if
   // the worker wakes repeatedly. Never bypass a login or change opt-in.
   const last = config['status-antigravity'];
-  if (current.includes('antigravity') && !config.agUsageRoute) {
+  if (current.includes('antigravity') && config.agUsageRoute !== 4) {
     const retry = ['unreadable', 'error', 'paused', 'offline'].includes(last?.state);
-    await storage.set({ agUsageRoute: 1, ...(retry && { 'status-antigravity': { ...last, at: 0, failures: 1 } }) });
+    await storage.set({ agUsageRoute: 4, ...(retry && { 'status-antigravity': { ...last, at: 0, failures: 1 } }) });
   }
   if (current.length !== enabled.length) await storage.set({ enabled: current });
   if (obsolete.length) await storage.remove(obsolete);
@@ -76,6 +76,10 @@ const temporary = status => ['error', 'offline', 'paused', 'unreadable'].include
 export function record(previous, outcome, at) {
   if (!temporary(outcome)) return { at, ...outcome };
   const last = temporary(previous) && Number.isInteger(previous.failures) ? previous.failures : 0;
+  // Waiting for a fullscreen session to end does not attempt a network read.
+  if (outcome.state === 'paused' && outcome.waitForDesktop) {
+    return { at, ...outcome, failures: Math.max(0, last) };
+  }
   return { at, ...outcome, failures: Math.min(backoff.length + 1, Math.max(last, 0) + 1) };
 }
 
@@ -87,6 +91,9 @@ export function automaticAt(previous, now) {
     const reset = Number.isSafeInteger(previous.reset) && previous.reset > previous.at ? previous.reset : Infinity;
     return Math.min(previous.at + 600, reset);
   }
+  // A game can last longer than the transient error retry budget. Ask
+  // only the local availability gate again, without repeatedly loading a site.
+  if (previous?.state === 'paused' && previous.waitForDesktop) return previous.at + 300;
   if (!temporary(previous)) return Infinity;
   const wait = backoff[(previous.failures || 1) - 1];
   return wait ? previous.at + wait : Infinity;
@@ -264,10 +271,10 @@ async function execute(api, id, func, args, timeout) {
   } finally { clearTimeout(timer); }
 }
 
-async function visit(api, provider, url, current, pause, batch) {
+async function visit(api, provider, url, current, pause, batch, budget = 19000) {
   if (!await batch.navigate(url, current)) return { state: 'paused' };
   const completed = [];
-  const until = Date.now() + 19000;
+  const until = Date.now() + budget;
   let state = 'unreadable';
   for (let attempt = 0; attempt < 24 && Date.now() < until; attempt++) {
     await pause(attempt < 4 ? 400 : 850);
@@ -278,6 +285,7 @@ async function visit(api, provider, url, current, pause, batch) {
     const id = view.id;
     const before = view.url;
     const route = usagePage(before);
+    if (batch.directOnly && route?.provider === provider && before !== url) return { state: 'unreadable' };
     if (route?.provider !== provider) {
       // Chrome withholds URLs of other origins. No access to the sign-in page.
       if (upgradePage(provider, before)) return { state: 'plan' };
@@ -297,7 +305,7 @@ async function visit(api, provider, url, current, pause, batch) {
         }
         continue;
       }
-      if (attempt >= 2 && !batch.stopped && !completed.includes('usage') && ['gemini', 'antigravity'].includes(provider)
+      if (!batch.directOnly && attempt >= 2 && !batch.stopped && !completed.includes('usage') && ['gemini', 'antigravity'].includes(provider)
           && !/\/settings\/usage\/?$/.test(route.pathname)
           && !(provider === 'antigravity' && new URL(before).searchParams.get('settingsScreen') === 'Usage')) {
         const currentTab = await batch.inspect();
@@ -365,7 +373,100 @@ export async function showUsage(api, provider, current, target, pause = delay) {
   }
 }
 
-export async function collect(api, provider, current, pause = delay, target = 'web', preferred = 0, batch) {
+// Remote sometimes leaves only a loading shell in an inactive tab. In a
+// separate unfocused window the single Usage tab can render without taking
+// selection from the user's window. The tab is never looked up by URL.
+// Stop owning it permanently on focus, detach, pin, grouping or user activity.
+function usageWindow(api, pause) {
+  let win, id, stopped = false;
+  const focused = new Set();
+  function focus(windowId) {
+    if (win == null) focused.add(windowId);
+    else if (windowId === win) stopped = true;
+  }
+  function claim(tabId) { if (tabId === id) stopped = true; }
+  const listeners = [
+    [api.windows.onFocusChanged, focus],
+    [api.tabs.onDetached, claim], [api.tabs.onRemoved, claim], [api.tabs.onMoved, claim],
+    [api.tabs.onUpdated, (tabId, change) => {
+      if (change.pinned || change.audible || shared(change)) claim(tabId);
+    }],
+  ];
+  async function inspect() {
+    if (stopped || !assigned(win) || !assigned(id)) return;
+    const w = await api.windows.get(win, { populate: true });
+    const tab = w?.tabs?.[0];
+    if (w?.id !== win || w.type !== 'popup' || w.incognito || w.focused !== false ||
+        w.tabs?.length !== 1 || tab?.id !== id || tab.windowId !== win || !tab.active ||
+        tab.pinned || tab.incognito || tab.audible || shared(tab)) stopped = true;
+    if (!stopped) return tab;
+  }
+  async function navigate(url, current) {
+    if (url !== sites.antigravity.urls[0] || win != null) return false;
+    const parent = await api.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => null);
+    if (!parent || !assigned(parent.id) || parent.incognito || !await current()) return false;
+    for (const [event, fn] of listeners) event?.addListener(fn);
+    const placeholder = api.runtime.getURL('usage.html');
+    const created = await api.windows.create({ type: 'popup', focused: false, width: 540, height: 440, url: placeholder });
+    win = created?.id;
+    if (!assigned(win) || win === parent.id || created.incognito || created.focused || focused.has(win)) {
+      stopped = true;
+      return false;
+    }
+    // Chromium may return an empty tab list until the extension page starts.
+    // Only adopt our own staging page, never a newly added user tab.
+    let first = created.tabs;
+    const pending = tabs => !tabs?.length || (tabs.length === 1 && !tabs[0].pendingUrl &&
+      (!tabs[0].url || tabs[0].url === 'about:blank'));
+    for (let i = 0; pending(first) && i < 6 && !stopped; i++) {
+      if (i) await pause(100);
+      const snapshot = await api.windows.get(win, { populate: true });
+      if (snapshot?.id !== win || snapshot.focused !== false || snapshot.type !== 'popup' || snapshot.incognito) return false;
+      first = snapshot.tabs;
+    }
+    if (stopped || first?.length !== 1 || !assigned(first[0].id) ||
+        (first[0].pendingUrl || first[0].url) !== placeholder) return false;
+    id = first[0].id;
+    // Ask from the loading page. Service workers have no native parent.
+    for (let i = 0; i < 14; i++) {
+      await pause(i === 0 ? 350 : 125);
+      const view = await inspect();
+      if (!view || !await current() || stopped) return false;
+      if (view.status !== 'complete' || view.pendingUrl || view.url !== placeholder) continue;
+      let placed;
+      try {
+        placed = await api.runtime.sendMessage({ action: 'placeUsage', tab: id });
+      } catch { continue; }
+      if (placed === undefined) continue;
+      if (placed !== true || !await current()) return false;
+      const verified = await inspect();
+      if (verified?.url !== placeholder || verified.pendingUrl || stopped) return false;
+      await api.tabs.update(id, { url });
+      return !stopped;
+    }
+    return false;
+  }
+  async function close() {
+    try {
+      for (const wait of [0, 150, 500, 1500]) {
+        if (stopped || !assigned(id)) break;
+        if (wait) await pause(wait);
+        try {
+          if (!await inspect() || stopped) break;
+          // Removing only this tab cannot destroy other tabs in a race.
+          await api.tabs.remove(id);
+          break;
+        } catch { /* A closing or temporarily busy window. */ }
+      }
+    } finally {
+      for (const [event, fn] of listeners) event?.removeListener(fn);
+      stopped = true;
+    }
+  }
+  return { directOnly: true, navigate, inspect, close, get stopped() { return stopped; } };
+}
+
+export async function collect(api, provider, current, pause = delay, target = 'web', preferred = 0, batch, preferWindow = false) {
   if (!ids.includes(provider) || !['web', 'profile'].includes(target)) return { state: 'paused' };
   const tab = batch || backgroundTab(api, pause);
   const valid = async () => !tab.stopped && current() && await allowed(api, provider) && current() && !tab.stopped;
@@ -378,14 +479,30 @@ export async function collect(api, provider, current, pause = delay, target = 'w
     }
     for (const index of order) {
       if (!await valid()) return { state: 'paused' };
-      const result = await visit(api, provider, urls[index], valid, pause, tab);
+      const canRender = provider === 'antigravity' && api.windows.create &&
+        api.windows.get && api.windows.onFocusChanged;
+      let viaWindow = false;
+      let result = canRender && preferWindow ? { state: 'unreadable' }
+        : await visit(api, provider, urls[index], valid, pause, tab, canRender ? 9000 : 19000);
+      if (canRender && result.state === 'unreadable' && await valid()) {
+        // Check fullscreen before creating anything, then again in the host
+        // immediately before placing the owned window. Fail closed on older hosts.
+        const ready = await deliver(api, { antigravityWindow: 'available' });
+        if (!await valid()) return { state: 'paused' };
+        if (!ready?.ok) return { state: 'paused', waitForDesktop: true, viaWindow: true };
+        const surface = usageWindow(api, pause);
+        try {
+          result = await visit(api, provider, urls[index], valid, pause, surface, 13500);
+          viaWindow = true;
+        } finally { await surface.close(); }
+      }
       if (result.state === 'unreadable') continue;
       if (result.state !== 'ok' || !await valid()) return { state: result.state === 'ok' ? 'paused' : result.state };
       const reading = target === 'profile' ? { ...result.data, target } : result.data;
       const reply = await deliver(api, reading);
       if (!reply?.ok) return { state: 'offline' };
       const deadlines = result.data.limits.map(l => l.reset).filter(Number.isSafeInteger);
-      return { state: 'ok', ...(index && { route: index }), ...(deadlines.length && { reset: Math.min(...deadlines) }) };
+      return { state: 'ok', ...(viaWindow && { viaWindow: true }), ...(index && { route: index }), ...(deadlines.length && { reset: Math.min(...deadlines) }) };
     }
     return { state: 'unreadable' };
   } catch {

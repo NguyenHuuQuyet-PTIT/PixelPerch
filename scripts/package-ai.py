@@ -22,6 +22,7 @@ FILES = (
     "extensions/ai-quota/popup.html", "extensions/ai-quota/popup.css",
     "extensions/ai-quota/popup.mjs", "extensions/ai-quota/read.mjs",
     "extensions/ai-quota/sync.mjs", "extensions/ai-quota/worker.mjs",
+    "extensions/ai-quota/usage.html", "extensions/ai-quota/usage.mjs",
 )
 
 

@@ -33,14 +33,26 @@ alone cannot activate a service. The extension
 limits itself to supported usage or settings views, and rejects detected
 chat areas and editors. It does not request cookie, password or history APIs.
 
-The extension opens at most one temporary background tab per profile in a
+The extension normally shares one temporary background tab per batch in a
 normal browser window. It may select Settings or Usage there. The provider
 receives a normal signed-in page visit and the browser may record it in
 history. The extension visits due services in turn and tries to close its
 temporary tab when finished. Taking over a temporary tab leaves it open.
 
+For enabled Antigravity profiles with site access, the extension may also
+open a small visible window if the inactive tab cannot display Usage.
+Its service worker first asks the local host whether Windows allows it.
+The host checks fullscreen and notification state. The new extension
+loading page can ask the host to place its own window away from the pointer
+without activating it. The browser supplies the parent window handle.
+PixelPerch checks the browser process, window title and bounds locally.
+It does not log the title or handle. The worker then opens Antigravity
+Usage there. It tries to close the temporary tab after the check unless
+you take it over. A successful window preference is stored locally.
+This uses the existing permissions. Turn off Antigravity to stop these visits.
+
 Reload the unpacked extension in each browser profile after an in-place
-upgrade. Version **1.8.2** checks due services on connection and when a
+upgrade. Version **1.8.3** checks due services on connection and when a
 normal window reopens. It schedules checks about ten minutes after each
 successful read or earlier at a known reset. These visits can continue
 with the dashboard closed, nothing pinned and even after the island exits.
@@ -56,8 +68,8 @@ Even with the panel closed, an active tab finishing a navigation to a
 supported home or usage page may trigger a retry for a missing, failed,
 expired or old reading. This works only for enabled services with site
 permission. The navigation handler checks the URL in memory and keeps
-only a provider ID. It does not read that tab's contents. The retry uses a
-new inactive tab. A landing page alone does not prove the user signed in.
+only a provider ID. It does not read that tab's contents. The retry uses the same temporary tab or
+window rules as a scheduled check. A landing page alone does not prove the user signed in.
 
 Each enabled profile can keep a separate local PixelPerch process waiting
 for events. The extension retries a lost local connection after 30 seconds,
@@ -81,7 +93,8 @@ Neither accesses a phone.
 The extension stores enabled sites, destination, last status, timing,
 retry counts and a fixed route index locally. It keeps the local connection
 retry count and deadline in browser session memory. The native channel carries provider IDs, destination,
-refresh, show-page and status signals, periods, fixed model labels, percentages and known
+refresh, show-page and status signals, window availability and placement
+requests, periods, fixed model labels, percentages and known
 reset times. It never forwards page contents or authentication data. The
 latest browser report or error code and Claude Code report are stored with
 a timestamp in ordinary `data/quota-*.json` files next to the app. They

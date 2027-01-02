@@ -10,6 +10,7 @@ mod panel;
 mod process;
 pub(crate) mod registration;
 mod usage_text;
+mod usage_window;
 
 use crate::events::{AppEvent, EventSender};
 pub use panel::{Choice, Dashboard};

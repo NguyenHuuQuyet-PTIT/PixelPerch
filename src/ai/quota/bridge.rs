@@ -159,6 +159,7 @@ enum Request {
     Reading(Message),
     Failed(FailedRead),
     Subscribe(Subscription),
+    UsageWindow(super::usage_window::Request),
 }
 
 fn read_message(mut input: impl Read) -> Option<Request> {
@@ -173,6 +174,9 @@ fn read_message(mut input: impl Read) -> Option<Request> {
     let msg: Request = serde_json::from_slice(&body).ok()?;
     match &msg {
         Request::Failed(m) if matches!(m.issue, Issue::Plan) && m.provider != Provider::Claude => None,
+        // Serde also accepts positional arrays for a struct. Window requests
+        // must be an object with exactly one allowlisted literal action.
+        Request::UsageWindow(_) if body.iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'{') => Some(msg),
         Request::Failed(_) | Request::Subscribe(_) => Some(msg),
         Request::Reading(m) if valid(m.provider, &m.limits) => Some(msg),
         _ => None,
@@ -221,7 +225,7 @@ fn store_browser(provider: Provider, feed: Feed, value: &impl Serialize) -> bool
     true
 }
 
-fn browser(origin: &str, mut output: impl Write) -> std::io::Result<()> {
+fn browser(origin: &str, args: &[String], mut output: impl Write) -> std::io::Result<()> {
     let request = read_message(std::io::stdin().lock());
     let ok = match request {
         Some(Request::Reading(msg)) if msg.target == Feed::Web || origin == super::registration::ORIGIN => {
@@ -238,6 +242,7 @@ fn browser(origin: &str, mut output: impl Write) -> std::io::Result<()> {
         Some(Request::Subscribe(s)) if origin == super::registration::ORIGIN => {
             return super::listener::watch(&s.watch, s.target, s.interactive, &mut output);
         }
+        Some(Request::UsageWindow(w)) if origin == super::registration::ORIGIN => w.run(args),
         _ => false,
     };
     reply(&mut output, serde_json::json!({ "ok": ok }))
@@ -342,7 +347,7 @@ pub fn handle(args: &[String]) -> bool {
     }
     if arg.starts_with("chrome-extension://") {
         if extension_origin(arg) {
-            let _ = browser(arg, std::io::stdout().lock());
+            let _ = browser(arg, &args[2..], std::io::stdout().lock());
         }
         return true;
     }
@@ -354,6 +359,24 @@ mod tests {
     use super::*;
     fn frame(s: &str) -> Vec<u8> {
         [(s.len() as u32).to_le_bytes().as_slice(), s.as_bytes()].concat()
+    }
+
+    #[test]
+    fn usage_window_messages_never_name_a_window_or_supply_coordinates() {
+        for good in [r#"{"antigravityWindow":"available"}"#, r#" {"antigravityWindow":"place"}"#] {
+            assert!(matches!(read_message(&frame(good)[..]), Some(Request::UsageWindow(_))));
+        }
+        for bad in [
+            r#"{"antigravityWindow":"show"}"#,
+            r#"{"antigravityWindow":"place","hwnd":42}"#,
+            r#"{"antigravityWindow":"place","x":10}"#,
+            r#"{"antigravityWindow":"place","watch":["antigravity"]}"#,
+            r#"{"antigravityWindow":"available","antigravityWindow":"place"}"#,
+            r#"{"antigravityWindow":{"place":null}}"#,
+            r#"["place"]"#,
+        ] {
+            assert!(read_message(&frame(bad)[..]).is_none(), "{bad}");
+        }
     }
 
     #[test]

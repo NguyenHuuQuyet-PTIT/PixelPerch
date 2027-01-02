@@ -33,7 +33,13 @@ Render the actual reset time for each group in local time. Keep the timestamp
 of the last reading in the detail view only. An open browser channel indicates
 a subscription, and does not guarantee a valid reading or a signed-in session.
 The sync screen offers one primary action. Keep source overrides under
-Connection. Never open a foreground tab from a background refresh. Show
+Connection. Never select a user tab or request focus during automatic sync.
+Antigravity may need a visible Usage window. The worker can request
+`available` from the native host, then create an unfocused popup.
+Only the extension loading page requests `place`. Validate the Chromium
+parent before moving this popup, never take a handle from a message,
+and relinquish the window if the user takes over. Keep `usage.html` and
+`usage.mjs` in the installer and portable archive. Show
 requests carry only a service ID and a flag. The extension chooses the
 allowlisted URL and never clicks or closes this user-owned tab. Keep the
 offline guide in docs/CONNECT-AI.html in both sets of companion files.

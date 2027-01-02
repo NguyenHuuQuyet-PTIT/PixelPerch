@@ -240,6 +240,7 @@ companions!(
     "extensions/ai-quota/manifest.json", "extensions/ai-quota/README.md",
     "extensions/ai-quota/read.mjs", "extensions/ai-quota/popup.mjs",
     "extensions/ai-quota/sync.mjs", "extensions/ai-quota/worker.mjs",
+    "extensions/ai-quota/usage.html", "extensions/ai-quota/usage.mjs",
     "extensions/ai-quota/popup.html", "extensions/ai-quota/popup.css",
     "docs/AI-QUOTA.vi.md", "docs/pictures/ai-quota.png",
     "docs/pictures/ai-quota-details.png",
@@ -558,7 +559,7 @@ mod tests {
         let json: serde_json::Value = serde_json::from_slice(&std::fs::read(&manifest).unwrap()).unwrap();
         assert_eq!(json["manifest_version"], 3);
         assert_eq!(json["background"]["service_worker"], "worker.mjs");
-        for module in ["worker.mjs", "sync.mjs", "read.mjs", "popup.mjs"] {
+        for module in ["worker.mjs", "sync.mjs", "read.mjs", "popup.mjs", "usage.html", "usage.mjs"] {
             assert!(manifest.parent().unwrap().join(module).is_file());
         }
         std::fs::write(d.join("scripts/custom.ps1"), b"user file").unwrap();

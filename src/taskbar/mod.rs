@@ -574,7 +574,21 @@ pub(crate) fn idle() -> bool {
     !BUSY.get() && HOST.with_borrow(|host| host.as_ref().is_none_or(|h| {
         h.launcher_hwnd().is_none() && h.flyout.is_none() && h.peek.is_none()
             && h.press.is_none() && h.hover.is_none() && h.dragged_on.is_none()
+            && h.fading.is_empty() && h.flyout_press.is_none()
     }))
+}
+
+/// During a long quiet session there may have been too few app exits to
+/// trigger the normal icon cache limit, even after many hours.
+pub(crate) fn release_unused_icons() {
+    if idle() {
+        enter(|slot| {
+            if let Some(host) = slot {
+                host.icons.rest(&host.tasks);
+                host.text.rest();
+            }
+        });
+    }
 }
 
 /// Takes the bars down and gives Windows' taskbar back.

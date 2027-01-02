@@ -112,8 +112,8 @@ const el = id => document.getElementById(id);
 el('manualTitle').textContent = say('Review a page manually', 'Xem và gửi thủ công');
 el('heading').textContent = say('Auto sync', 'Đồng bộ tự động');
 el('privacy').textContent = say(
-  'Checks enabled sites about every 10 minutes and at reset, even with the dashboard closed. Leave the temporary tab in the background so it closes automatically.',
-  'Tự kiểm tra các trang đã bật khoảng 10 phút một lần và khi đặt lại, cả khi đóng bảng. Để tab tạm chạy nền, tiện ích sẽ tự đóng khi xong.');
+  'Checks enabled sites about every 10 minutes and at reset, even with the dashboard closed. Antigravity may briefly show Usage in a corner. Leave it untouched to close automatically.',
+  'Tự kiểm tra các trang đã bật khoảng 10 phút một lần và khi đặt lại, cả khi đóng bảng. Antigravity có thể hiện ở góc vài giây. Cửa sổ tự đóng nếu bạn không chọn nó.');
 el('for').textContent = say('Sync this profile to', 'Đồng bộ hồ sơ này vào');
 el('appProfile').textContent = say('App profile', 'Hồ sơ app');
 const toggles = new Map();

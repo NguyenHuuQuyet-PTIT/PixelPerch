@@ -482,3 +482,168 @@ test('upgrade retries a failed Antigravity home once, keeps login pauses and nev
   assert.ok(f.calls.length && f.calls.every(fn => fn === readUsage));
   assert.deepEqual(f.removed,[f.tab.id]);
 });
+
+function renderCase(opts = {}) {
+  const f = fixture('antigravity', { empty: true });
+  const api = f.api;
+  const url = sites.antigravity.urls[0];
+  const loading = 'chrome-extension://test/usage.html';
+  const win = { id: 62, focused: false, type: 'popup', incognito: false };
+  const tab = { id: 91, windowId: 62, active: true, status: 'complete', url: loading };
+  win.tabs = [tab];
+  const calls = [];
+  api.windows.onFocusChanged = listener();
+  let snapshots = 0;
+  api.windows.get = async id => {
+    assert.equal(id, win.id);
+    if (opts.late && !snapshots++) return { ...win, tabs: [] };
+    if (opts.replaced) return { ...win, tabs: [{ ...tab, url: 'https://example.com/' }] };
+    return win;
+  };
+  api.windows.create = async request => {
+    calls.push('create');
+    assert.deepEqual(request, { url: loading, type:'popup', focused:false, width:540, height:440 });
+    if (opts.earlyFocus) api.windows.onFocusChanged.emit(win.id);
+    return { ...win, tabs: opts.late ? [] : undefined };
+  };
+  api.runtime.getURL = path => 'chrome-extension://test/' + path;
+  api.runtime.sendMessage = async message => {
+    assert.deepEqual(message, { action: 'placeUsage', tab: tab.id });
+    calls.push('place');
+    if (opts.focus) { api.windows.onFocusChanged.emit(win.id); api.windows.onFocusChanged.emit(7); }
+    if (opts.adopt) api.tabs.onDetached.emit(tab.id);
+    if (opts.revoke) f.revoke();
+    if (opts.pin) tab.pinned = true;
+    if (opts.redirect) tab.url = 'https://example.org/';
+    return !opts.busy;
+  };
+  api.tabs.update = async (id, change) => {
+    assert.equal(id, tab.id);
+    assert.deepEqual(change, { url });
+    calls.push('usage');
+    tab.url = opts.login ? 'https://antigravity.google.com/login' : url;
+    return tab;
+  };
+  const send = api.runtime.sendNativeMessage;
+  api.runtime.sendNativeMessage = async (name, data) => {
+    if (data.antigravityWindow) {
+      assert.deepEqual(data, { antigravityWindow: 'available' });
+      calls.push('available');
+      return { ok: !opts.game };
+    }
+    return send(name, data);
+  };
+  const inject = api.scripting.executeScript;
+  api.scripting.executeScript = async request => {
+    if (request.target.tabId !== tab.id) return inject(request);
+    assert.equal(request.func, readUsage);
+    assert.equal(request.world, 'ISOLATED');
+    calls.push('read');
+    if (opts.claim) api.windows.onFocusChanged.emit(win.id);
+    if (opts.navigate) tab.url = 'https://antigravity.google.com/remote?chat=x';
+    return [{ result:opts.empty ? null : f.data }];
+  };
+  return { ...f, calls, run: (preferred = true) =>
+    collect(api, 'antigravity', () => true, tick, 'web', 0, undefined, preferred) };
+}
+
+test('Antigravity fallback needs no gesture, never focuses Chrome and closes only owned tabs', async () => {
+  for (const preferWindow of [false,true]) {
+    const f = renderCase();
+    assert.deepEqual(await f.run(preferWindow), { state:'ok', reset:1900000000, viaWindow:true });
+    assert.deepEqual(f.calls, ['available','create','place','usage','read']);
+    assert.deepEqual(f.sent,[f.data]);
+    assert.deepEqual(f.removed,preferWindow ? [91] : [91,81]);
+    assert.equal(f.api.windows.onFocusChanged.count(),0);
+  }
+});
+
+test('no automatic popup in a game and no reading when the fullscreen check changes', async () => {
+  const a=renderCase({game:true});
+  const outcome = await a.run();
+  assert.equal(outcome.state,'paused');
+  const paused = record({state:'paused',failures:4},outcome,1900000000);
+  assert.equal(automaticAt(paused,1900000001),1900000300);
+  assert.equal(due(paused,false,1900000299),false);
+  assert.equal(due(paused,false,1900000300),true);
+  assert.equal(paused.viaWindow,true);
+  assert.deepEqual(a.calls,['available']);
+  assert.deepEqual(a.removed,[]);
+  for (const k of ['busy','revoke']) {
+    const b=renderCase({[k]:true});
+    assert.equal((await b.run()).state,'paused');
+    assert.deepEqual(b.calls,['available','create','place']);
+    assert.deepEqual(b.removed,[91]);
+    assert.deepEqual(b.sent,[]);
+  }
+});
+
+test('Antigravity window ownership cannot be reclaimed after user activity',async () => {
+  for (const k of ['earlyFocus','focus','adopt','claim','pin']) {
+    const f=renderCase({[k]:true});
+    assert.equal((await f.run()).state,'paused');
+    assert.deepEqual(f.sent,[]);
+    assert.deepEqual(f.removed,[]);
+    assert.equal(f.api.windows.onFocusChanged.count(),0);
+    assert.equal(f.api.tabs.onDetached.count(),0);
+  }
+});
+
+test('Antigravity never fills missing quota or clicks through a login page',async () => {
+  for (const k of ['empty','login','redirect','navigate']) {
+    const f=renderCase({[k]:true});
+    const result=await f.run();
+    assert.notEqual(result.state,'ok');
+    assert.deepEqual(f.sent,[]);
+    assert.deepEqual(f.removed,[91]);
+    if (k==='login') {
+      assert.equal(result.state,'login');
+      assert.ok(!f.calls.includes('read'));
+    }
+  }
+});
+
+test('waiting through several fullscreen checks keeps the transient retry budget', () => {
+  let previous;
+  for (let i=0; i<10; i++) {
+    previous=record(previous, {state:'paused',waitForDesktop:true,viaWindow:true}, 300*i);
+    assert.equal(automaticAt(previous,300*i),300*(i+1));
+  }
+  const error=record(previous,{state:'error'},3000);
+  assert.equal(automaticAt(error,3000),3060);
+  const waiting=record(error,{state:'paused',waitForDesktop:true},3060);
+  assert.equal(record(waiting,{state:'offline'},3360).failures,2);
+});
+
+test('late popup tab lists recover and never adopt another page', async () => {
+  const f=renderCase({late:true});
+  assert.equal((await f.run()).state,'ok');
+  assert.deepEqual(f.removed,[91]);
+  const r=renderCase({replaced:true});
+  assert.equal((await r.run()).state,'paused');
+  assert.deepEqual(r.removed,[]);
+  assert.deepEqual(r.sent,[]);
+});
+
+test('the staging page accepts only its worker, and acknowledges repeat messages with one placement', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const text=await readFile(new URL('usage.mjs',import.meta.url),'utf8');
+  let listener, calls=0, focused=false;
+  const chrome={ i18n:{getUILanguage:()=> 'en'}, tabs:{getCurrent:async()=>({id:8})},
+    runtime:{id:'own',onMessage:{addListener:fn=>{listener=fn;}}} };
+  const deliver=async (api, msg)=>{ calls++; return {ok:api===chrome && msg.antigravityWindow==='place'}; };
+  await runInNewContext('(async()=>{'+text.replace(/^import .*;$/m,'')+'})()',{
+    chrome, deliver, document:{hasFocus:()=>focused}
+  });
+  const msg={action:'placeUsage',tab:8};
+  const sender={id:'own'};
+  for (const fake of [{id:'other'},{...sender,tab:{id:8}}]) assert.equal(listener(msg,fake,()=>{}),undefined);
+  assert.equal(listener({...msg,tab:9},sender,()=>{}),undefined);
+  focused=true;
+  assert.equal(listener(msg,sender,()=>{}),undefined);
+  assert.equal(calls,0);
+  focused=false;
+  const send=()=>new Promise(resolve=>assert.equal(listener(msg,sender,resolve),true));
+  assert.deepEqual(await Promise.all([send(),send()]),[true,true]);
+  assert.equal(calls,1);
+});

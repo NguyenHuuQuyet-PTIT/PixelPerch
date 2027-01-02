@@ -91,6 +91,11 @@ pub struct Preview {
 }
 
 impl Preview {
+    /// Includes the interval between asking Explorer and displaying the file.
+    pub(crate) fn is_open(&self) -> bool {
+        self.explorer.is_some()
+    }
+
     pub fn start(tx: EventSender, timer: usize) -> Preview {
         let (ask, asked) = channel::<Ask>();
         let answer = tx.clone();

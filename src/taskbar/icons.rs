@@ -461,6 +461,43 @@ mod tests {
         assert!(cache.waiting.keys().all(|(k, _)| !k.ends_with("gone")));
     }
 
+    #[test]
+    fn idle_reclamation_keeps_all_live_and_pinned_dock_sizes() {
+        use crate::taskbar::tasks::{PinKeys, TaskList, TaskWindow};
+        let mut list = TaskList::new();
+        list.set_pins(vec![PinKeys { exe: Some("pinned.exe".into()), ..Default::default() }]);
+        list.upsert(TaskWindow { hwnd: 7, title: String::new(), aumid: None, exe: "Open.exe".into() });
+        let mut cache = IconCache::default();
+        for key in ["pinned.exe", "open.exe", "gone.exe"] {
+            for prefix in ["", "zoom:"] {
+                for size in [24, 48, 96] {
+                    cache.map.insert((format!("{prefix}{key}"), size), (vec![], None));
+                }
+            }
+        }
+        CUSTOM.with_borrow_mut(|m| {
+            for hwnd in [7, 8] {
+                m.insert(hwnd, (Instant::now(), 1, true));
+            }
+        });
+        HAS_ICON.with_borrow_mut(|m| {
+            m.extend((0..CUSTOM_KEEP).map(|i| (i.to_string(), false)));
+            m.insert("open.exe".into(), true);
+        });
+        cache.rest(&list);
+        assert_eq!(cache.map.len(), 12);
+        assert!(cache.map.keys().all(|(k, _)| !k.ends_with("gone.exe")));
+        CUSTOM.with_borrow_mut(|m| {
+            assert!(m.contains_key(&7) && !m.contains_key(&8));
+            m.clear();
+        });
+        HAS_ICON.with_borrow_mut(|m| {
+            assert_eq!(m.len(), 1);
+            assert_eq!(m.get("open.exe"), Some(&true));
+            m.clear();
+        });
+    }
+
     /// A 32-bit top-down BMP of premultiplied BGRA pixels, to look at.
     fn save_bmp(path: &std::path::Path, w: u32, h: u32, px: &[u8]) {
         if std::env::var_os("NP_NO_SHOTS").is_some() {
@@ -730,6 +767,27 @@ pub struct IconCache {
 }
 
 impl IconCache {
+    /// Keep the original resolution and zoom variants for all current
+    /// groups, including pinned apps and windows on other monitors.
+    pub(super) fn rest(&mut self, tasks: &super::tasks::TaskList) {
+        self.retain_groups(tasks.groups().iter().map(|g| g.key.as_str()));
+        self.map.shrink_to_fit();
+        self.waiting.shrink_to_fit();
+        CUSTOM.with_borrow_mut(|m| {
+            m.retain(|&hwnd, _| tasks.window(hwnd).is_some());
+            m.shrink_to_fit();
+        });
+        HAS_ICON.with_borrow_mut(|m| {
+            if m.len() > CUSTOM_KEEP {
+                let open: std::collections::HashSet<_> = tasks.handles()
+                    .filter_map(|h| tasks.window(h).map(|w| w.exe.to_ascii_lowercase()))
+                    .collect();
+                m.retain(|exe, _| open.contains(exe));
+                m.shrink_to_fit();
+            }
+        });
+    }
+
     /// Bound the cost of icons left over from apps that have exited. Keep
     /// both sizes for every live or pinned group, including on other screens.
     pub(super) fn prune(&mut self, groups: &[super::tasks::Group]) {

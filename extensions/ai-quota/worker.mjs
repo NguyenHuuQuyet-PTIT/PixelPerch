@@ -108,7 +108,14 @@ chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
   // load event. Only consider the tab's final, already loaded address.
   if (change.status !== 'complete' && !(change.url && change.url === tab.url && tab.status === 'complete')) return;
   const id = landing(tab.url);
-  if (id && (recent.get(id)?.state !== 'plan' || usagePage(tab.url)?.provider === id)) afterLanding(id);
+  // The temporary Remote window has a selected tab of its own. A navigation
+  // there must never be treated as a fresh sign-in and requeue itself.
+  if (id === 'antigravity' && chrome.windows.get) {
+    const gen = generation;
+    void chrome.windows.get(tab.windowId).then(w => {
+      if (gen === generation && w?.type === 'normal' && !w.incognito) afterLanding(id);
+    }).catch(() => {});
+  } else if (id && (recent.get(id)?.state !== 'plan' || usagePage(tab.url)?.provider === id)) afterLanding(id);
 });
 
 async function pump() {
@@ -162,12 +169,13 @@ async function doJob(id, force, gen) {
   const previous = recent.get(id);
   if (!current() || !due(previous, force, now())) return;
   const started = now();
-  let outcome = await collect(chrome, id, current, undefined, target, previous?.route, batch);
+  let outcome = await collect(chrome, id, current, undefined, target, previous?.route, batch,
+    previous?.viaWindow === true || previous?.state === 'unreadable');
   // A quota can expire while the snapshot is on its way to the native
   // host. The desktop request at the boundary is coalesced with this job.
   // Give it one fresh read, even if the first reply arrived after reset.
   if (current() && outcome.state === 'ok' && started < outcome.reset && outcome.reset <= now()) {
-    outcome = await collect(chrome, id, current, undefined, target, outcome.route, batch);
+    outcome = await collect(chrome, id, current, undefined, target, outcome.route, batch, outcome.viaWindow);
   }
   if (['login', 'unreadable', 'error', 'plan'].includes(outcome.state)) {
     // Only suppress future plan checks once the app has received the status.
@@ -194,7 +202,9 @@ async function guide(id, gen) {
       if (!current()) return;
     }
     deferred.delete(id);
-    const status = record(recent.get(id), outcome, now());
+    const previous = recent.get(id);
+    if (id === 'antigravity' && outcome.state === 'ok' && previous?.viaWindow) outcome.viaWindow = true;
+    const status = record(previous, outcome, now());
     recent.set(id, status);
     await chrome.storage.local.set({ ['status-' + id]: status });
   } finally {

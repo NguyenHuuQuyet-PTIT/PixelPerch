@@ -64,3 +64,6 @@ html::-webkit-scrollbar, body::-webkit-scrollbar { display:none; }
   .service button::before { transition: transform .16s; }
   .service [aria-checked="true"]::before { margin-left: 0; transform: translateX(14px); }
 }
+body.usage { display: grid; place-items: center; box-sizing: border-box; width: 100%; min-height: 100vh; text-align: center; }
+.usage h1 { margin-top: 10px; font-size: 20px; }
+.usage p { margin-top: 4px; }

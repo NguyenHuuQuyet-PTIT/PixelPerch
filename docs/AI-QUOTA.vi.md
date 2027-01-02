@@ -1,4 +1,4 @@
-# Hạn mức AI trong PixelPerch 1.12.2
+# Hạn mức AI trong PixelPerch 1.12.3
 
 Chọn **AI → Hạn mức AI → Cả hai** để so sánh số còn lại của kỳ 5 giờ và kỳ 7 ngày. Ảnh trong hướng dẫn dùng dữ liệu minh họa.
 
@@ -44,7 +44,7 @@ Vào **Kết nối** để kiểm tra. **4/4** nghĩa là cả bốn dịch vụ
 
 ![Ví dụ về kết nối với trình duyệt](pictures/ai-sync-connected.png)
 
-**Nâng cấp tại chỗ.** Sau khi cập nhật PixelPerch, vào trang quản lý tiện ích của từng hồ sơ, bấm **Nạp lại** một lần rồi kiểm tra phiên bản **1.8.2** và các công tắc dịch vụ. Trình duyệt có thể vẫn chạy mã cũ cho tới khi bạn nạp lại tiện ích.
+**Nâng cấp tại chỗ.** Sau khi cập nhật PixelPerch, vào trang quản lý tiện ích của từng hồ sơ, bấm **Nạp lại** một lần rồi kiểm tra phiên bản **1.8.3** và các công tắc dịch vụ. Trình duyệt có thể vẫn chạy mã cũ cho tới khi bạn nạp lại tiện ích.
 
 **Nâng cấp từ tiện ích cũ.** Nếu đã đăng ký Web bằng script của 1.5.0, ngắt kết nối cũ bằng lệnh ở cuối trang trong thư mục bản cũ. Gỡ tiện ích cũ, rồi tải bản mới. Từ 1.3.0, tiện ích có ID cố định `gjenobddmemaobobkeahbnbcnkiobhgd`. Lần đầu kết nối từ giao diện không cần nhập ID hoặc chạy PowerShell. Khi thay thư mục bản ZIP, nếu thấy **Bản cũ đang kết nối**, bấm **Chuyển kết nối sang đây** trong bản mới. Thao tác này đổi cả ba đăng ký Chrome, Edge và Brave của người dùng Windows hiện tại khi cùng trỏ tới một bản ZIP được nhận diện. Các tệp cũ vẫn được giữ nguyên. Gỡ tiện ích cũ rồi nạp từ thư mục mới và cấp lại quyền cho dịch vụ cần dùng. Nếu không nhận diện được, hãy ngắt kết nối từ bản cũ trước.
 
@@ -91,7 +91,13 @@ Tiện ích có lịch riêng cho từng dịch vụ. Sau một lần đọc th�
 
 Nếu biết giờ đặt lại, tiện ích có thể bỏ qua khoảng chờ một lần để lấy số mới. Nếu lần đọc kéo dài qua mốc đó và trả số cũ, tiện ích thử lại một lần. Số cũ hết hiệu lực. Bảng chờ dịch vụ xác nhận số mới và không tự điền 100%. Máy ngủ, trình duyệt trì hoãn, mất mạng hoặc dịch vụ cập nhật chậm đều có thể làm trễ kết quả.
 
-Mỗi lượt dùng chung **một tab nền tạm** trong hồ sơ. Tiện ích lần lượt đọc các dịch vụ đến hạn rồi đóng tab đó. Nếu bạn chọn, ghim, di chuyển hoặc nhóm tab tạm, tiện ích dừng lượt đọc và nhường tab cho bạn. Các lần tải dùng mạng và có thể xuất hiện trong lịch sử. Khi bạn quay lại trang chính hoặc trang hạn mức được hỗ trợ, tiện ích có thể thử lại trong tab nền riêng. Tiện ích chỉ đối chiếu địa chỉ trong bộ nhớ, không lưu địa chỉ hoặc đọc nội dung tab bạn đang dùng để phát hiện đăng nhập.
+Thông thường, mỗi lượt dùng chung **một tab nền tạm** trong hồ sơ. Tiện ích lần lượt đọc các dịch vụ đến hạn rồi đóng tab đó. Nếu bạn chọn, ghim, di chuyển hoặc nhóm tab tạm, tiện ích dừng lượt đọc và nhường tab cho bạn. Các lần tải dùng mạng và có thể xuất hiện trong lịch sử. Khi bạn quay lại trang chính hoặc trang hạn mức được hỗ trợ, tiện ích có thể thử lại trong tab nền riêng hoặc cửa sổ tạm của Antigravity. Tiện ích chỉ đối chiếu địa chỉ trong bộ nhớ, không lưu địa chỉ hoặc đọc nội dung tab bạn đang dùng để phát hiện đăng nhập.
+
+### Vì sao có cửa sổ Antigravity ở góc màn hình?
+
+Ở một số máy, Antigravity chỉ hiện **Settings → Usage** khi tab đang được chọn. Nếu tab nền không đọc được, tiện ích có thể tự mở một cửa sổ nhỏ và ghi nhớ cách này sau khi đọc thành công. Bạn không cần bấm **Làm mới**. Cửa sổ có thể hiện trong vài giây. Trình duyệt được yêu cầu giữ nguyên tiêu điểm ở cửa sổ bạn đang dùng.
+
+PixelPerch kiểm tra trạng thái toàn màn hình, trò chơi và trình chiếu trước khi cho phép mở cửa sổ. Hãy để cửa sổ tự đóng sau khi kiểm tra. Nếu bạn chọn cửa sổ hoặc di chuyển tab, tiện ích nhường quyền điều khiển cho bạn. Muốn ngừng các lượt này, tắt riêng **Antigravity** trong tiện ích. Khi trang không công bố giờ đặt lại, ứng dụng để trống mốc này.
 
 ## Đổi giao diện
 
@@ -163,4 +169,4 @@ Từ 1.12.1, tệp sao lưu chứa cả lựa chọn ghim và mức sử dụng 
 
 Trang hướng dẫn chạy ngoại tuyến. Khi bạn bấm liên kết dịch vụ hoặc tiện ích tải trang, trình duyệt liên hệ trực tiếp với trang đó bằng phiên đăng nhập của hồ sơ. Công cụ Codex và Antigravity đã cài cũng có thể liên hệ với OpenAI và Google khi đọc hạn mức. Nếu vẫn bật dịch vụ và mở cửa sổ trình duyệt thường, tiến trình kết nối trên máy và lịch đọc Web có thể tiếp tục hoạt động cả sau khi thoát Island. Khi mất kết nối, tiện ích thử nối lại trên máy sau 30 giây và tăng dần khoảng chờ đến 15 phút. Việc này không tải trang AI. Sau khi kết nối thành công, tiện ích kiểm tra các dịch vụ đến hạn.
 
-Tiện ích chỉ xin quyền cho các trang bạn bật. Kênh kết nối trên máy chỉ truyền yêu cầu đồng bộ, đích, số liệu hạn mức có cấu trúc hoặc mã trạng thái. PixelPerch không yêu cầu cookie, mật khẩu hay khóa API. Bản ghi trên máy không chứa địa chỉ trang, hội thoại hoặc tên tài khoản. Chức năng dán thủ công có thể đưa số liệu vào lịch sử hoặc đồng bộ bảng tạm của hệ điều hành. [Xem chi tiết](../PRIVACY.md).
+Tiện ích chỉ xin quyền cho các trang bạn bật. Kênh kết nối trên máy truyền yêu cầu đồng bộ, đích, số liệu hạn mức có cấu trúc và mã trạng thái. Với Antigravity, tiện ích còn hỏi PixelPerch xem đã phù hợp để mở cửa sổ chưa và yêu cầu đặt cửa sổ đang tải vào góc màn hình. PixelPerch kiểm tra tiêu đề và mã cửa sổ cục bộ rồi bỏ đi. Không cần cấp thêm quyền. PixelPerch không yêu cầu cookie, mật khẩu hay khóa API. Bản ghi trên máy không chứa địa chỉ trang, hội thoại hoặc tên tài khoản. Chức năng dán thủ công có thể đưa số liệu vào lịch sử hoặc đồng bộ bảng tạm của hệ điều hành. [Xem chi tiết](../PRIVACY.md).

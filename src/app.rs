@@ -190,6 +190,7 @@ pub struct App {
     startup_rest_used: bool,
     compact_surface: bool,
     last_cooldown: Option<std::time::Instant>,
+    idle_memory: IdleMemory,
     monitor: MonitorInfo,
     monitor_count: usize,
     size: SizeClass,
@@ -306,6 +307,63 @@ fn shape_of(island: &crate::config::IslandCfg, size: SizeClass, scale: f32) -> (
 /// that one pending pass until the minute is up.
 fn cooldown_wait_ms(since: Option<std::time::Duration>) -> u32 {
     since.map_or(0, |t| 60_000u128.saturating_sub(t.as_millis()) as u32)
+}
+
+// Leave room for the dock watchdog and browser host. This is a soft
+// threshold for the main process's resident private pages, not a limit.
+const IDLE_PRIVATE_BYTES: usize = 19 * 1024 * 1024;
+
+fn private_resident_bytes() -> Option<usize> {
+    use windows::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX2};
+    use windows::Win32::System::Threading::GetCurrentProcess;
+    let bytes = size_of::<PROCESS_MEMORY_COUNTERS_EX2>() as u32;
+    let mut info = PROCESS_MEMORY_COUNTERS_EX2 { cb: bytes, ..Default::default() };
+    // SAFETY: EX2 starts with PROCESS_MEMORY_COUNTERS. The supplied length
+    // describes the whole output buffer. Older systems may return only the
+    // prefix, in which case the zero-initialized private field is unusable.
+    let ok = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), (&raw mut info).cast(), bytes) };
+    (ok.as_bool() && info.PrivateWorkingSetSize > 0 && info.PrivateWorkingSetSize <= info.WorkingSetSize)
+        .then_some(info.PrivateWorkingSetSize)
+}
+
+#[derive(Default)]
+struct IdleMemory {
+    next_s: u64,
+    released_s: Option<u64>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum IdleAction {
+    None,
+    DropCaches,
+    ReturnPages,
+}
+
+impl IdleMemory {
+    fn due(&self, age_s: u64) -> bool {
+        age_s >= 90 && age_s >= self.next_s
+    }
+
+    /// Called from existing events only. Give Windows time to release cold
+    /// resources before deciding whether resident pages still need attention.
+    fn check(&mut self, age_s: u64, idle_sample: impl FnOnce() -> Option<usize>) -> IdleAction {
+        if !self.due(age_s) {
+            return IdleAction::None;
+        }
+        self.next_s = age_s + 30;
+        let previous = self.released_s.take();
+        if idle_sample().is_none_or(|bytes| bytes <= IDLE_PRIVATE_BYTES) {
+            return IdleAction::None;
+        }
+        // Never pair the first sample with a stale one from before sleep.
+        if previous.is_some_and(|at| age_s.saturating_sub(at) <= 180) {
+            self.next_s = age_s + 600;
+            IdleAction::ReturnPages
+        } else {
+            self.released_s = Some(age_s);
+            IdleAction::DropCaches
+        }
+    }
 }
 
 /// One late opportunity after the startup workers, never on hourly checks.
@@ -802,6 +860,7 @@ impl App {
             startup_rest_used: false,
             compact_surface: true,
             last_cooldown: None,
+            idle_memory: IdleMemory::default(),
             monitor,
             monitor_count: monitors::enumerate().len(),
             size: SizeClass::Collapsed,
@@ -1865,6 +1924,7 @@ impl App {
     }
 
     fn rest_later(&mut self) {
+        self.idle_memory.released_s = None;
         self.rests_left = RESTS;
         self.rest_retry = true;
         self.resume_rest();
@@ -1901,6 +1961,50 @@ impl App {
         }
     }
 
+    fn release_caches(&mut self) {
+        self.text.rest();
+        crate::ui::app_icons::rest();
+        for panel in &mut self.panels {
+            panel.on_rest();
+        }
+    }
+
+    fn return_idle_pages(&mut self) -> bool {
+        use windows::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
+        if unsafe { SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX) }.is_err() {
+            return false;
+        }
+        self.last_cooldown = Some(std::time::Instant::now());
+        true
+    }
+
+    /// Long-running sessions can acquire more caches without ever opening
+    /// the island. Don't disturb an animation, playback or a dock interaction.
+    fn check_idle_memory(&mut self) {
+        let age = self.started.elapsed().as_secs();
+        if !self.idle_memory.due(age) {
+            return;
+        }
+        let quiet = self.rests_left == 0 && self.size != SizeClass::Expanded && !self.size.is_popup()
+            && !self.shrinking && self.shape_animations == 0 && self.picker.is_none()
+            && !self.preview.as_ref().is_some_and(Preview::is_open)
+            && self.last_cooldown.is_none_or(|at| at.elapsed().as_secs() >= 90)
+            && !crate::settings::window::is_open() && !self.is_live()
+            && !self.cursor_inside() && taskbar::idle()
+            && !taskbar::winwatch::foreground().is_some_and(taskbar::winwatch::is_this_program);
+        match self.idle_memory.check(age, || quiet.then(private_resident_bytes).flatten()) {
+            IdleAction::None => {}
+            IdleAction::DropCaches => {
+                taskbar::release_unused_icons();
+                self.release_caches();
+                self.dev.rest();
+            }
+            IdleAction::ReturnPages => {
+                self.return_idle_pages();
+            }
+        }
+    }
+
     /// Releasing a bitmap and freeing the backing surface take separate
     /// driver passes. Stop as soon as the island is in use again.
     fn rest_island(&mut self) {
@@ -1932,11 +2036,7 @@ impl App {
             if !self.compact_surface && self.set_surface_size(true).is_ok() {
                 self.redraw();
             }
-            self.text.rest();
-            crate::ui::app_icons::rest();
-            for panel in &mut self.panels {
-                panel.on_rest();
-            }
+            self.release_caches();
         }
         self.dev.rest();
         self.rests_left -= 1;
@@ -1946,10 +2046,7 @@ impl App {
             // Once after the backing stores and caches have been released.
             // No hard limit, extra polling or background worker. Windows
             // brings active pages back as needed.
-            use windows::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
-            if unsafe { SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX) }.is_ok() {
-                self.last_cooldown = Some(std::time::Instant::now());
-            } else {
+            if !self.return_idle_pages() {
                 self.startup_rest();
             }
         } else {
@@ -2830,6 +2927,7 @@ impl App {
                 while let Ok(e) = self.rx.try_recv() {
                     self.on_event(e);
                 }
+                self.check_idle_memory();
                 Some(LRESULT(0))
             }
             WM_SETTINGCHANGE => {
@@ -3009,6 +3107,7 @@ impl App {
             WM_TIMER if wparam.0 == TIMER_IDLE => {
                 // The next minute (redrawing sets the timer again).
                 self.redraw();
+                self.check_idle_memory();
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_REST => {
@@ -3049,6 +3148,7 @@ impl App {
                 foreground::refresh_hook();
                 self.on_foreground();
                 taskbar::on_foreground();
+                self.check_idle_memory();
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_DAILY => {
@@ -3886,6 +3986,51 @@ mod tests {
         assert_eq!(cooldown_wait_ms(Some(std::time::Duration::from_secs(59))), 1000);
         assert_eq!(cooldown_wait_ms(Some(std::time::Duration::from_micros(59_999_999))), 1);
         assert_eq!(cooldown_wait_ms(Some(std::time::Duration::from_secs(60))), 0);
+    }
+
+    #[test]
+    fn private_memory_requires_a_second_high_sample_after_cache_release() {
+        use IdleAction::*;
+        let high = || Some(IDLE_PRIVATE_BYTES + 1);
+        let mut m = IdleMemory::default();
+        assert_eq!(m.check(89, || panic!("startup")), None);
+        assert_eq!(m.check(90, || Some(IDLE_PRIVATE_BYTES)), None);
+        assert_eq!(m.check(120, high), DropCaches);
+        assert_eq!(m.check(149, || panic!("duplicate event")), None);
+        assert_eq!(m.check(150, || Some(8 << 20)), None);
+        assert_eq!(m.check(180, high), DropCaches);
+        assert_eq!(m.check(210, high), ReturnPages);
+        assert_eq!(m.check(809, || panic!("cooldown")), None);
+        assert_eq!(m.check(810, high), DropCaches);
+    }
+
+    #[test]
+    fn activity_missing_counters_and_sleep_cancel_old_pressure_samples() {
+        let high = || Some(26 << 20);
+        let mut m = IdleMemory::default();
+        assert_eq!(m.check(90, high), IdleAction::DropCaches);
+        assert_eq!(m.check(120, || None), IdleAction::None);
+        assert_eq!(m.check(150, high), IdleAction::DropCaches);
+        assert_eq!(m.check(8 * 3600, high), IdleAction::DropCaches);
+        assert_eq!(m.check(8 * 3600 + 60, high), IdleAction::ReturnPages);
+    }
+
+    #[test]
+    fn long_sessions_do_not_add_constant_trims_or_queries() {
+        let mut m = IdleMemory::default();
+        let (mut samples, mut returns) = (0, 0);
+        for second in 0..8 * 3600 {
+            let action = m.check(second, || {
+                samples += 1;
+                Some(if second < 7 * 3600 { 8 << 20 } else { 29 << 20 })
+            });
+            if action == IdleAction::ReturnPages {
+                assert!(second >= 7 * 3600 + 30);
+                returns += 1;
+            }
+        }
+        assert!(samples <= 8 * 120);
+        assert_eq!(returns, 6);
     }
 
     #[test]

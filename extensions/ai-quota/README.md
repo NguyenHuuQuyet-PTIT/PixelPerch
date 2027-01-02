@@ -1,6 +1,6 @@
 # PixelPerch · AI quota
 
-Optional Manifest V3 companion **1.8.2** for [PixelPerch AI](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest) **1.12.2** on Windows. Supports
+Optional Manifest V3 companion **1.8.3** for [PixelPerch AI](https://github.com/NguyenHuuQuyet-PTIT/PixelPerch/releases/latest) **1.12.3** on Windows. Supports
 ChatGPT / Codex, Claude, Antigravity and Gemini Apps.
 The interface follows the browser language (Vietnamese or English).
 [Hướng dẫn có ảnh](../../docs/AI-QUOTA.vi.md)
@@ -50,13 +50,23 @@ profile at a time. Disable all sites before switching destinations.
 
 ## What runs in the background
 
-The extension uses **one temporary inactive tab per batch**. It visits
+The extension normally uses **one temporary inactive tab per batch**. It visits
 each enabled service that is due in turn and closes its tab when finished.
 The tab can appear in the tab strip. The extension retries a temporarily
 blocked close. Activating, selecting, moving, grouping or pinning that tab
 stops the batch and leaves it with you. Existing tabs are never reused.
 Explicitly opening a service link or choosing **Sync in browser** opens a
 visible tab under your control.
+
+Antigravity sometimes renders Usage only in a selected tab. The service
+worker can retry in a small visible window with `focused: false` and
+remember that choice after a successful read. PixelPerch checks for
+fullscreen activity, games and presentations before allowing it. The
+extension loading page asks the local host to place its own window near
+a corner. The host uses the browser-supplied parent handle, checks the
+title locally and logs neither. The extension closes its temporary tab
+after the check unless you take control of the window or tab. Disable
+Antigravity to stop these visits. No additional permission is needed.
 
 After a successful read, a dashboard, pin or popup can request another
 check after five minutes. Manual refresh has a 30-second minimum. A
@@ -72,8 +82,8 @@ or navigate to Claude's Usage page in that profile.
 Scheduled checks, enabling a site, opening the popup, refreshing or
 checking a dashboard or pin may load the provider's site with your
 browser session. Visits use the network and may appear in
-history. Only structured limits or a status code go back to PixelPerch on
-this PC. The extension neither extracts credentials nor sends prompts.
+history. The only page data sent to PixelPerch on this PC are structured
+limits or a status code. The extension neither extracts credentials nor sends prompts.
 Leaving the popup open only updates its local status display.
 The extension can still retry on an active navigation to an
 enabled service's home or usage view. It keeps no URLs and does not read
