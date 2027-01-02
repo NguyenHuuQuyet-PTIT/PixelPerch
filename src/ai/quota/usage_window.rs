@@ -5,10 +5,12 @@
 use crate::{layout::RectI, monitors, taskbar::winwatch};
 use serde::{Deserialize, Deserializer};
 use windows::Win32::Foundation::{HWND, POINT, RECT};
+use windows::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromWindow};
 use windows::Win32::UI::Shell::{QUNS_ACCEPTS_NOTIFICATIONS, QUNS_BUSY, SHQueryUserNotificationState};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GA_ROOT, GWL_STYLE, GetWindowLongW, WS_CAPTION, WS_THICKFRAME, GetAncestor, GetCursorPos, GetForegroundWindow, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
+    GA_ROOT, GWL_STYLE, GetAncestor, GetCursorPos, GetForegroundWindow, GetWindowLongW, GetWindowRect,
+    GetWindowTextW, GetWindowThreadProcessId, WS_CAPTION, WS_MAXIMIZEBOX, WS_THICKFRAME,
     HWND_TOP, IsIconic, IsZoomed, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOSIZE, SetWindowPos,
 };
 
@@ -61,6 +63,19 @@ fn permits(state: i32, covers: bool, framed: bool, zoomed: bool, full_work_area:
     state == QUNS_ACCEPTS_NOTIFICATIONS.0 || (state == QUNS_BUSY.0 && framed && full_work_area)
 }
 
+// Some maximized Chromium apps draw their own caption. GetWindowRect
+// includes a transparent resize border which can span the whole display
+// while the visible DWM frame leaves room for the auto-hidden taskbar.
+fn desktop_frame(style: u32, class: &str, screen: RectI, visible: RECT) -> bool {
+    let required = (WS_THICKFRAME | WS_MAXIMIZEBOX).0;
+    style & required == required && class == "Chrome_WidgetWin_1"
+        && visible.left >= screen.left && visible.right <= screen.right
+        && visible.top >= screen.top && visible.bottom <= screen.bottom
+        && visible.right > visible.left && visible.bottom > visible.top
+        && (visible.left > screen.left || visible.right < screen.right
+            || visible.top > screen.top || visible.bottom < screen.bottom)
+}
+
 fn available() -> bool {
     let front = unsafe { GetForegroundWindow() };
     let Ok(state) = (unsafe { SHQueryUserNotificationState() }) else { return false };
@@ -68,14 +83,22 @@ fn available() -> bool {
         return false;
     }
     let bits = (WS_CAPTION | WS_THICKFRAME).0;
-    let framed = (unsafe { GetWindowLongW(front, GWL_STYLE) } as u32 & bits) == bits;
+    let style = unsafe { GetWindowLongW(front, GWL_STYLE) } as u32;
+    let mut framed = style & bits == bits;
     let zoomed = unsafe { IsZoomed(front) }.as_bool();
     let Some(m) = monitors::info_for(unsafe { MonitorFromWindow(front, MONITOR_DEFAULTTONEAREST) }) else {
         return false;
     };
     let covers = monitors::fills_its_screen(front);
     let full_work = monitors::work_area(m.rect) == Some(m.rect);
-    permits(state.0, covers, framed, zoomed, full_work)
+    if !framed && zoomed && full_work {
+        let mut seen = RECT::default();
+        let bounds = unsafe {
+            DwmGetWindowAttribute(front, DWMWA_EXTENDED_FRAME_BOUNDS, (&raw mut seen).cast(), size_of::<RECT>() as u32)
+        };
+        framed = bounds.is_ok() && desktop_frame(style, &winwatch::class_of(front), m.rect, seen);
+    }
+    permits(state.0, covers, framed, zoomed, full_work) && unsafe { GetForegroundWindow() } == front
 }
 
 fn staging_title(title: &str) -> bool {
@@ -164,6 +187,22 @@ mod tests {
         }
         assert!(!permits(QUNS_BUSY.0, false, false, false, true));
         assert!(!permits(QUNS_BUSY.0, false, true, false, false));
+    }
+
+    #[test]
+    fn custom_chromium_caption_requires_visible_space_and_a_resizable_frame() {
+        let rect = RectI { left: -1920, right: 0, top: 0, bottom: 1080 };
+        let full = RECT { left: -1920, right: 0, top: 0, bottom: 1080 };
+        let desktop = RECT { bottom: 1078, ..full };
+        let class = "Chrome_WidgetWin_1";
+        let style = (WS_THICKFRAME | WS_MAXIMIZEBOX).0;
+        assert!(desktop_frame(style, class, rect, desktop));
+        assert!(!desktop_frame(style, class, rect, full));
+        assert!(!desktop_frame(style, class, rect, RECT::default()));
+        assert!(!desktop_frame(style, class, rect, RECT { left: -1921, ..desktop }));
+        assert!(!desktop_frame(style, "Game", rect, desktop));
+        assert!(!desktop_frame(WS_MAXIMIZEBOX.0, class, rect, desktop));
+        assert!(!desktop_frame(WS_THICKFRAME.0, class, rect, desktop));
     }
 
     #[test]
